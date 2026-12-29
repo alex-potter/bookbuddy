@@ -55,7 +55,7 @@ fs.cpSync(apiDir, apiBak, { recursive: true });
 fs.rmSync(apiDir, { recursive: true, force: true });
 
 try {
-  execSync('npx cross-env NEXT_PUBLIC_MOBILE=true next build', { stdio: 'inherit', cwd: root });
+  execSync('npx cross-env NEXT_PUBLIC_MOBILE=true next build --webpack', { stdio: 'inherit', cwd: root });
 } finally {
   // Restore app/api
   fs.cpSync(apiBak, apiDir, { recursive: true });

@@ -43,6 +43,9 @@ const isMobile = process.env.NEXT_PUBLIC_MOBILE === 'true';
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 const nextConfig = {
+  // Don't let `next dev` write AGENTS.md; this repo uses CLAUDE.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   env: { NEXT_PUBLIC_APP_VERSION: version },
   ...(isMobile ? { output: 'export', trailingSlash: true } : {}),
   ...(basePath ? { basePath, assetPrefix: basePath } : {}),

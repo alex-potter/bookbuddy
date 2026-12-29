@@ -1,5 +1,7 @@
 'use client';
 
+import type React from 'react';
+
 type ExploreTab = 'characters' | 'locations' | 'arcs' | 'map';
 
 interface BottomNavProps {
@@ -7,7 +9,7 @@ interface BottomNavProps {
   onChange: (tab: ExploreTab) => void;
 }
 
-const TABS: { key: ExploreTab; label: string; icon: JSX.Element }[] = [
+const TABS: { key: ExploreTab; label: string; icon: React.JSX.Element }[] = [
   {
     key: 'characters',
     label: 'Characters',

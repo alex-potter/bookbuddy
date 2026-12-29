@@ -19,7 +19,7 @@ There are no automated tests in this project.
 
 ## Architecture
 
-BookBuddy is a Next.js 14 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. It runs in three deployment modes:
+BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. It runs in three deployment modes:
 
 1. **Web server** (`npm run dev`): Next.js handles API routes server-side, Anthropic key in `.env.local`
 2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView, AI calls made directly from browser, keys in localStorage
