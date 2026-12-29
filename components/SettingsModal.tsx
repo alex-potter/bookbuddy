@@ -650,6 +650,21 @@ export default function SettingsModal({ onClose }: Props) {
         </div>
         )}
 
+        {settings.provider !== 'local' && (
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.verifyFacts ?? false}
+              onChange={(e) => set('verifyFacts', e.target.checked)}
+              className="mt-0.5 accent-amber-500"
+            />
+            <span className="text-xs text-ink-soft">
+              Check facts against the text (experimental)
+              <span className="block text-[10px] text-ink-dim">Looks for a quote behind each location, death and nickname. Slower, uses more of a free quota, and may not improve results yet.</span>
+            </span>
+          </label>
+        )}
+
         <button
           onClick={handleSave}
           className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust/90 transition-colors"

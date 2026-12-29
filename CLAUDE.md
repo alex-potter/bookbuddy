@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run dev              # Next.js dev server (localhost:3000)
 npm run build            # Standard Next.js build (server mode)
-npm run build:mobile     # Static export for Capacitor APK (strips API routes)
+npm run build:capacitor  # Static export for Capacitor APK (strips API routes)
 npm run cap:sync         # Build mobile + sync to Capacitor
 npm run cap:android      # Build mobile + open Android Studio
 npm run deploy:gh-pages  # Static export + deploy to GitHub Pages
@@ -44,6 +44,10 @@ On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.k
 ### Anti-spoiler design
 
 System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text.
+
+### Fact checking (experimental, off by default)
+
+`lib/claims.ts` runs after a chapter's analysis when the `verifyFacts` setting is on. It asks the model who each new nickname belongs to, and where each character is and whether they are alive when the chapter ends. Answers need a quote that code finds in the chapter; unsupported ones keep the previous chapter's value. It doesn't check relationships, events or descriptions. It did not improve accuracy on the held-out book with `qwen3.5:4b`, so keep it off by default. Measure changes with `npm run eval`, and never tune on the held-out book (`eval/README.md`).
 
 ### Entity reconciliation
 

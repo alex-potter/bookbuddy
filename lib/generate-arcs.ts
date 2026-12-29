@@ -5,7 +5,7 @@ export async function generateParentArcs(
   bookAuthor: string,
   arcs: NarrativeArc[],
 ): Promise<ParentArc[]> {
-  let aiSettings: Record<string, string | number> = {};
+  let aiSettings: Record<string, string | number | boolean> = {};
   try {
     const { aiSettingsForServer } = await import('@/lib/ai-client');
     aiSettings = aiSettingsForServer();
@@ -26,7 +26,7 @@ export async function generateSeriesArcs(
   bookAuthor: string,
   bookArcs: Array<{ bookTitle: string; parentArcs: ParentArc[] }>,
 ): Promise<ParentArc[]> {
-  let aiSettings: Record<string, string | number> = {};
+  let aiSettings: Record<string, string | number | boolean> = {};
   try {
     const { aiSettingsForServer } = await import('@/lib/ai-client');
     aiSettings = aiSettingsForServer();

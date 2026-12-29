@@ -18,6 +18,7 @@ import { validateCharactersAgainstText, validateLocationsAgainstText } from './v
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { formatArcContext, formatCharContext, selectContextForText } from './retrieve-context';
+import { verifyFacts, type Claim } from './claims';
 import { DELTA_JSON, FULL_JSON } from './analysis-schemas';
 import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
@@ -41,6 +42,7 @@ export interface AiSettings {
   openaiCompatibleKey: string;
   openaiCompatibleName: string;
   ollamaContextLength?: number;         // user override; unset = chosen per model
+  verifyFacts?: boolean;                // slower analysis that checks facts against the text
   localModel?: string;                  // filename of the selected downloaded GGUF
 }
 
@@ -65,6 +67,7 @@ export function loadAiSettings(): AiSettings {
         openaiCompatibleKey: parsed.openaiCompatibleKey ?? '',
         openaiCompatibleName: parsed.openaiCompatibleName ?? '',
         ollamaContextLength: autoContext ? undefined : parsed.ollamaContextLength ?? undefined,
+        verifyFacts: parsed.verifyFacts === true,
         localModel: parsed.localModel ?? undefined,
       };
     }
@@ -88,9 +91,9 @@ export function saveAiSettings(s: AiSettings) {
 }
 
 /** Saved AI settings in the form the API routes expect. */
-export function aiSettingsForServer(): Record<string, string | number> {
+export function aiSettingsForServer(): Record<string, string | number | boolean> {
   const s = loadAiSettings();
-  const body: Record<string, string | number | undefined> = {
+  const body: Record<string, string | number | boolean | undefined> = {
     _provider: s.provider,
     _apiKey: s.anthropicKey,
     _ollamaUrl: s.ollamaUrl,
@@ -99,8 +102,9 @@ export function aiSettingsForServer(): Record<string, string | number> {
     _openaiCompatibleUrl: s.openaiCompatibleUrl,
     _openaiCompatibleKey: s.openaiCompatibleKey,
     _ollamaContextLength: s.ollamaContextLength,
+    _verifyFacts: s.verifyFacts,
   };
-  return Object.fromEntries(Object.entries(body).filter(([, v]) => v)) as Record<string, string | number>;
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v)) as Record<string, string | number | boolean>;
 }
 
 // ---------------------------------------------------------------------------
@@ -417,7 +421,28 @@ export async function analyzeChapterClient(
     const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
     accumulated = mergeDelta(accumulated, groundInText(delta, chunk.text));
   }
-  return accumulated!;
+  if (!settings.verifyFacts) return accumulated!;
+  return (await verifyFactsClient(accumulated!, previousResult, chapter.text)).result;
+}
+
+/** Check a chapter's facts against its text, using the saved provider settings. */
+export async function verifyFactsClient(
+  result: AnalysisResult,
+  previousResult: AnalysisResult | null,
+  chapterText: string,
+): Promise<{ result: AnalysisResult; claims: Claim[] }> {
+  const settings = loadAiSettings();
+  const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
+  const maxTokens = resolveMaxOutputTokens({ contextWindow, floor: 2048 });
+  return verifyFacts(result, previousResult, chapterText, async <T,>(system: string, prompt: string, label: string, schema: Record<string, unknown>) => {
+    const raw = await callAi(settings, prompt, system, { maxTokens, json: schema });
+    try {
+      return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as T;
+    } catch {
+      console.warn(`[${label}] unreadable reply, skipped`);
+      return null;
+    }
+  }, contextWindow);
 }
 
 // ---------------------------------------------------------------------------

@@ -199,7 +199,7 @@ async function analyzeChapter(
     model = 'mobile';
   } else {
     // Include client-side AI settings so server can use them when env vars aren't set
-    let aiSettings: Record<string, string | number> = {};
+    let aiSettings: Record<string, string | number | boolean> = {};
     try {
       const { aiSettingsForServer } = await import('@/lib/ai-client');
       aiSettings = aiSettingsForServer();
@@ -220,9 +220,9 @@ async function analyzeChapter(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await res.json() as AnalysisResult & { _model?: string; _rateLimitWaitMs?: number; _events?: ChapterEvent[] };
+    const data = await res.json() as AnalysisResult & { _model?: string; _rateLimitWaitMs?: number; _events?: ChapterEvent[]; _claims?: unknown };
     if (!res.ok) throw new Error((data as unknown as { error?: string }).error ?? 'Analysis failed.');
-    const { _model, _rateLimitWaitMs, _events, ...rest } = data;
+    const { _model, _rateLimitWaitMs, _events, _claims: _unused, ...rest } = data;
     result = rest as AnalysisResult;
     model = _model ?? 'unknown';
     rateLimitWaitMs = _rateLimitWaitMs;
@@ -273,7 +273,7 @@ async function reconcileResult(
     return reconcileResultClient(bookTitle, bookAuthor, result, recentChapterText);
   }
 
-  let aiSettings: Record<string, string | number> = {};
+  let aiSettings: Record<string, string | number | boolean> = {};
   try {
     const { aiSettingsForServer } = await import('@/lib/ai-client');
     aiSettings = aiSettingsForServer();

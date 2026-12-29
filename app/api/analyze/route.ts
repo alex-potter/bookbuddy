@@ -5,6 +5,7 @@ import { levenshtein, sanitizeEntityNames } from '@/lib/ai-shared';
 import { escapeRegex, validateCharactersAgainstText, validateLocationsAgainstText } from '@/lib/validate-entities';
 import { callLLM, resolveConfig, type LLMResult } from '@/lib/llm';
 import { ContextOverflowError } from '@/lib/llm-requests';
+import { verifyFacts, type Claim } from '@/lib/claims';
 import { getContextWindow, splitChapterText, computeTextBudget, resolveMaxOutputTokens } from '@/lib/context-window';
 import type { ProviderType } from '@/lib/rate-limiter';
 import { resolveCharacterLocationsToExtracted } from '@/lib/resolve-locations';
@@ -1962,6 +1963,7 @@ export async function POST(req: NextRequest) {
       _openaiCompatibleUrl?: string;
       _openaiCompatibleKey?: string;
       _ollamaContextLength?: number;
+      _verifyFacts?: boolean;
       _charContext?: RetrievedContext<Character>;
       _locContext?: RetrievedContext<LocationInfo>;
       _arcContext?: RetrievedContext<NarrativeArc>;
@@ -2089,7 +2091,20 @@ export async function POST(req: NextRequest) {
       result = accumulated;
     }
 
-    return NextResponse.json({ ...result, _events: events, _model: modelName, _rateLimitWaitMs: totalRateLimitMs || undefined });
+    let claims: Claim[] | undefined;
+    if (body._verifyFacts) {
+      const text = (isDelta ? newChapters! : chaptersRead!).map((ch) => ch.text).join('\n\n');
+      const checked = await verifyFacts(result, previousResult ?? null, text, async <T,>(system: string, prompt: string, label: string, schema: Record<string, unknown>) => {
+        const { result: reply, rateLimitWaitMs } = await callAndParseJSON<T>(system, prompt, config, label, 2048, contextWindow, schema);
+        totalRateLimitMs += rateLimitWaitMs;
+        return reply;
+      }, contextWindow);
+      result = checked.result;
+      claims = checked.claims;
+      console.log(`[analyze] Fact check: ${claims.length} characters checked`);
+    }
+
+    return NextResponse.json({ ...result, _claims: claims, _events: events, _model: modelName, _rateLimitWaitMs: totalRateLimitMs || undefined });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     console.error('[analyze] error:', err);

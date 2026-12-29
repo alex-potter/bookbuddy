@@ -33,7 +33,7 @@ async function sendChat(
   }
 
   // Include client AI settings for server fallback
-  let aiSettings: Record<string, string | number> = {};
+  let aiSettings: Record<string, string | number | boolean> = {};
   try {
     const { aiSettingsForServer } = await import('@/lib/ai-client');
     aiSettings = aiSettingsForServer();
