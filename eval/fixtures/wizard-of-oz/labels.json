@@ -108,7 +108,9 @@
     "Boq's house",
     "House of Boq",
     "Cornfield",
-    "Brook"
+    "Brook",
+    "Land of the Quadlings",
+    "Land of the South"
   ],
   "chapters": [
     {
@@ -191,6 +193,23 @@
             "play",
             "love"
           ]
+        },
+        {
+          "between": [
+            "henry",
+            "em"
+          ],
+          "any": [
+            "wife",
+            "husband",
+            "spouse",
+            "married"
+          ],
+          "not": [
+            "sibling",
+            "brother",
+            "sister"
+          ]
         }
       ],
       "forbidden": [
@@ -221,7 +240,11 @@
             "house",
             "road"
           ],
-          "locationEvidence": "welcome, most noble Sorceress, to the land of the Munchkins"
+          "locationEvidence": "welcome, most noble Sorceress, to the land of the Munchkins",
+          "notLocation": [
+            "cellar",
+            "kansas"
+          ]
         },
         "toto": {
           "status": [
@@ -236,7 +259,11 @@
             "house",
             "road"
           ],
-          "locationEvidence": "with Toto at her heels ran and opened the door"
+          "locationEvidence": "with Toto at her heels ran and opened the door",
+          "notLocation": [
+            "cellar",
+            "kansas"
+          ]
         },
         "henry": {
           "status": [
@@ -328,6 +355,23 @@
             "advis",
             "mentor"
           ]
+        },
+        {
+          "between": [
+            "henry",
+            "em"
+          ],
+          "any": [
+            "wife",
+            "husband",
+            "spouse",
+            "married"
+          ],
+          "not": [
+            "sibling",
+            "brother",
+            "sister"
+          ]
         }
       ],
       "forbidden": [
@@ -355,7 +399,11 @@
             "house",
             "road"
           ],
-          "locationEvidence": "they started along the path of yellow brick for the Emerald City"
+          "locationEvidence": "they started along the path of yellow brick for the Emerald City",
+          "notLocation": [
+            "cellar",
+            "kansas"
+          ]
         },
         "toto": {
           "status": [
@@ -370,7 +418,11 @@
             "house",
             "road"
           ],
-          "locationEvidence": "They walked back to the road"
+          "locationEvidence": "They walked back to the road",
+          "notLocation": [
+            "cellar",
+            "kansas"
+          ]
         },
         "henry": {
           "status": [
@@ -494,6 +546,23 @@
             "fed",
             "welcom",
             "friend"
+          ]
+        },
+        {
+          "between": [
+            "henry",
+            "em"
+          ],
+          "any": [
+            "wife",
+            "husband",
+            "spouse",
+            "married"
+          ],
+          "not": [
+            "sibling",
+            "brother",
+            "sister"
           ]
         }
       ],

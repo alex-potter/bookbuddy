@@ -20,7 +20,9 @@
       "Mr. Bones",
       "Master Billy Bones",
       "Old seaman",
-      "Brown old seaman"
+      "Brown old seaman",
+      "Old sea-dog",
+      "Sea-dog"
     ],
     "livesey": [
       "Dr. Livesey",
@@ -112,7 +114,8 @@
     "Cliffs",
     "Black Hill",
     "Front room",
-    "Coast road"
+    "Coast road",
+    "Royal George Inn"
   ],
   "chapters": [
     {
@@ -354,6 +357,9 @@
             "mother",
             "son",
             "parent"
+          ],
+          "not": [
+            "daughter"
           ]
         }
       ],
@@ -461,6 +467,9 @@
             "mother",
             "son",
             "parent"
+          ],
+          "not": [
+            "daughter"
           ]
         }
       ],

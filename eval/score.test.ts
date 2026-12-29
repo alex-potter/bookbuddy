@@ -59,6 +59,13 @@ describe('scoreChapter', () => {
     expect(wrong([person('The Captain', { description: 'Later revealed as Billy Bones' })], 0)).toEqual(['outside-knowledge: mentions "Billy Bones"']);
   });
 
+  it('catches contradictory relationships and excluded locations', () => {
+    expect(wrong([person('Mrs. Hawkins', { relationships: [{ character: 'Jim', relationship: 'Daughter' }] })])).toEqual([expect.stringContaining('relationship: jim')]);
+    const oz = load('wizard-of-oz');
+    const findings = scoreChapter({ characters: [person('Dorothy', { currentLocation: 'Inside the house (cyclone cellar)' })], summary: '' }, oz, 1);
+    expect(findings).toContainEqual(expect.objectContaining({ category: 'location', outcome: 'wrong' }));
+  });
+
   it('counts unknowns as missed rather than wrong', () => {
     const findings = score([person('Jim', { currentLocation: 'Unknown' })]);
     expect(findings).toContainEqual({ category: 'location', outcome: 'missed', detail: 'jim' });

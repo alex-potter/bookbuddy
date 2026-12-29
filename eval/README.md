@@ -17,7 +17,7 @@ Other options: `--book treasure-island|wizard-of-oz`, `--url`, `--context`, `--v
 - **Recall:** of the facts it should have given, how many it got right. "Unknown" counts as missed, not wrong.
 - **outside-knowledge:** it used a name the reader hasn't met yet, so it came from the model's memory of the book.
 
-Descriptions, events and summaries are only checked for outside knowledge, because their wording can't be compared automatically. Both books are famous, so models may do better here than on an obscure one. Six chapters is a small sample: treat differences of a few points as noise, and repeat runs before drawing conclusions.
+Read the raw results too: the scorer only knows the mistakes the answer key anticipates. Descriptions, events and summaries are only checked for outside knowledge, because their wording can't be compared automatically. Both books are famous, so models may do better here than on an obscure one. Six chapters is a small sample: treat differences of a few points as noise, and repeat runs before drawing conclusions.
 
 ## Answer keys
 
@@ -25,6 +25,7 @@ Descriptions, events and summaries are only checked for outside knowledge, becau
 
 - `status`: any listed value is accepted
 - `location`: accepted if the answer contains any listed word; left out when the text doesn't settle it
+- `notLocation`, `not`: words that make a location or relationship wrong
 - `optional`: unnamed or background characters, graded if listed but not required
 - `forbidden`: names that haven't appeared yet
 

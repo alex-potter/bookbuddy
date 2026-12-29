@@ -5,6 +5,7 @@ export interface CharacterLabel {
   status: string[];            // any of these is correct
   evidence: string;            // quote supporting the status
   location?: string[];         // correct if the location contains any of these; omitted = not graded
+  notLocation?: string[];      // wrong if the location contains any of these
   locationEvidence?: string;
   optional?: boolean;          // unnamed or background: graded if listed, not penalised if absent
 }
@@ -14,7 +15,7 @@ export interface ChapterLabel {
   text: string;                // fixture file name
   characters: Record<string, CharacterLabel>;
   places: string[];
-  relations: Array<{ between: [string, string]; any: string[] }>;
+  relations: Array<{ between: [string, string]; any: string[]; not?: string[] }>; // `not` = words that make it wrong
   forbidden: string[];         // names the reader can't know yet
 }
 
@@ -87,7 +88,7 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
     if (expected.location) {
       const location = normalize(found.currentLocation ?? '');
       if (!location || location.startsWith('unknown')) add('location', 'missed', id);
-      else if (expected.location.some((l) => new RegExp(`\\b${l}`).test(location))) add('location', 'right', id);
+      else if (expected.location.some((l) => new RegExp(`\\b${l}`).test(location)) && !expected.notLocation?.some((l) => location.includes(l))) add('location', 'right', id);
       else add('location', 'wrong', `${id}: "${found.currentLocation}", expected ${expected.location.join('/')}`);
     }
   }
@@ -102,13 +103,14 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
   }
   for (const id of label.places) add('place', seenPlaces.has(id) ? 'right' : 'missed', id);
 
-  for (const { between: [a, b], any } of label.relations) {
+  for (const { between: [a, b], any, not } of label.relations) {
     const described = [[a, b], [b, a]].flatMap(([from, to]) =>
       (byId.get(from)?.relationships ?? [])
         .filter((r) => ids.get(normalize(r.character)) === to)
         .map((r) => r.relationship.toLowerCase()));
-    add('relationship', described.some((d) => any.some((k) => d.includes(k))) ? 'right' : 'missed',
-      `${a}–${b}${described.length ? `: "${described.join('; ')}"` : ''}`);
+    const detail = `${a}–${b}${described.length ? `: "${described.join('; ')}"` : ''}`;
+    if (not?.some((k) => described.some((d) => d.includes(k)))) add('relationship', 'wrong', detail);
+    else add('relationship', described.some((d) => any.some((k) => d.includes(k))) ? 'right' : 'missed', detail);
   }
 
   const everything = JSON.stringify(result);
@@ -124,8 +126,8 @@ export interface Summary { right: number; wrong: number; missed: number; precisi
 export function summarize(findings: Finding[]): Summary {
   const count = (o: Outcome) => findings.filter((f) => f.outcome === o).length;
   const [right, wrong, missed] = [count('right'), count('wrong'), count('missed')];
-  // A wrong status or location also means the right one wasn't given.
-  const misstated = findings.filter((f) => f.outcome === 'wrong' && (f.category === 'status' || f.category === 'location')).length;
+  // Misstating a fact also means the right answer wasn't given.
+  const misstated = findings.filter((f) => f.outcome === 'wrong' && ['status', 'location', 'relationship'].includes(f.category)).length;
   return {
     right, wrong, missed,
     precision: right / (right + wrong || 1),
