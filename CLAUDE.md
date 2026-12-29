@@ -15,6 +15,8 @@ npm run deploy:gh-pages  # Static export + deploy to GitHub Pages
 
 The mobile build (`scripts/mobile-build.js`) temporarily removes `app/api/` before building, then restores it. This is because Capacitor needs a fully static export with no server routes.
 
+Android builds need JDK 21 and Android SDK 35 (Capacitor 7).
+
 There are no automated tests in this project.
 
 ## Architecture
