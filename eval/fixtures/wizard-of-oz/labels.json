@@ -1,0 +1,508 @@
+{
+  "title": "The Wonderful Wizard of Oz",
+  "author": "L. Frank Baum",
+  "source": "Project Gutenberg #55 (public domain)",
+  "names": {
+    "dorothy": [
+      "Dorothy"
+    ],
+    "toto": [
+      "Toto"
+    ],
+    "henry": [
+      "Uncle Henry",
+      "Henry"
+    ],
+    "em": [
+      "Aunt Em",
+      "Em"
+    ],
+    "east": [
+      "Wicked Witch of the East",
+      "Witch of the East"
+    ],
+    "north": [
+      "Witch of the North",
+      "Good Witch of the North",
+      "Little old woman",
+      "Good Witch",
+      "Little woman"
+    ],
+    "west": [
+      "Wicked Witch of the West",
+      "Witch of the West"
+    ],
+    "oz": [
+      "Oz",
+      "Great Oz",
+      "Great Wizard",
+      "Wizard of Oz",
+      "Oz the Great Wizard",
+      "Wizard",
+      "Great Wizard of Oz",
+      "Oz, the Great Wizard"
+    ],
+    "boq": [
+      "Boq"
+    ],
+    "scarecrow": [
+      "Scarecrow"
+    ]
+  },
+  "ignoredCharacters": [
+    "Munchkins",
+    "Munchkin",
+    "Winkies",
+    "Quadlings",
+    "Witch of the South",
+    "Good Witch of the South",
+    "Munchkin farmer",
+    "Munchkin baby",
+    "Three Munchkins",
+    "Fiddlers",
+    "Wicked Witch"
+  ],
+  "placeNames": {
+    "kansas": [
+      "Kansas",
+      "Kansas prairies",
+      "Great Kansas prairies"
+    ],
+    "emerald": [
+      "City of Emeralds",
+      "Emerald City"
+    ],
+    "munchkin": [
+      "Land of the Munchkins",
+      "Munchkin Country",
+      "Munchkinland",
+      "Country of the Munchkins",
+      "Land of the East",
+      "Country of the East",
+      "Munchkins' land"
+    ],
+    "land": [
+      "Land of Oz",
+      "Oz"
+    ]
+  },
+  "ignoredPlaces": [
+    "House",
+    "Dorothy's house",
+    "Farmhouse",
+    "Cyclone cellar",
+    "Cellar",
+    "Great desert",
+    "Desert",
+    "North",
+    "South",
+    "West",
+    "East",
+    "Land of the North",
+    "Country of the Quadlings",
+    "Land of the Winkies",
+    "Country of the Winkies",
+    "Land of the West",
+    "Yellow Brick Road",
+    "Road of yellow brick",
+    "Boq's house",
+    "House of Boq",
+    "Cornfield",
+    "Brook"
+  ],
+  "chapters": [
+    {
+      "title": "The Cyclone",
+      "text": "1.txt",
+      "characters": {
+        "dorothy": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Dorothy soon closed her eyes and fell fast asleep"
+        },
+        "toto": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Toto followed and lay down beside her"
+        },
+        "henry": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he ran toward the sheds where the cows and horses were kept",
+          "location": [
+            "kansas",
+            "shed",
+            "farm"
+          ],
+          "locationEvidence": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry"
+        },
+        "em": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "climbed down the ladder into the small, dark hole",
+          "location": [
+            "kansas",
+            "cellar",
+            "farm"
+          ],
+          "locationEvidence": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em"
+        }
+      },
+      "places": [
+        "kansas"
+      ],
+      "relations": [
+        {
+          "between": [
+            "dorothy",
+            "em"
+          ],
+          "any": [
+            "aunt",
+            "niece",
+            "guardian"
+          ]
+        },
+        {
+          "between": [
+            "dorothy",
+            "henry"
+          ],
+          "any": [
+            "uncle",
+            "niece",
+            "guardian"
+          ]
+        },
+        {
+          "between": [
+            "dorothy",
+            "toto"
+          ],
+          "any": [
+            "dog",
+            "pet",
+            "owner",
+            "companion",
+            "play",
+            "love"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Gale",
+        "Glinda",
+        "Munchkin",
+        "Scarecrow",
+        "Tin Woodman",
+        "Cowardly Lion",
+        "Emerald City",
+        "Wicked Witch"
+      ]
+    },
+    {
+      "title": "The Council with the Munchkins",
+      "text": "2.txt",
+      "characters": {
+        "dorothy": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Dorothy, knowing her to be a witch, had expected her to disappear",
+          "location": [
+            "munchkin",
+            "oz",
+            "east",
+            "brick",
+            "house",
+            "road"
+          ],
+          "locationEvidence": "welcome, most noble Sorceress, to the land of the Munchkins"
+        },
+        "toto": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "much to the surprise of little Toto",
+          "location": [
+            "munchkin",
+            "oz",
+            "east",
+            "brick",
+            "house",
+            "road"
+          ],
+          "locationEvidence": "with Toto at her heels ran and opened the door"
+        },
+        "henry": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I am anxious to get back to my aunt and uncle",
+          "location": [
+            "kansas"
+          ],
+          "locationEvidence": "She is my aunt who lives in Kansas, where I came from"
+        },
+        "em": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "She is my aunt who lives in Kansas",
+          "location": [
+            "kansas"
+          ],
+          "locationEvidence": "She is my aunt who lives in Kansas"
+        },
+        "east": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "When they saw the Witch of the East was dead"
+        },
+        "north": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "whirled around on her left heel three times, and straightway disappeared"
+        },
+        "west": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "there is but one Wicked Witch in all the Land of Oz—the one who lives in the West",
+          "location": [
+            "west",
+            "winkie"
+          ],
+          "locationEvidence": "where the Winkies live, is ruled by the Wicked Witch of the West"
+        },
+        "oz": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "Perhaps Oz will help you",
+          "location": [
+            "emerald"
+          ],
+          "locationEvidence": "He lives in the City of Emeralds"
+        }
+      },
+      "places": [
+        "kansas",
+        "emerald",
+        "munchkin",
+        "land"
+      ],
+      "relations": [
+        {
+          "between": [
+            "dorothy",
+            "east"
+          ],
+          "any": [
+            "kill",
+            "house",
+            "crush",
+            "death",
+            "defeat"
+          ]
+        },
+        {
+          "between": [
+            "dorothy",
+            "north"
+          ],
+          "any": [
+            "help",
+            "friend",
+            "kiss",
+            "protect",
+            "guide",
+            "ally",
+            "advis",
+            "mentor"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Gale",
+        "Glinda",
+        "Scarecrow",
+        "Tin Woodman",
+        "Cowardly Lion"
+      ]
+    },
+    {
+      "title": "How Dorothy Saved the Scarecrow",
+      "text": "3.txt",
+      "characters": {
+        "dorothy": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "they started along the path of yellow brick",
+          "location": [
+            "munchkin",
+            "oz",
+            "east",
+            "brick",
+            "house",
+            "road"
+          ],
+          "locationEvidence": "they started along the path of yellow brick for the Emerald City"
+        },
+        "toto": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Toto did not like this addition to the party",
+          "location": [
+            "munchkin",
+            "oz",
+            "east",
+            "brick",
+            "house",
+            "road"
+          ],
+          "locationEvidence": "They walked back to the road"
+        },
+        "henry": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "I am anxious to get back to my aunt and uncle",
+          "location": [
+            "kansas"
+          ],
+          "locationEvidence": "She is my aunt who lives in Kansas, where I came from"
+        },
+        "em": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "She is my aunt who lives in Kansas",
+          "location": [
+            "kansas"
+          ],
+          "locationEvidence": "She is my aunt who lives in Kansas"
+        },
+        "east": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "the silver shoes that had belonged to the Witch of the East"
+        },
+        "north": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "no one will dare injure a person who has been kissed by the Witch of the North"
+        },
+        "west": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "where the Winkies live, is ruled by the Wicked Witch of the West",
+          "location": [
+            "west",
+            "winkie"
+          ],
+          "locationEvidence": "where the Winkies live, is ruled by the Wicked Witch of the West"
+        },
+        "oz": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "only the Great Oz could help her get to Kansas again",
+          "location": [
+            "emerald"
+          ],
+          "locationEvidence": "He lives in the City of Emeralds"
+        },
+        "boq": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "waited upon by the rich Munchkin himself, whose name was Boq",
+          "location": [
+            "munchkin",
+            "boq",
+            "house",
+            "east",
+            "oz"
+          ],
+          "locationEvidence": "this was the home of one of the richest Munchkins in the land"
+        },
+        "scarecrow": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Do let me carry that basket for you",
+          "location": [
+            "munchkin",
+            "oz",
+            "east",
+            "brick",
+            "house",
+            "road"
+          ],
+          "locationEvidence": "they started along the path of yellow brick for the Emerald City"
+        }
+      },
+      "places": [
+        "kansas",
+        "emerald",
+        "munchkin",
+        "land"
+      ],
+      "relations": [
+        {
+          "between": [
+            "dorothy",
+            "scarecrow"
+          ],
+          "any": [
+            "companion",
+            "friend",
+            "travel",
+            "help",
+            "rescue",
+            "saved",
+            "ally"
+          ]
+        },
+        {
+          "between": [
+            "dorothy",
+            "boq"
+          ],
+          "any": [
+            "host",
+            "guest",
+            "hospit",
+            "shelter",
+            "supper",
+            "fed",
+            "welcom",
+            "friend"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Gale",
+        "Glinda",
+        "Tin Woodman",
+        "Cowardly Lion"
+      ]
+    }
+  ]
+}

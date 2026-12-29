@@ -16,6 +16,7 @@
     "pwa:assets:check": "node scripts/generate-pwa-assets.js && git diff --exit-code public/icons public/manifest.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "eval": "tsx eval/run.ts",
     "prepare": "husky"
   },
   "dependencies": {
@@ -54,6 +55,7 @@
     "potrace": "^2.1.8",
     "pwa-asset-generator": "^8.1.5",
     "tailwindcss": "^3",
+    "tsx": "^4.23.18",
     "typescript": "^5",
     "vitest": "^4.1.12",
     "vtracer": "^1.0.8"

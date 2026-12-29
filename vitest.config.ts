@@ -7,7 +7,7 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     setupFiles: ['./vitest.setup.ts'],
-    include: ['lib/**/*.test.ts', 'lib/__tests__/**/*.test.ts'],
+    include: ['lib/**/*.test.ts', 'lib/__tests__/**/*.test.ts', 'eval/**/*.test.ts'],
   },
   resolve: {
     alias: {

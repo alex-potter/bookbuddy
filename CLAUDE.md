@@ -17,7 +17,7 @@ The mobile build (`scripts/mobile-build.js`) temporarily removes `app/api/` befo
 
 Android builds need JDK 21 and Android SDK 35 (Capacitor 7).
 
-Unit tests use Vitest: `npm test`.
+Unit tests use Vitest: `npm test`. `npm run eval` scores real models against labelled chapters (see `eval/README.md`).
 
 ## Architecture
 

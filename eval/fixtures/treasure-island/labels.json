@@ -1,0 +1,476 @@
+{
+  "title": "Treasure Island",
+  "author": "Robert Louis Stevenson",
+  "source": "Project Gutenberg #120 (public domain)",
+  "names": {
+    "jim": [
+      "Jim",
+      "Jim Hawkins",
+      "Hawkins",
+      "Narrator",
+      "I",
+      "Narrator (Jim)"
+    ],
+    "captain": [
+      "Captain",
+      "Billy Bones",
+      "Bill",
+      "Billy",
+      "Bones",
+      "Mr. Bones",
+      "Master Billy Bones",
+      "Old seaman",
+      "Brown old seaman"
+    ],
+    "livesey": [
+      "Dr. Livesey",
+      "Doctor Livesey",
+      "Livesey",
+      "Doctor"
+    ],
+    "father": [
+      "Father",
+      "My father",
+      "Jim's father",
+      "Narrator's father",
+      "Mr. Hawkins",
+      "Poor father"
+    ],
+    "mother": [
+      "Mrs. Hawkins",
+      "Mother",
+      "My mother",
+      "Jim's mother",
+      "Narrator's mother"
+    ],
+    "trelawney": [
+      "Squire Trelawney",
+      "Trelawney",
+      "Squire"
+    ],
+    "taylor": [
+      "Taylor",
+      "Old Taylor"
+    ],
+    "blackdog": [
+      "Black Dog"
+    ],
+    "flint": [
+      "Flint",
+      "Old Flint",
+      "Captain Flint"
+    ],
+    "blindman": [
+      "Blind man",
+      "Blind beggar",
+      "Beggar",
+      "Blind stranger"
+    ],
+    "oneleg": [
+      "Seafaring man with one leg",
+      "One-legged man",
+      "One-legged seafaring man",
+      "Seafaring man",
+      "Man with one leg"
+    ]
+  },
+  "ignoredCharacters": [
+    "King George",
+    "God",
+    "The devil",
+    "Neighbours",
+    "Hawker",
+    "Stranger",
+    "Seamen",
+    "Man with the barrow",
+    "Lubbers",
+    "Yellow Jack"
+  ],
+  "placeNames": {
+    "benbow": [
+      "Admiral Benbow",
+      "Admiral Benbow Inn",
+      "Benbow",
+      "Inn",
+      "Old Benbow"
+    ]
+  },
+  "ignoredPlaces": [
+    "Royal George",
+    "Bristol",
+    "Treasure Island",
+    "Dry Tortugas",
+    "Spanish Main",
+    "Black Hill Cove",
+    "Cove",
+    "Savannah",
+    "England",
+    "Parlour",
+    "Bar",
+    "Beach",
+    "Hamlet",
+    "Cliffs",
+    "Black Hill",
+    "Front room",
+    "Coast road"
+  ],
+  "chapters": [
+    {
+      "title": "The Old Sea-dog at the Admiral Benbow",
+      "text": "1.txt",
+      "characters": {
+        "jim": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I take up my pen in the year of grace",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "the brown old seaman with the sabre cut first took up his lodging under our roof",
+          "optional": true
+        },
+        "captain": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "the captain held his peace that evening",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "All the time he lived with us the captain made no change whatever in his dress"
+        },
+        "livesey": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Dr. Livesey’s horse came to the door and he rode away"
+        },
+        "father": {
+          "status": [
+            "alive",
+            "dead",
+            "uncertain",
+            "unknown"
+          ],
+          "evidence": "must have greatly hastened his early and unhappy death",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "my father kept the Admiral Benbow inn",
+          "optional": true
+        },
+        "mother": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "took a bit of dinner from my mother",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "took a bit of dinner from my mother",
+          "optional": true
+        },
+        "trelawney": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "Squire Trelawney, Dr. Livesey, and the rest of these gentlemen having asked me"
+        },
+        "taylor": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "he went on with his talk to old Taylor, the gardener"
+        },
+        "oneleg": {
+          "status": [
+            "alive",
+            "unknown",
+            "uncertain"
+          ],
+          "evidence": "weather-eye open for a seafaring man with one leg",
+          "optional": true
+        }
+      },
+      "places": [
+        "benbow"
+      ],
+      "relations": [
+        {
+          "between": [
+            "livesey",
+            "captain"
+          ],
+          "any": [
+            "doctor",
+            "threat",
+            "warn",
+            "magistrate",
+            "confront",
+            "antagon",
+            "conflict",
+            "hostil",
+            "advers"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Jim",
+        "Hawkins",
+        "Billy Bones",
+        "Black Dog",
+        "Pew",
+        "Long John",
+        "John Silver",
+        "Flint",
+        "Hispaniola",
+        "Ben Gunn"
+      ]
+    },
+    {
+      "title": "Black Dog Appears and Disappears",
+      "text": "2.txt",
+      "characters": {
+        "jim": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "“Jim,” says he, “rum”",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "mother was upstairs with father and I was laying the breakfast-table"
+        },
+        "captain": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he should lie for a week where he is",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "we managed to hoist him upstairs, and laid him on his bed"
+        },
+        "livesey": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "“This is nothing,” he said as soon as he had closed the door",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "the door opened and Doctor Livesey came in"
+        },
+        "father": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he went off to see my father",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "mother was upstairs with father",
+          "optional": true
+        },
+        "mother": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Now, Mrs. Hawkins, just you run upstairs to your husband",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "my mother, alarmed by the cries and fighting, came running downstairs"
+        },
+        "blackdog": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "disappeared over the edge of the hill in half a minute"
+        }
+      },
+      "places": [
+        "benbow"
+      ],
+      "relations": [
+        {
+          "between": [
+            "blackdog",
+            "captain"
+          ],
+          "any": [
+            "shipmate",
+            "mate",
+            "fought",
+            "fight",
+            "enem",
+            "attack",
+            "associate",
+            "rival"
+          ]
+        },
+        {
+          "between": [
+            "livesey",
+            "captain"
+          ],
+          "any": [
+            "doctor",
+            "patient",
+            "treat",
+            "warn",
+            "medical",
+            "physician",
+            "saved"
+          ]
+        },
+        {
+          "between": [
+            "jim",
+            "mother"
+          ],
+          "any": [
+            "mother",
+            "son",
+            "parent"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Pew",
+        "Long John",
+        "John Silver",
+        "Flint",
+        "Hispaniola",
+        "Ben Gunn"
+      ]
+    },
+    {
+      "title": "The Black Spot",
+      "text": "3.txt",
+      "characters": {
+        "jim": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I burst into a flood of tears",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "You are at the Admiral Benbow, Black Hill Cove, my good man"
+        },
+        "captain": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "The captain had been struck dead by thundering apoplexy"
+        },
+        "livesey": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "the doctor was suddenly taken up with a case many miles away"
+        },
+        "father": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "my poor father died quite suddenly that evening",
+          "optional": true
+        },
+        "mother": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I ran to him at once, calling to my mother",
+          "location": [
+            "benbow",
+            "inn",
+            "black hill cove"
+          ],
+          "locationEvidence": "I ran to him at once, calling to my mother"
+        },
+        "blackdog": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "unless you see that Black Dog again"
+        },
+        "flint": {
+          "status": [
+            "dead",
+            "unknown",
+            "uncertain"
+          ],
+          "evidence": "He gave it me at Savannah, when he lay a-dying"
+        },
+        "blindman": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I could hear his stick go tap-tap-tapping into the distance",
+          "optional": true
+        }
+      },
+      "places": [
+        "benbow"
+      ],
+      "relations": [
+        {
+          "between": [
+            "flint",
+            "captain"
+          ],
+          "any": [
+            "mate",
+            "crew",
+            "captain",
+            "serv",
+            "sail"
+          ]
+        },
+        {
+          "between": [
+            "jim",
+            "mother"
+          ],
+          "any": [
+            "mother",
+            "son",
+            "parent"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Pew",
+        "Long John",
+        "John Silver",
+        "Hispaniola",
+        "Ben Gunn"
+      ]
+    }
+  ]
+}

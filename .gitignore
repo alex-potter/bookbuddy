@@ -21,3 +21,6 @@ graphify-out/
 .graphify_uncached.txt
 
 /coverage/
+
+# Accuracy test output
+/eval/results/
