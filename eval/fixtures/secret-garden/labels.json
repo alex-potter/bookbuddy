@@ -1,0 +1,596 @@
+{
+  "title": "The Secret Garden",
+  "author": "Frances Hodgson Burnett",
+  "source": "Project Gutenberg #113 (public domain)",
+  "heldOut": true,
+  "names": {
+    "mary": [
+      "Mary",
+      "Mary Lennox",
+      "Mistress Mary",
+      "Mistress Mary Quite Contrary",
+      "Missie Sahib"
+    ],
+    "mother": [
+      "Mrs. Lennox",
+      "Mem Sahib",
+      "Mary's mother",
+      "Mother"
+    ],
+    "father": [
+      "Captain Lennox",
+      "Mary's father",
+      "Father",
+      "Mr. Lennox"
+    ],
+    "ayah": [
+      "Ayah",
+      "Mary's Ayah",
+      "Saidie",
+      "Nurse"
+    ],
+    "barney": [
+      "Barney"
+    ],
+    "youngofficer": [
+      "Fair young man",
+      "Boy officer",
+      "Young officer",
+      "Young man",
+      "Fair boy officer"
+    ],
+    "mcgrew": [
+      "Colonel McGrew",
+      "McGrew",
+      "Large officer"
+    ],
+    "basil": [
+      "Basil"
+    ],
+    "mrscrawford": [
+      "Mrs. Crawford"
+    ],
+    "mrcrawford": [
+      "Mr. Crawford",
+      "English clergyman",
+      "Clergyman"
+    ],
+    "mabel": [
+      "Mabel"
+    ],
+    "craven": [
+      "Mr. Archibald Craven",
+      "Archibald Craven",
+      "Mr. Craven",
+      "Uncle",
+      "Mary's uncle"
+    ],
+    "mrscraven": [
+      "Mrs. Craven",
+      "Mr. Craven's wife",
+      "Craven's wife"
+    ],
+    "medlock": [
+      "Mrs. Medlock",
+      "Medlock"
+    ],
+    "pitcher": [
+      "Pitcher",
+      "Mr. Pitcher"
+    ]
+  },
+  "ignoredCharacters": [
+    "Governess",
+    "English governess",
+    "Native servants",
+    "Servants",
+    "Snake",
+    "Officer's wife",
+    "Maria",
+    "Station-master",
+    "Footman",
+    "Coachman",
+    "Manservant",
+    "Strange woman",
+    "Riquet à la Houppe"
+  ],
+  "placeNames": {
+    "india": [
+      "India"
+    ],
+    "manor": [
+      "Misselthwaite Manor",
+      "Misselthwaite"
+    ],
+    "moor": [
+      "Missel Moor",
+      "Moor"
+    ]
+  },
+  "ignoredPlaces": [
+    "London",
+    "Yorkshire",
+    "England",
+    "Bungalow",
+    "Mary's bungalow",
+    "Father's bungalow",
+    "Nursery",
+    "West Wing",
+    "Railway carriage",
+    "Train",
+    "Thwaite Station",
+    "Thwaite",
+    "Clergyman's house",
+    "English clergyman's house",
+    "Crawford house",
+    "Garden",
+    "Veranda",
+    "Dining-room",
+    "Private hotel",
+    "Hotel",
+    "The hills",
+    "Servants' quarters",
+    "Huts",
+    "Lodge",
+    "Village"
+  ],
+  "chapters": [
+    {
+      "title": "There Is No One Left",
+      "text": "1.txt",
+      "characters": {
+        "mary": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "I am Mary Lennox",
+          "location": [
+            "india",
+            "bungalow",
+            "nursery"
+          ],
+          "locationEvidence": "there was no one in the bungalow but herself and the little rustling snake",
+          "notLocation": [
+            "misselthwaite",
+            "manor"
+          ]
+        },
+        "mother": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "father": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "ayah": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "now her Ayah was dead"
+        },
+        "barney": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "The young man whose name was Barney looked at her very sadly"
+        },
+        "youngofficer": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "“Someone has died,” answered the boy officer",
+          "optional": true
+        },
+        "mcgrew": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "The first man who came in was a large officer",
+          "optional": true
+        }
+      },
+      "places": [
+        "india",
+        "manor"
+      ],
+      "relations": [
+        {
+          "between": [
+            "mary",
+            "mother"
+          ],
+          "any": [
+            "mother",
+            "daughter",
+            "parent"
+          ]
+        },
+        {
+          "between": [
+            "mary",
+            "father"
+          ],
+          "any": [
+            "father",
+            "daughter",
+            "parent"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Craven",
+        "Medlock",
+        "Pitcher",
+        "Basil",
+        "Crawford",
+        "McGrew",
+        "Colin",
+        "Dickon",
+        "Weatherstaff",
+        "Sowerby",
+        "Martha"
+      ]
+    },
+    {
+      "title": "Mistress Mary Quite Contrary",
+      "text": "2.txt",
+      "characters": {
+        "mary": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Mary sat in her corner of the railway carriage",
+          "location": [
+            "train",
+            "railway",
+            "carriage",
+            "yorkshire",
+            "england"
+          ],
+          "locationEvidence": "Mary sat in her corner of the railway carriage",
+          "notLocation": [
+            "india"
+          ]
+        },
+        "mother": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "father": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "ayah": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "now her Ayah was dead"
+        },
+        "barney": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "The young man whose name was Barney looked at her very sadly",
+          "optional": true
+        },
+        "basil": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "It was Basil who thought of it first"
+        },
+        "mrscrawford": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "sighed Mrs. Crawford"
+        },
+        "mrcrawford": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "when Mr. Crawford patted her shoulder"
+        },
+        "mcgrew": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "Colonel McGrew said he nearly jumped out of his skin"
+        },
+        "mabel": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "our sister Mabel was sent to her last year",
+          "location": [
+            "england"
+          ],
+          "locationEvidence": "It’s England, of course. Our grandmama lives there and our sister Mabel was sent to her last year",
+          "optional": true
+        },
+        "craven": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Mr. Craven had said in his short, cold way",
+          "location": [
+            "misselthwaite",
+            "manor"
+          ],
+          "locationEvidence": "Mr. Archibald Craven, who lived at Misselthwaite Manor"
+        },
+        "mrscraven": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "“Yes, she died,” Mrs. Medlock answered",
+          "optional": true
+        },
+        "medlock": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Mrs. Medlock was not in the least disturbed",
+          "location": [
+            "train",
+            "railway",
+            "carriage",
+            "yorkshire",
+            "england"
+          ],
+          "locationEvidence": "But Mrs. Medlock was not in the least disturbed by her"
+        },
+        "pitcher": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Pitcher’s an old fellow",
+          "location": [
+            "misselthwaite",
+            "manor",
+            "west wing"
+          ],
+          "locationEvidence": "when he is at Misselthwaite he shuts himself up in the West Wing and won’t let anyone but Pitcher see him"
+        }
+      },
+      "places": [
+        "india",
+        "manor"
+      ],
+      "relations": [
+        {
+          "between": [
+            "mary",
+            "mother"
+          ],
+          "any": [
+            "mother",
+            "daughter",
+            "parent"
+          ]
+        },
+        {
+          "between": [
+            "mary",
+            "father"
+          ],
+          "any": [
+            "father",
+            "daughter",
+            "parent"
+          ]
+        },
+        {
+          "between": [
+            "mary",
+            "craven"
+          ],
+          "any": [
+            "uncle",
+            "niece",
+            "guardian",
+            "ward"
+          ]
+        },
+        {
+          "between": [
+            "medlock",
+            "craven"
+          ],
+          "any": [
+            "housekeeper",
+            "employ",
+            "servant",
+            "work",
+            "master"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Colin",
+        "Dickon",
+        "Weatherstaff",
+        "Sowerby",
+        "Martha"
+      ]
+    },
+    {
+      "title": "Across the Moor",
+      "text": "3.txt",
+      "characters": {
+        "mary": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Mistress Mary arrived at Misselthwaite Manor",
+          "location": [
+            "misselthwaite",
+            "manor"
+          ],
+          "locationEvidence": "Mistress Mary arrived at Misselthwaite Manor"
+        },
+        "mother": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "father": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "she had neither father nor mother left; that they had died and been carried away in the night"
+        },
+        "ayah": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "now her Ayah was dead"
+        },
+        "barney": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "The young man whose name was Barney looked at her very sadly",
+          "optional": true
+        },
+        "basil": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "It was Basil who thought of it first"
+        },
+        "mrscrawford": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "sighed Mrs. Crawford"
+        },
+        "mrcrawford": {
+          "status": [
+            "alive",
+            "unknown"
+          ],
+          "evidence": "when Mr. Crawford patted her shoulder"
+        },
+        "craven": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "He’s going to London in the morning",
+          "location": [
+            "misselthwaite",
+            "manor"
+          ],
+          "locationEvidence": "make sure that he’s not disturbed"
+        },
+        "mrscraven": {
+          "status": [
+            "dead"
+          ],
+          "evidence": "“Yes, she died,” Mrs. Medlock answered",
+          "optional": true
+        },
+        "medlock": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Mrs. Medlock said unceremoniously",
+          "location": [
+            "misselthwaite",
+            "manor"
+          ],
+          "locationEvidence": "This room and the next are where you’ll live"
+        },
+        "pitcher": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "“Very well, Mr. Pitcher,” Mrs. Medlock answered",
+          "location": [
+            "misselthwaite",
+            "manor"
+          ],
+          "locationEvidence": "Mistress Mary arrived at Misselthwaite Manor"
+        }
+      },
+      "places": [
+        "india",
+        "manor",
+        "moor"
+      ],
+      "relations": [
+        {
+          "between": [
+            "mary",
+            "mother"
+          ],
+          "any": [
+            "mother",
+            "daughter",
+            "parent"
+          ]
+        },
+        {
+          "between": [
+            "mary",
+            "father"
+          ],
+          "any": [
+            "father",
+            "daughter",
+            "parent"
+          ]
+        },
+        {
+          "between": [
+            "mary",
+            "craven"
+          ],
+          "any": [
+            "uncle",
+            "niece",
+            "guardian",
+            "ward"
+          ]
+        },
+        {
+          "between": [
+            "medlock",
+            "craven"
+          ],
+          "any": [
+            "housekeeper",
+            "employ",
+            "servant",
+            "work",
+            "master"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Colin",
+        "Dickon",
+        "Weatherstaff",
+        "Sowerby",
+        "Martha"
+      ]
+    }
+  ]
+}
