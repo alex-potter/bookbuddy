@@ -269,6 +269,68 @@ export async function retrieveContext<T = unknown>(
   };
 }
 
+// ─── Pure selection (no IndexedDB) ──────────────────────────────────────────
+
+/** Approximate size of an entity's line in the prompt (see the formatters below). */
+function promptLineSize(type: EntityType, item: Character | LocationInfo | NarrativeArc): number {
+  if (type === 'character') {
+    const c = item as Character;
+    return 40 + c.name.length + (c.aliases ?? []).join(', ').length + (c.lastSeen ?? '').length + (c.currentLocation ?? '').length;
+  }
+  if (type === 'location') return 6 + item.name.length + ((item as LocationInfo).description ?? '').length;
+  return 16 + item.name.length + ((item as NarrativeArc).summary ?? '').length;
+}
+
+/**
+ * Choose which known entities to describe alongside one chunk of text, within
+ * `charBudget`: those named in the text get full detail (most important first),
+ * then the rest are listed by name while space remains. Arcs are few and rarely
+ * named in the prose, so all of them are candidates for full detail.
+ *
+ * Works on in-memory results, so it can run per chunk as entities accumulate.
+ */
+export function selectContextForText<T extends Character | LocationInfo | NarrativeArc>(
+  type: EntityType,
+  items: T[],
+  text: string,
+  charBudget: number,
+): RetrievedContext<T> {
+  const records: EntityRecord[] = items.map((item, i) => ({
+    id: String(i),
+    containerId: '',
+    type,
+    canonicalName: item.name,
+    canonicalLower: item.name.toLowerCase().trim(),
+    lastSeenOrder: i,
+    importance: (item as Partial<Character>).importance,
+    payload: item,
+  }));
+  const mentioned = new Set(type === 'arc' ? records.map((r) => r.id) : matchAliasesInText(records, text));
+  const rank = (r: EntityRecord) => IMPORTANCE_RANK[r.importance ?? 'secondary'] ?? 2;
+
+  const full: T[] = [];
+  const others = records.filter((r) => !mentioned.has(r.id));
+  let used = 0;
+  for (const r of records.filter((r) => mentioned.has(r.id)).sort((a, b) => rank(b) - rank(a))) {
+    const size = promptLineSize(type, r.payload);
+    if (used + size > charBudget) { others.push(r); continue; }
+    full.push(r.payload as T);
+    used += size;
+  }
+  const sketch = trimSketch(others, charBudget - used);
+
+  return {
+    full,
+    sketch,
+    stats: {
+      rosterSize: items.length,
+      mentionedCount: mentioned.size,
+      recentCount: 0,
+      sketchTrimmed: others.length - sketch.length,
+    },
+  };
+}
+
 // ─── Prompt format helpers ──────────────────────────────────────────────────
 
 /**

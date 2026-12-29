@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { loadAiSettings, saveAiSettings, testConnection, diagnoseOllamaConnection, type AiSettings } from '@/lib/ai-client';
 import type { ModelInfo, DownloadProgress } from '@/lib/llama-plugin';
 import type { ModelEntry } from '@/lib/local-llm';
+import { GEMINI_MODELS } from '@/lib/llm-requests';
+import { OLLAMA_PREFERRED_CTX } from '@/lib/text-budget';
 import InstallButton from '@/components/pwa/InstallButton';
 
 const IS_MOBILE = process.env.NEXT_PUBLIC_MOBILE === 'true';
@@ -12,7 +14,7 @@ interface Props {
   onClose: () => void;
 }
 
-const OLLAMA_MODELS = ['qwen2.5:32b', 'qwen2.5:14b', 'qwen2.5:7b', 'llama3.1:8b', 'mistral', 'gemma3:12b'];
+const OLLAMA_MODELS = ['qwen3.5:9b', 'qwen3.5:4b', 'gemma4:e4b', 'gemma4:12b', 'qwen2.5:14b', 'qwen2.5:7b'];
 const ANTHROPIC_MODELS = [
   { id: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5 (fast, cheap)' },
   { id: 'claude-sonnet-4-5-20251022', label: 'Sonnet 4.5 (smarter)' },
@@ -27,7 +29,7 @@ export default function SettingsModal({ onClose }: Props) {
   const [testState, setTestState] = useState<TestState>('idle');
   const [testMsg, setTestMsg] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
-  const [detectedCtx, setDetectedCtx] = useState<number | null>(settings.ollamaDetectedContextLength ?? null);
+  const [detectedCtx, setDetectedCtx] = useState<number | null>(null);
   const [detectingCtx, setDetectingCtx] = useState(false);
   const [detectError, setDetectError] = useState(false);
   const detectDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,12 +96,6 @@ export default function SettingsModal({ onClose }: Props) {
       const detected = await detectOllamaContextWindow(baseUrl, modelName);
       if (detected) {
         setDetectedCtx(detected);
-        setSettings((prev) => ({
-          ...prev,
-          ollamaDetectedContextLength: detected,
-          // Only set the slider value if user hasn't overridden it
-          ...(prev.ollamaContextLength ? {} : { ollamaContextLength: detected }),
-        }));
       } else {
         setDetectedCtx(null);
         setDetectError(true);
@@ -237,22 +233,22 @@ export default function SettingsModal({ onClose }: Props) {
                 {settings.ollamaContextLength && detectedCtx && settings.ollamaContextLength !== detectedCtx && (
                   <button
                     onClick={() => {
-                      setSettings((prev) => ({ ...prev, ollamaContextLength: detectedCtx }));
+                      setSettings((prev) => ({ ...prev, ollamaContextLength: undefined }));
                       setSaved(false);
                     }}
                     className="text-[10px] text-amber-400 hover:text-amber-300 transition-colors"
                   >
-                    Reset to detected
+                    Reset to default
                   </button>
                 )}
               </div>
               <div className="flex items-center gap-3">
                 <input
                   type="range"
-                  min={2048}
+                  min={4096}
                   max={131072}
                   step={1024}
-                  value={settings.ollamaContextLength ?? detectedCtx ?? 4096}
+                  value={settings.ollamaContextLength ?? detectedCtx ?? OLLAMA_PREFERRED_CTX}
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10);
                     setSettings((prev) => ({ ...prev, ollamaContextLength: val }));
@@ -262,13 +258,13 @@ export default function SettingsModal({ onClose }: Props) {
                 />
                 <input
                   type="number"
-                  min={2048}
+                  min={4096}
                   max={131072}
                   step={1024}
-                  value={settings.ollamaContextLength ?? detectedCtx ?? 4096}
+                  value={settings.ollamaContextLength ?? detectedCtx ?? OLLAMA_PREFERRED_CTX}
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10);
-                    if (!isNaN(val) && val >= 2048) {
+                    if (!isNaN(val) && val >= 4096) {
                       setSettings((prev) => ({ ...prev, ollamaContextLength: val }));
                       setSaved(false);
                     }
@@ -277,7 +273,7 @@ export default function SettingsModal({ onClose }: Props) {
                 />
               </div>
               <p className="mt-1 text-[10px] text-ink-dim">
-                {detectingCtx ? 'Detecting…' : detectError ? 'Could not detect — using default 4096. Adjust to match your Ollama setting.' : detectedCtx ? `Auto-detected: ${detectedCtx.toLocaleString()}` : 'Set this to match the context length in your Ollama app.'}
+                {detectingCtx ? 'Checking model…' : `${detectError ? 'Could not check this model. ' : ''}Default: ${(detectedCtx ?? OLLAMA_PREFERRED_CTX).toLocaleString()}. Lower it if you run out of memory; higher values split chapters less.`}
                 {settings.ollamaContextLength && detectedCtx && settings.ollamaContextLength !== detectedCtx && (
                   <span className="ml-1 text-amber-500/70">(overridden)</span>
                 )}
@@ -404,13 +400,11 @@ export default function SettingsModal({ onClose }: Props) {
                 onChange={(e) => set('model', e.target.value)}
                 className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-rust"
               >
-                <option value="gemini-2.0-flash">Gemini 2.0 Flash (fast, recommended)</option>
-                <option value="gemini-2.0-flash-lite">Gemini 2.0 Flash Lite (fastest)</option>
-                <option value="gemini-1.5-pro">Gemini 1.5 Pro (smartest)</option>
+                {GEMINI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
             </div>
             <p className="text-[10px] text-ink-dim">
-              Free tier — no credit card required. Your key is stored on this device only.
+              Free tier — no credit card required. Google may use free-tier content to improve its products. Your key is stored on this device only.
             </p>
           </div>
         )}

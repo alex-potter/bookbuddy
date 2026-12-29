@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
       _geminiKey?: string;
       _openaiCompatibleUrl?: string;
       _openaiCompatibleKey?: string;
+      _ollamaContextLength?: number;
     };
     const { systemPrompt, messages } = body;
     const config = resolveConfig(body);

@@ -195,22 +195,14 @@ async function analyzeChapter(
 
   if (IS_MOBILE) {
     const { analyzeChapterClient } = await import('@/lib/ai-client');
-    result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, charContext, locContext, arcContext);
+    result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult);
     model = 'mobile';
   } else {
     // Include client-side AI settings so server can use them when env vars aren't set
     let aiSettings: Record<string, string | number> = {};
     try {
-      const { loadAiSettings } = await import('@/lib/ai-client');
-      const s = loadAiSettings();
-      if (s.provider) aiSettings._provider = s.provider;
-      if (s.anthropicKey) aiSettings._apiKey = s.anthropicKey;
-      if (s.ollamaUrl) aiSettings._ollamaUrl = s.ollamaUrl;
-      if (s.model) aiSettings._model = s.model;
-      if (s.geminiKey) aiSettings._geminiKey = s.geminiKey;
-      if (s.openaiCompatibleUrl) aiSettings._openaiCompatibleUrl = s.openaiCompatibleUrl;
-      if (s.openaiCompatibleKey) aiSettings._openaiCompatibleKey = s.openaiCompatibleKey;
-      if (s.ollamaContextLength) aiSettings._ollamaContextLength = s.ollamaContextLength;
+      const { aiSettingsForServer } = await import('@/lib/ai-client');
+      aiSettings = aiSettingsForServer();
     } catch { /* ignore — server will use env vars */ }
 
     const baseBody = previousResult
@@ -281,17 +273,10 @@ async function reconcileResult(
     return reconcileResultClient(bookTitle, bookAuthor, result, recentChapterText);
   }
 
-  let aiSettings: Record<string, string> = {};
+  let aiSettings: Record<string, string | number> = {};
   try {
-    const { loadAiSettings } = await import('@/lib/ai-client');
-    const s = loadAiSettings();
-    if (s.provider) aiSettings._provider = s.provider;
-    if (s.anthropicKey) aiSettings._apiKey = s.anthropicKey;
-    if (s.ollamaUrl) aiSettings._ollamaUrl = s.ollamaUrl;
-    if (s.model) aiSettings._model = s.model;
-    if (s.geminiKey) aiSettings._geminiKey = s.geminiKey;
-    if (s.openaiCompatibleUrl) aiSettings._openaiCompatibleUrl = s.openaiCompatibleUrl;
-    if (s.openaiCompatibleKey) aiSettings._openaiCompatibleKey = s.openaiCompatibleKey;
+    const { aiSettingsForServer } = await import('@/lib/ai-client');
+    aiSettings = aiSettingsForServer();
   } catch { /* ignore */ }
 
   const res = await fetch('/api/reconcile', {
@@ -401,9 +386,10 @@ function SetupPrompt({ onComplete, onOpenSettings }: { onComplete: () => void; o
     setError('');
     try {
       const { saveAiSettings, testConnection } = await import('@/lib/ai-client');
+      const { DEFAULT_GEMINI_MODEL } = await import('@/lib/llm-requests');
       const settings = {
         provider: 'gemini' as const,
-        anthropicKey: '', ollamaUrl: 'http://localhost:11434/v1', model: 'gemini-2.0-flash',
+        anthropicKey: '', ollamaUrl: 'http://localhost:11434/v1', model: DEFAULT_GEMINI_MODEL,
         geminiKey: key.trim(),
         openaiCompatibleUrl: '', openaiCompatibleKey: '', openaiCompatibleName: '',
       };

@@ -139,9 +139,6 @@ export async function POST(req: NextRequest) {
     }
 
     const config = resolveConfig(body);
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
     const { contextWindow } = await getContextWindow(config);
 
     const stream = new ReadableStream({

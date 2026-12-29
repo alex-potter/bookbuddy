@@ -3,25 +3,29 @@
  * Calls Anthropic, Gemini, OpenAI-compatible, or an Ollama endpoint directly from the browser.
  */
 
-import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
+import type { AnalysisResult } from '@/types';
 import type { ReconcileProposals } from './reconcile';
 import {
   SYSTEM_PROMPT,
   buildFullPrompt,
-  buildUpdatePrompt,
   buildUpdatePromptTiered,
-  compactCharacterList,
-  truncateForFullAnalysis,
-  truncateForDelta,
   mergeDelta,
   recoverPartialJson,
+  extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
-import type { RetrievedContext } from './entity-graph';
-import { formatCharContext } from './retrieve-context';
+import { formatArcContext, formatCharContext, selectContextForText } from './retrieve-context';
+import { DELTA_JSON, FULL_JSON } from './analysis-schemas';
+import {
+  chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
+} from './text-budget';
+import {
+  DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel,
+  type ChatTurn, type JsonFormat, type LLMReply, type PostJson,
+} from './llm-requests';
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -36,8 +40,7 @@ export interface AiSettings {
   openaiCompatibleUrl: string;
   openaiCompatibleKey: string;
   openaiCompatibleName: string;
-  ollamaContextLength?: number;         // user override
-  ollamaDetectedContextLength?: number; // last auto-detected value
+  ollamaContextLength?: number;         // user override; unset = chosen per model
   localModel?: string;                  // filename of the selected downloaded GGUF
 }
 
@@ -48,17 +51,20 @@ export function loadAiSettings(): AiSettings {
     const raw = typeof window !== 'undefined' ? localStorage.getItem(SETTINGS_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
+      const provider: AiSettings['provider'] = parsed.provider ?? 'ollama';
+      // Older versions saved the model's advertised maximum as if the user had
+      // chosen it. That value is now really requested, so ignore automatic ones.
+      const autoContext = parsed.ollamaContextLength === parsed.ollamaDetectedContextLength;
       return {
-        provider: parsed.provider ?? 'ollama',
+        provider,
         anthropicKey: parsed.anthropicKey ?? '',
         ollamaUrl: parsed.ollamaUrl ?? 'http://localhost:11434/v1',
-        model: parsed.model ?? 'qwen2.5:14b',
+        model: provider === 'gemini' ? resolveGeminiModel(parsed.model) : parsed.model ?? 'qwen2.5:14b',
         geminiKey: parsed.geminiKey ?? '',
         openaiCompatibleUrl: parsed.openaiCompatibleUrl ?? '',
         openaiCompatibleKey: parsed.openaiCompatibleKey ?? '',
         openaiCompatibleName: parsed.openaiCompatibleName ?? '',
-        ollamaContextLength: parsed.ollamaContextLength ?? undefined,
-        ollamaDetectedContextLength: parsed.ollamaDetectedContextLength ?? undefined,
+        ollamaContextLength: autoContext ? undefined : parsed.ollamaContextLength ?? undefined,
         localModel: parsed.localModel ?? undefined,
       };
     }
@@ -73,13 +79,28 @@ export function loadAiSettings(): AiSettings {
     openaiCompatibleKey: '',
     openaiCompatibleName: '',
     ollamaContextLength: undefined,
-    ollamaDetectedContextLength: undefined,
     localModel: undefined,
   };
 }
 
 export function saveAiSettings(s: AiSettings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+
+/** Saved AI settings in the form the API routes expect. */
+export function aiSettingsForServer(): Record<string, string | number> {
+  const s = loadAiSettings();
+  const body: Record<string, string | number | undefined> = {
+    _provider: s.provider,
+    _apiKey: s.anthropicKey,
+    _ollamaUrl: s.ollamaUrl,
+    _model: s.model,
+    _geminiKey: s.geminiKey,
+    _openaiCompatibleUrl: s.openaiCompatibleUrl,
+    _openaiCompatibleKey: s.openaiCompatibleKey,
+    _ollamaContextLength: s.ollamaContextLength,
+  };
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v)) as Record<string, string | number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -112,44 +133,33 @@ export async function diagnoseOllamaConnection(baseUrl: string): Promise<OllamaD
   }
 }
 
-/**
- * Query Ollama's /api/show from the browser to detect the model's default context window.
- * Returns the detected token count, or null on failure.
- */
+/** Look up the context size BookBuddy will use for an Ollama model. Null if the model can't be queried. */
 export async function detectOllamaContextWindow(baseUrl: string, model: string): Promise<number | null> {
-  const ollamaBase = baseUrl.replace(/\/v1\/?$/, '');
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${ollamaBase}/api/show`, {
+    const res = await fetch(`${ollamaRoot(baseUrl)}/api/show`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: model }),
-      signal: controller.signal,
+      body: JSON.stringify({ model }),
+      signal: AbortSignal.timeout(5000),
     });
-    clearTimeout(timeoutId);
     if (!res.ok) return null;
-    const data = await res.json() as {
-      model_info?: Record<string, unknown>;
-      parameters?: string;
-    };
-    // Strategy 1: model_info key like "qwen2.5.context_length"
-    if (data.model_info) {
-      for (const [key, value] of Object.entries(data.model_info)) {
-        if (key.endsWith('.context_length') && typeof value === 'number' && value > 0) {
-          return value;
-        }
-      }
-    }
-    // Strategy 2: parameters string "num_ctx <number>"
-    if (data.parameters) {
-      const match = data.parameters.match(/num_ctx\s+(\d+)/);
-      if (match) return parseInt(match[1], 10);
-    }
-    return null;
+    return chooseOllamaContext(await res.json() as OllamaShowResponse);
   } catch {
     return null;
   }
+}
+
+const detectedContexts = new Map<string, number>();
+
+async function ollamaContextFor(settings: AiSettings): Promise<number> {
+  if (settings.ollamaContextLength) return settings.ollamaContextLength;
+  const model = settings.model || 'qwen2.5:14b';
+  const key = `${settings.ollamaUrl}|${model}`;
+  const cached = detectedContexts.get(key);
+  if (cached) return cached;
+  const detected = await detectOllamaContextWindow(settings.ollamaUrl, model);
+  if (detected) detectedContexts.set(key, detected);
+  return detected ?? chooseOllamaContext(null);
 }
 
 // ---------------------------------------------------------------------------
@@ -196,97 +206,47 @@ async function callAnthropic(apiKey: string, model: string, system: string, user
   return text;
 }
 
-async function callOllama(baseUrl: string, model: string, system: string, userPrompt: string): Promise<string> {
-  const url = baseUrl.replace(/\/$/, '') + '/chat/completions';
-  const res = await wrapOllamaFetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      max_tokens: 32768,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: userPrompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Ollama error (${res.status}): ${err}`);
+const postJson = (apiKey?: string): PostJson => (url, body) => fetch(url, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+  body: JSON.stringify(body),
+});
+
+const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+interface ChatOptions { maxTokens: number; json?: JsonFormat }
+
+/** Send a chat to any provider except Anthropic and on-device, which have their own callers. */
+async function chatVia(settings: AiSettings, system: string, messages: ChatTurn[], opts: ChatOptions): Promise<LLMReply> {
+  const req = { model: settings.model, system, messages, ...opts };
+  switch (settings.provider) {
+    case 'gemini':
+      if (!settings.geminiKey) throw new Error('Gemini API key not set. Open Settings to configure.');
+      return geminiChat({ ...req, model: settings.model || DEFAULT_GEMINI_MODEL }, settings.geminiKey, postJson());
+    case 'openai-compatible':
+      if (!settings.openaiCompatibleUrl) throw new Error('OpenAI-compatible URL not set. Open Settings to configure.');
+      return openAICompatibleChat(req, settings.openaiCompatibleUrl, postJson(settings.openaiCompatibleKey));
+    default: // ollama
+      if (!settings.ollamaUrl) throw new Error('Ollama URL not set. Open Settings to configure.');
+      return ollamaChat({ ...req, model: settings.model || 'qwen2.5:14b' }, settings.ollamaUrl, await ollamaContextFor(settings), postOllama);
   }
-  const data = await res.json();
-  const text = data.choices?.[0]?.message?.content;
-  if (!text) throw new Error('No content in Ollama response.');
-  return text;
 }
 
-async function callGeminiClient(apiKey: string, model: string, system: string, userPrompt: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const body: Record<string, unknown> = {
-    contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-    generationConfig: { maxOutputTokens: 8192, temperature: 0 },
-  };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Gemini error (${res.status}): ${err}`);
-  }
-  const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('No text in Gemini response.');
-  return text;
-}
-
-async function callOpenAICompatibleClient(baseUrl: string, apiKey: string, model: string, system: string, userPrompt: string): Promise<string> {
-  const url = baseUrl.replace(/\/$/, '') + '/chat/completions';
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
-  const messages: Array<{ role: string; content: string }> = [];
-  if (system) messages.push({ role: 'system', content: system });
-  messages.push({ role: 'user', content: userPrompt });
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ model, max_tokens: 8192, temperature: 0, messages }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`OpenAI-compatible error (${res.status}): ${err}`);
-  }
-  const data = await res.json();
-  const text = data.choices?.[0]?.message?.content;
-  if (!text) throw new Error('No content in response.');
-  return text;
-}
-
-async function callAi(settings: AiSettings, userPrompt: string, systemOverride?: string): Promise<string> {
-  const system = systemOverride ?? SYSTEM_PROMPT;
+async function callAi(settings: AiSettings, userPrompt: string, system: string, opts: ChatOptions): Promise<string> {
   const provider = settings.provider as ProviderType;
   await waitIfNeeded(provider);
   try {
     let result: string;
-    switch (settings.provider) {
-      case 'anthropic':
-        if (!settings.anthropicKey) throw new Error('Anthropic API key not set. Open Settings to configure.');
-        result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt);
-        break;
-      case 'gemini':
-        if (!settings.geminiKey) throw new Error('Gemini API key not set. Open Settings to configure.');
-        result = await callGeminiClient(settings.geminiKey, settings.model || 'gemini-2.0-flash', system, userPrompt);
-        break;
-      case 'openai-compatible':
-        if (!settings.openaiCompatibleUrl) throw new Error('OpenAI-compatible URL not set. Open Settings to configure.');
-        result = await callOpenAICompatibleClient(settings.openaiCompatibleUrl, settings.openaiCompatibleKey, settings.model, system, userPrompt);
-        break;
-      default: // ollama
-        if (!settings.ollamaUrl) throw new Error('Ollama URL not set. Open Settings to configure.');
-        result = await callOllama(settings.ollamaUrl, settings.model || 'qwen2.5:14b', system, userPrompt);
-        break;
+    if (settings.provider === 'anthropic') {
+      if (!settings.anthropicKey) throw new Error('Anthropic API key not set. Open Settings to configure.');
+      result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt);
+    } else {
+      result = (await chatVia(settings, system, [{ role: 'user', content: userPrompt }], opts)).text;
+      if (!result) throw new Error('The model returned an empty response.');
     }
     recordSuccess(provider);
     return result;
@@ -333,46 +293,6 @@ export async function chatWithBook(
       const data = await res.json();
       return data.content?.find((b: { type: string }) => b.type === 'text')?.text ?? '';
     }
-    case 'gemini': {
-      if (!settings.geminiKey) throw new Error('No Gemini key. Open Settings to configure.');
-      const model = settings.model || 'gemini-2.0-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${settings.geminiKey}`;
-      const contents = messages.map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
-      }));
-      const body: Record<string, unknown> = {
-        contents,
-        generationConfig: { maxOutputTokens: 1024, temperature: 0 },
-      };
-      if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
-      const data = await res.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    }
-    case 'openai-compatible': {
-      if (!settings.openaiCompatibleUrl) throw new Error('No URL. Open Settings to configure.');
-      const url = settings.openaiCompatibleUrl.replace(/\/$/, '') + '/chat/completions';
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (settings.openaiCompatibleKey) headers['Authorization'] = `Bearer ${settings.openaiCompatibleKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: settings.model,
-          max_tokens: 1024,
-          messages: [{ role: 'system', content: systemPrompt }, ...messages],
-        }),
-      });
-      if (!res.ok) throw new Error(`Error (${res.status}): ${await res.text()}`);
-      const data = await res.json();
-      return data.choices?.[0]?.message?.content ?? '';
-    }
     case 'local': {
       const { ensureModelLoaded, chatCompletion, findModelEntry } = await import('./local-llm');
       if (!settings.localModel) throw new Error('No local model selected. Open Settings to download one.');
@@ -385,21 +305,8 @@ export async function chatWithBook(
       ];
       return chatCompletion(chatMessages);
     }
-    default: { // ollama
-      if (!settings.ollamaUrl) throw new Error('No Ollama URL. Open Settings to configure.');
-      const url = settings.ollamaUrl.replace(/\/$/, '') + '/chat/completions';
-      const res = await wrapOllamaFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: settings.model || 'qwen2.5:14b',
-          messages: [{ role: 'system', content: systemPrompt }, ...messages],
-        }),
-      });
-      if (!res.ok) throw new Error(`Ollama error (${res.status}): ${await res.text()}`);
-      const data = await res.json();
-      return data.choices?.[0]?.message?.content ?? '';
-    }
+    default:
+      return (await chatVia(settings, systemPrompt, messages, { maxTokens: 1024 })).text;
   }
 }
 
@@ -413,15 +320,8 @@ export async function testConnection(settings: AiSettings): Promise<string> {
     case 'anthropic':
       if (!settings.anthropicKey) throw new Error('No API key entered.');
       return (await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', 'You are a test assistant.', ping)).trim();
-    case 'gemini':
-      if (!settings.geminiKey) throw new Error('No Gemini API key entered.');
-      return (await callGeminiClient(settings.geminiKey, settings.model || 'gemini-2.0-flash', 'You are a test assistant.', ping)).trim();
-    case 'openai-compatible':
-      if (!settings.openaiCompatibleUrl) throw new Error('No base URL entered.');
-      return (await callOpenAICompatibleClient(settings.openaiCompatibleUrl, settings.openaiCompatibleKey, settings.model, 'You are a test assistant.', ping)).trim();
     default:
-      if (!settings.ollamaUrl) throw new Error('No Ollama URL entered.');
-      return (await callOllama(settings.ollamaUrl, settings.model || 'qwen2.5:14b', 'You are a test assistant.', ping)).trim();
+      return (await chatVia(settings, 'You are a test assistant.', [{ role: 'user', content: ping }], { maxTokens: 1024 })).text.trim();
   }
 }
 
@@ -429,95 +329,95 @@ export async function testConnection(settings: AiSettings): Promise<string> {
 // Main analyze function (mirrors server-side route logic)
 // ---------------------------------------------------------------------------
 
+/** Chapter text per call. Limited by reply length as well as context: a long passage names more people than one reply can cover. */
+const MAX_CHUNK_CHARS = 60_000;
+
+interface ChapterDelta {
+  updatedCharacters?: AnalysisResult['characters'];
+  updatedLocations?: AnalysisResult['locations'];
+  updatedArcs?: AnalysisResult['arcs'];
+  summary?: string;
+}
+
+/** Parse a reply, salvaging the complete entries if it was cut off. Throws if nothing is usable. */
+function parseAnalysisReply(raw: string): Record<string, unknown> {
+  const start = raw.indexOf('{');
+  const cleaned = start >= 0 ? raw.slice(start, raw.lastIndexOf('}') + 1) : raw;
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const salvaged: Record<string, unknown> = {};
+    for (const field of ['characters', 'locations', 'arcs', 'updatedCharacters', 'updatedLocations', 'updatedArcs']) {
+      const items = extractObjectsFromArray(raw, field);
+      if (items.length > 0) salvaged[field] = items;
+    }
+    if (Object.keys(salvaged).length === 0) throw new Error('Model returned malformed JSON. Try again.');
+    return salvaged;
+  }
+}
+
+/** Clean up names and drop characters and locations that the chunk's text never mentions. */
+function groundInText(delta: ChapterDelta, text: string): ChapterDelta {
+  return {
+    ...delta,
+    updatedCharacters: validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated,
+    updatedLocations: validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated,
+  };
+}
+
+/**
+ * Analyze one chapter from the browser. Chapters too long for one call are split,
+ * and each part is merged into the running result before the next is sent.
+ */
 export async function analyzeChapterClient(
   bookTitle: string,
   bookAuthor: string,
   chapter: { title: string; text: string },
   previousResult: AnalysisResult | null,
-  charContext?: RetrievedContext<Character>,
-  locContext?: RetrievedContext<LocationInfo>,
-  arcContext?: RetrievedContext<NarrativeArc>,
 ): Promise<AnalysisResult> {
-  // locContext/arcContext are reserved for future use; the current client path
-  // only swaps the character list in the tiered prompt. They are accepted so
-  // that callers can wire the same arguments as the server route without
-  // branching on path.
-  void locContext;
-  void arcContext;
   const settings = loadAiSettings();
-  const isDelta = !!previousResult;
+  const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
+  const maxTokens = resolveMaxOutputTokens({ contextWindow, floor: 8192 });
 
-  let userPrompt: string;
-  if (isDelta) {
-    const newText = `=== ${chapter.title} ===\n\n${chapter.text}`;
-    if (charContext) {
-      console.log(
-        `[retrieve][client] type=character ` +
-        `rosterSize=${charContext.stats.rosterSize} mentioned=${charContext.stats.mentionedCount} ` +
-        `recent=${charContext.stats.recentCount} full=${charContext.full.length} ` +
-        `sketch=${charContext.sketch.length} trimmed=${charContext.stats.sketchTrimmed}`,
-      );
-      const { fullBlock, sketchBlock } = formatCharContext(charContext);
-      const arcList = (previousResult.arcs ?? [])
-        .map((a) => `- ${a.name} [${a.status}]: ${a.summary}`)
-        .join('\n');
-      userPrompt = buildUpdatePromptTiered(
-        bookTitle,
-        bookAuthor,
-        chapter.title,
-        fullBlock || compactCharacterList(previousResult.characters),
-        sketchBlock,
-        arcList,
-        truncateForDelta(newText),
-      );
-    } else {
-      userPrompt = buildUpdatePrompt(bookTitle, bookAuthor, chapter.title, previousResult, truncateForDelta(newText));
+  // Known characters and arcs get a fixed share of a small window; hosted models have room to spare.
+  const entityBudget = contextWindow ? Math.floor(contextWindow * 3.5 * 0.1) : 40_000;
+  const chunkBudget = contextWindow
+    ? Math.min(MAX_CHUNK_CHARS, computeTextBudget(
+        contextWindow, maxTokens,
+        SYSTEM_PROMPT + buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, '', '', '', '') + 'x'.repeat(entityBudget * 2),
+      ))
+    : MAX_CHUNK_CHARS;
+
+  const chunks = splitChapterText(chapter.text, chunkBudget);
+  if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
+
+  let accumulated = previousResult;
+  for (const chunk of chunks) {
+    const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
+
+    if (!accumulated) {
+      const prompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, text);
+      const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult>;
+      accumulated = mergeDelta({ characters: [], summary: '' }, groundInText({
+        updatedCharacters: full.characters,
+        updatedLocations: full.locations,
+        updatedArcs: full.arcs,
+        summary: full.summary,
+      }, chunk.text));
+      continue;
     }
-  } else {
-    const fullText = `=== ${chapter.title} ===\n\n${chapter.text}`;
-    userPrompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, truncateForFullAnalysis(fullText));
-  }
 
-  const raw = await callAi(settings, userPrompt);
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    const recovered = recoverPartialJson(cleaned, previousResult ?? undefined);
-    if (!recovered) throw new Error('Model returned malformed JSON. Try again.');
-    if (isDelta) return mergeDelta(previousResult!, { updatedCharacters: recovered.characters, summary: recovered.summary });
-    return recovered;
+    const { fullBlock, sketchBlock } = formatCharContext(
+      selectContextForText('character', accumulated.characters, chunk.text, entityBudget),
+    );
+    const { fullBlock: arcBlock } = formatArcContext(
+      selectContextForText('arc', accumulated.arcs ?? [], chunk.text, entityBudget),
+    );
+    const prompt = buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, text);
+    const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
+    accumulated = mergeDelta(accumulated, groundInText(delta, chunk.text));
   }
-
-  if (isDelta) {
-    const delta = parsed as { updatedCharacters?: AnalysisResult['characters']; updatedLocations?: AnalysisResult['locations']; summary?: string };
-    // Validate delta entities against source text before merging
-    if (delta.updatedCharacters?.length) {
-      const { validated } = validateCharactersAgainstText(delta.updatedCharacters, chapter.text);
-      delta.updatedCharacters = validated;
-    }
-    if (delta.updatedLocations?.length) {
-      const { validated } = validateLocationsAgainstText(delta.updatedLocations, chapter.text);
-      delta.updatedLocations = validated;
-    }
-    return mergeDelta(previousResult!, delta);
-  }
-
-  // Full analysis: validate entities against source text
-  const result = parsed as unknown as AnalysisResult;
-  if (result.characters?.length) {
-    result.characters = sanitizeEntityNames(result.characters);
-    const { validated } = validateCharactersAgainstText(result.characters, chapter.text);
-    result.characters = validated;
-  }
-  if (result.locations?.length) {
-    result.locations = sanitizeEntityNames(result.locations);
-    const { validated } = validateLocationsAgainstText(result.locations, chapter.text);
-    result.locations = validated.length > 0 ? validated : undefined;
-  }
-  return result;
+  return accumulated!;
 }
 
 // ---------------------------------------------------------------------------
@@ -533,7 +433,7 @@ async function callAndParseClient<T>(
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const raw = await callAi(settings, userPrompt, system);
+      const raw = await callAi(settings, userPrompt, system, { maxTokens: 8192, json: true });
       const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
       try {
         return JSON.parse(cleaned) as T;

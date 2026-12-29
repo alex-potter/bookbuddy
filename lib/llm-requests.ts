@@ -1,0 +1,194 @@
+/**
+ * Request/response handling shared by the server (lib/llm.ts) and browser
+ * (lib/ai-client.ts) LLM paths. Callers supply the fetch function, so this file
+ * has no Node or browser dependencies.
+ */
+
+/** true = any JSON object; an object = JSON Schema the reply must follow. */
+export type JsonFormat = boolean | Record<string, unknown>;
+
+export interface ChatTurn {
+  role: string;
+  content: string | Array<{ type: string; [key: string]: unknown }>;
+}
+
+export interface LLMRequest {
+  model: string;
+  system?: string;
+  messages: ChatTurn[];
+  images?: Array<{ data: string; mimeType: string }>; // attached to the last user turn
+  maxTokens: number;
+  temperature?: number;
+  json?: JsonFormat;
+}
+
+/** The prompt doesn't fit the model's context window. */
+export class ContextOverflowError extends Error {}
+
+export interface LLMReply { text: string; truncated: boolean }
+
+export interface MinimalResponse {
+  ok: boolean;
+  status: number;
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+}
+export type PostJson = (url: string, body: unknown) => Promise<MinimalResponse>;
+
+function contentText(content: ChatTurn['content']): string {
+  if (typeof content === 'string') return content;
+  return content.map((p) => (typeof p.text === 'string' ? p.text : '')).filter(Boolean).join('\n');
+}
+
+function lastUserIndex(messages: ChatTurn[]): number {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === 'user') return i;
+  return -1;
+}
+
+/** Strip thinking tags some models leave in their visible reply. */
+export function stripThinkTags(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>\s*/g, '').trim();
+}
+
+// ─── Gemini ──────────────────────────────────────────────────────────────────
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+export const GEMINI_MODELS = [
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (recommended, highest free quota)' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (smarter, small free quota)' },
+];
+
+/** Replace shut-down models, and names left over from another provider, which saved settings may still hold. */
+export function resolveGeminiModel(model?: string): string {
+  if (!model || !/^(gemini|gemma)-/.test(model) || /^gemini-(1\.|2\.0-|2\.5-(pro|flash)$)/.test(model)) return DEFAULT_GEMINI_MODEL;
+  return model;
+}
+
+/**
+ * Current Gemini models deprecate `temperature` and reject requests that end in
+ * a model turn, so neither is sent. A cut-off reply is reported as truncated.
+ */
+export async function geminiChat(req: LLMRequest, apiKey: string, post: PostJson): Promise<LLMReply> {
+  const model = resolveGeminiModel(req.model);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
+  const contents = req.messages.map((m, i) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [
+      ...(i === imageTurn ? req.images!.map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data } })) : []),
+      { text: contentText(m.content) },
+    ],
+  }));
+
+  const send = (json: JsonFormat | undefined) => {
+    const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens };
+    if (json) generationConfig.responseMimeType = 'application/json';
+    if (json && json !== true) generationConfig.responseJsonSchema = json;
+    return post(url, {
+      contents,
+      generationConfig,
+      ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
+    });
+  };
+
+  let res = await send(req.json);
+  if (res.status === 400 && req.json && req.json !== true) {
+    console.warn('[llm] Gemini rejected the JSON schema request, retrying with plain JSON mode');
+    res = await send(true);
+  }
+  if (!res.ok) throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
+
+  const data = await res.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; finishReason?: string }>;
+  };
+  const candidate = data.candidates?.[0];
+  const text = (candidate?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+  if (!text) throw new Error(`No text in Gemini response${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
+  return { text, truncated: candidate?.finishReason === 'MAX_TOKENS' };
+}
+
+// ─── OpenAI-compatible ───────────────────────────────────────────────────────
+
+export async function openAICompatibleChat(req: LLMRequest, baseUrl: string, post: PostJson, name = 'OpenAI-compatible'): Promise<LLMReply> {
+  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
+  const messages: ChatTurn[] = req.messages.map((m, i) => i !== imageTurn ? m : {
+    role: m.role,
+    content: [
+      ...req.images!.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.data}` } })),
+      { type: 'text', text: contentText(m.content) },
+    ],
+  });
+  if (req.system) messages.unshift({ role: 'system', content: req.system });
+
+  const send = (json: JsonFormat | undefined) => post(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    model: req.model,
+    temperature: req.temperature ?? 0,
+    max_tokens: req.maxTokens,
+    messages,
+    ...(json === true ? { response_format: { type: 'json_object' } } : {}),
+    ...(json && json !== true ? { response_format: { type: 'json_schema', json_schema: { name: 'result', schema: json } } } : {}),
+  });
+
+  // Not every provider or model supports schemas (or JSON mode), so step down on 400.
+  let res = await send(req.json);
+  if (res.status === 400 && req.json && req.json !== true) res = await send(true);
+  if (res.status === 400 && req.json) res = await send(undefined);
+  if (!res.ok) throw new Error(`${name} error (${res.status}): ${await res.text()}`);
+
+  const data = await res.json() as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+  return {
+    text: stripThinkTags(data.choices?.[0]?.message?.content ?? ''),
+    truncated: data.choices?.[0]?.finish_reason === 'length',
+  };
+}
+
+// ─── Ollama ──────────────────────────────────────────────────────────────────
+
+/** Strip the /v1 suffix used by the OpenAI-compatible endpoint. */
+export function ollamaRoot(baseUrl: string): string {
+  return baseUrl.replace(/\/$/, '').replace(/\/v1$/, '');
+}
+
+/**
+ * Uses Ollama's native API because the OpenAI-compatible one can't set the
+ * context size: prompts longer than the server default get cut without warning.
+ * `truncate: false` turns any remaining overflow into an error.
+ */
+export async function ollamaChat(req: LLMRequest, baseUrl: string, numCtx: number, post: PostJson): Promise<LLMReply> {
+  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
+  const messages: Array<{ role: string; content: string; images?: string[] }> = req.messages.map((m, i) => ({
+    role: m.role,
+    content: contentText(m.content),
+    ...(i === imageTurn ? { images: req.images!.map((img) => img.data) } : {}),
+  }));
+  if (req.system) messages.unshift({ role: 'system', content: req.system });
+
+  const res = await post(`${ollamaRoot(baseUrl)}/api/chat`, {
+    model: req.model,
+    messages,
+    stream: false,
+    think: false,
+    truncate: false,
+    shift: false,
+    ...(req.json ? { format: req.json === true ? 'json' : req.json } : {}),
+    options: { num_ctx: numCtx, num_predict: req.maxTokens, temperature: req.temperature ?? 0 },
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    // Not Ollama (e.g. LM Studio or llama-server at the same URL): use the OpenAI-style endpoint.
+    // Ollama's own 404 means the model isn't installed and mentions the model.
+    if ((res.status === 404 || res.status === 405) && !/model/i.test(err)) {
+      return openAICompatibleChat(req, baseUrl, post, 'Ollama');
+    }
+    if (/context (length|window|size)/i.test(err)) {
+      throw new ContextOverflowError(`The prompt is too long for Ollama's ${numCtx}-token context. Raise Context Length in Settings. (${err})`);
+    }
+    throw new Error(`Ollama error (${res.status}): ${err}`);
+  }
+
+  const data = await res.json() as { message?: { content?: string }; done_reason?: string };
+  return { text: stripThinkTags(data.message?.content ?? ''), truncated: data.done_reason === 'length' };
+}

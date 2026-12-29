@@ -112,10 +112,6 @@ export const DELTA_SCHEMA = `{
 // Prompt builders
 // ---------------------------------------------------------------------------
 
-const MAX_NEW_CHARS = 120_000;
-const MAX_CHARS = 180_000;
-const HEAD_CHARS = 50_000;
-
 export function buildFullPrompt(bookTitle: string, bookAuthor: string, currentChapterTitle: string, text: string, allChapterTitles?: string[]): string {
   const tocBlock = allChapterTitles && allChapterTitles.length > 1
     ? `\nTABLE OF CONTENTS (${allChapterTitles.length} chapters total — use this to calibrate arc scope):\n${allChapterTitles.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n`
@@ -178,7 +174,7 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 7. Update the summary to reflect the story as of the current chapter.
 8. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 
-Return ONLY a JSON object with "updatedCharacters", "updatedLocations", and "summary" (no markdown fences, no explanation):
+Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
 }
 
@@ -221,19 +217,8 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 9. Update the summary to reflect the story as of the current chapter.
 10. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 
-Return ONLY a JSON object with "updatedCharacters", "updatedLocations", and "summary" (no markdown fences, no explanation):
+Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
-}
-
-export function truncateForFullAnalysis(fullText: string): string {
-  if (fullText.length <= MAX_CHARS) return fullText;
-  const head = fullText.slice(0, HEAD_CHARS);
-  const tail = fullText.slice(-(MAX_CHARS - HEAD_CHARS));
-  return `${head}\n\n[... middle chapters omitted to fit context ...]\n\n${tail}`;
-}
-
-export function truncateForDelta(newText: string): string {
-  return newText.length > MAX_NEW_CHARS ? newText.slice(-MAX_NEW_CHARS) : newText;
 }
 
 // ---------------------------------------------------------------------------

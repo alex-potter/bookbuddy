@@ -17,7 +17,7 @@ The mobile build (`scripts/mobile-build.js`) temporarily removes `app/api/` befo
 
 Android builds need JDK 21 and Android SDK 35 (Capacitor 7).
 
-There are no automated tests in this project.
+Unit tests use Vitest: `npm test`.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ Analysis is incremental. The first chapter produces a full `AnalysisResult` (cha
 
 ### AI provider abstraction
 
-`lib/llm.ts` dispatches to Anthropic, Ollama, Gemini, OpenAI-compatible, or on-device llama.cpp. The server path (`app/api/analyze/route.ts`) uses Anthropic with the key from `.env.local`. The client path (`lib/ai-client.ts`) reads provider settings from localStorage and calls APIs directly from the browser.
+`lib/llm.ts` dispatches to Anthropic, Ollama, Gemini, OpenAI-compatible, or on-device llama.cpp. The server path (`app/api/analyze/route.ts`) uses Anthropic with the key from `.env.local`. The client path (`lib/ai-client.ts`) reads provider settings from localStorage and calls APIs directly from the browser. Both build Ollama, Gemini and OpenAI-compatible requests with `lib/llm-requests.ts`, and constrain output with the JSON Schemas in `lib/analysis-schemas.ts`.
 
 On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.kt`) that bridges to native llama.cpp via JNI. Models are downloaded on demand with idle timeout unloading.
 
@@ -55,7 +55,9 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 
 ### Context window management
 
-`lib/context-window.ts` estimates tokens at 3.5 chars/token, auto-detects Ollama context limits, and splits large chapters into overlapping chunks (500 char overlap).
+`lib/text-budget.ts` (pure, shared with the browser) estimates tokens at 3.5 chars/token, sizes output budgets, and splits large chapters into overlapping chunks (up to 500 chars). `lib/context-window.ts` adds server-side detection per provider.
+
+Ollama is called through its native `/api/chat` so `num_ctx` is really applied; its OpenAI-compatible endpoint silently cuts long prompts to the server default. Unless the user or Modelfile sets a size, 16k is requested. `truncate: false` turns overflow into a `ContextOverflowError`.
 
 ## Key conventions
 

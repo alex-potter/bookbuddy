@@ -70,9 +70,6 @@ export async function POST(req: NextRequest) {
     for (const name of allArcNames) arcNamesLower.set(name.toLowerCase(), name);
 
     const config = resolveConfig(body, { defaultAnthropicModel: 'claude-sonnet-4-20250514' });
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
     const { contextWindow } = await getContextWindow(config);
     const maxTokens = resolveMaxOutputTokens({
       contextWindow,

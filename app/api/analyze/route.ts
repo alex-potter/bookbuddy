@@ -4,11 +4,15 @@ import { reconcileResult, computeNameOverlaps, updateArcReferences, buildCharRec
 import { levenshtein, sanitizeEntityNames } from '@/lib/ai-shared';
 import { escapeRegex, validateCharactersAgainstText, validateLocationsAgainstText } from '@/lib/validate-entities';
 import { callLLM, resolveConfig, type LLMResult } from '@/lib/llm';
+import { ContextOverflowError } from '@/lib/llm-requests';
 import { getContextWindow, splitChapterText, computeTextBudget, resolveMaxOutputTokens } from '@/lib/context-window';
 import type { ProviderType } from '@/lib/rate-limiter';
 import { resolveCharacterLocationsToExtracted } from '@/lib/resolve-locations';
 import { groupLocations } from '@/lib/group-locations';
-import { formatCharContext, formatLocContext, formatArcContext } from '@/lib/retrieve-context';
+import { formatCharContext, formatLocContext, formatArcContext, selectContextForText } from '@/lib/retrieve-context';
+import {
+  CHARACTERS_JSON, CHARACTERS_DELTA_JSON, LOCATIONS_JSON, LOCATIONS_DELTA_JSON, ARCS_JSON, ARCS_DELTA_JSON, VERDICTS_JSON,
+} from '@/lib/analysis-schemas';
 import type { RetrievedContext } from '@/lib/entity-graph';
 
 // ─── System prompts (one per pass) ───────────────────────────────────────────
@@ -1329,6 +1333,7 @@ async function attemptOutputContinuation<T>(
   label: string,
   partialResult: Record<string, unknown>,
   maxTokens: number,
+  jsonSchema?: Record<string, unknown>,
 ): Promise<{ result: T | null; rateLimitWaitMs: number }> {
   let totalRateLimitMs = 0;
   let accumulated = { ...partialResult };
@@ -1347,17 +1352,15 @@ async function attemptOutputContinuation<T>(
 
     if (foundNames.length === 0) break;
 
-    const continuationPrompt = `Your previous response was truncated. You already found these ${foundNames.length} entities: ${foundNames.join(', ')}.
+    const continuationPrompt = `${originalPrompt}
 
-Continue extracting from the SAME text provided earlier. Return ONLY entities you have NOT already listed above. Use the exact same JSON schema. If there are no additional entities, return an empty result.
-
-Original instructions (for reference — do NOT repeat entities listed above):
-${originalPrompt.slice(0, 2000)}`;
+ALREADY EXTRACTED — an earlier response covered these ${foundNames.length} entities before being cut off: ${foundNames.join(', ')}.
+Return ONLY entities from the text above that are NOT in that list. If there are none, return empty arrays.`;
 
     console.log(`[analyze] ${label}: output truncated, continuation pass ${contPass + 1} (already found ${foundNames.length} entities)`);
 
     const { text: contRaw, truncated: contTruncated, rateLimitWaitMs } = await callLLM({
-      ...config, system, userPrompt: continuationPrompt, maxTokens, jsonMode: true,
+      ...config, system, userPrompt: continuationPrompt, maxTokens, jsonMode: true, jsonSchema,
     });
     if (rateLimitWaitMs) totalRateLimitMs += rateLimitWaitMs;
 
@@ -1400,6 +1403,7 @@ async function callAndParseJSON<T>(
   label: string,
   maxTokens?: number,
   contextWindow?: number,
+  jsonSchema?: Record<string, unknown>,
 ): Promise<{ result: T | null; rateLimitWaitMs: number }> {
   let totalRateLimitMs = 0;
 
@@ -1415,6 +1419,7 @@ async function callAndParseJSON<T>(
       ...config, system, userPrompt,
       maxTokens: effectiveMaxTokens,
       jsonMode: true,
+      jsonSchema,
     });
     if (rateLimitWaitMs) totalRateLimitMs += rateLimitWaitMs;
 
@@ -1433,7 +1438,7 @@ async function callAndParseJSON<T>(
         // If truncated, try continuation: ask the model to find additional entities
         if (truncated) {
           const continuationResult = await attemptOutputContinuation<T>(
-            system, userPrompt, config, label, recovered, effectiveMaxTokens,
+            system, userPrompt, config, label, recovered, effectiveMaxTokens, jsonSchema,
           );
           if (continuationResult.rateLimitWaitMs) totalRateLimitMs += continuationResult.rateLimitWaitMs;
           if (continuationResult.result) {
@@ -1453,6 +1458,23 @@ async function callAndParseJSON<T>(
   return { result: null, rateLimitWaitMs: totalRateLimitMs };
 }
 
+/** Cleanup passes improve a result but aren't needed for one, so skip any that can't fit the context window. */
+async function callOptionalPass<T>(
+  system: string,
+  userPrompt: string,
+  config: AnalyzeConfig,
+  label: string,
+  contextWindow?: number,
+): Promise<{ result: T | null; rateLimitWaitMs: number }> {
+  try {
+    return await callAndParseJSON<T>(system, userPrompt, config, label, config.provider === 'ollama' ? 4096 : undefined, contextWindow);
+  } catch (err) {
+    if (!(err instanceof ContextOverflowError)) throw err;
+    console.warn(`[analyze] ${label}: skipped, prompt doesn't fit the context window`);
+    return { result: null, rateLimitWaitMs: 0 };
+  }
+}
+
 /**
  * Level 2 safety net: if the text exceeds a pass's specific budget,
  * split and run the pass multiple times, merging array results.
@@ -1465,19 +1487,21 @@ async function runPassWithSplitting<T>(
   text: string,
   contextWindow: number | undefined,
   maxTokens: number | undefined,
+  jsonSchema?: Record<string, unknown>,
 ): Promise<{ result: T | null; rateLimitWaitMs: number }> {
   if (!contextWindow) {
     // No context window info — just run normally
-    return callAndParseJSON<T>(system, buildPrompt(text), config, label, maxTokens, contextWindow);
+    return callAndParseJSON<T>(system, buildPrompt(text), config, label, maxTokens, contextWindow, jsonSchema);
   }
 
-  const outputReserve = maxTokens ?? 16384;
+  // Reserve what callAndParseJSON will actually request
+  const outputReserve = resolveMaxOutputTokens({ contextWindow, floor: maxTokens ?? 16384 });
   // Build the prompt WITHOUT the text to measure overhead
-  const promptWithoutText = buildPrompt('');
+  const promptWithoutText = system + buildPrompt('');
   const budget = computeTextBudget(contextWindow, outputReserve, promptWithoutText);
 
   if (text.length <= budget) {
-    return callAndParseJSON<T>(system, buildPrompt(text), config, label, maxTokens, contextWindow);
+    return callAndParseJSON<T>(system, buildPrompt(text), config, label, maxTokens, contextWindow, jsonSchema);
   }
 
   // Text exceeds this pass's budget — split and run multiple times
@@ -1489,7 +1513,7 @@ async function runPassWithSplitting<T>(
 
   for (const chunk of chunks) {
     const { result, rateLimitWaitMs } = await callAndParseJSON<Record<string, unknown>>(
-      system, buildPrompt(chunk.text), config, `${label}-chunk${chunk.index + 1}`, maxTokens, contextWindow,
+      system, buildPrompt(chunk.text), config, `${label}-chunk${chunk.index + 1}`, maxTokens, contextWindow, jsonSchema,
     );
     totalRl += rateLimitWaitMs;
     if (!result) continue;
@@ -1563,7 +1587,7 @@ async function runMultiPassFull(
   const { result: charsResult, rateLimitWaitMs: rlChars } = await runPassWithSplitting<{ characters?: AnalysisResult['characters'] }>(
     charSystem,
     (t) => buildCharactersFullPrompt(bookTitle, bookAuthor, chapterTitle, t, charSchema),
-    config, 'characters-full', text, contextWindow, config.provider === 'ollama' ? 4096 : undefined,
+    config, 'characters-full', text, contextWindow, config.provider === 'ollama' ? 4096 : undefined, CHARACTERS_JSON,
   );
   totalRateLimitMs += rlChars;
   let characters = sanitizeLLMCharacters(charsResult?.characters ?? []);
@@ -1587,7 +1611,7 @@ async function runMultiPassFull(
     const { result: verifyResult, rateLimitWaitMs: rlVerify } = await callAndParseJSON<{ verdicts: Verdict[] }>(
       VERIFICATION_SYSTEM,
       buildVerificationPrompt(characters, text, verifyBudget),
-      config, 'char-verify', undefined, contextWindow,
+      config, 'char-verify', undefined, contextWindow, VERDICTS_JSON,
     );
     totalRateLimitMs += rlVerify;
     if (verifyResult?.verdicts?.length) {
@@ -1606,7 +1630,7 @@ async function runMultiPassFull(
   const { result: locsResult, rateLimitWaitMs: rlLocs } = await runPassWithSplitting<LocResult>(
     locSystem,
     (t) => buildLocationsFullPrompt(bookTitle, bookAuthor, chapterTitle, characters, t, allChapterTitles, locSchema),
-    config, 'locations-full', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined,
+    config, 'locations-full', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined, LOCATIONS_JSON,
   );
   totalRateLimitMs += rlLocs;
   const rawLocations = sanitizeLLMLocations(locsResult?.locations ?? []);
@@ -1627,7 +1651,7 @@ async function runMultiPassFull(
   const { result: arcsResult, rateLimitWaitMs: rlArcs } = await runPassWithSplitting<{ arcs?: AnalysisResult['arcs'] }>(
     arcSystem,
     (t) => buildArcsFullPrompt(bookTitle, bookAuthor, chapterTitle, t, characters, locations, allChapterTitles),
-    config, 'arcs-full', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined,
+    config, 'arcs-full', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined, ARCS_JSON,
   );
   totalRateLimitMs += rlArcs;
   let arcs = sanitizeLLMArcs(arcsResult?.arcs ?? []);
@@ -1663,7 +1687,7 @@ async function runMultiPassFull(
   } else {
     console.log('[analyze] Auto-reconciliation pass');
     const callAndParse: CallAndParseFn = async <T>(system: string, userPrompt: string, label: string) => {
-      const { result, rateLimitWaitMs: rl } = await callAndParseJSON<T>(system, userPrompt, config, label, config.provider === 'ollama' ? 4096 : undefined, contextWindow);
+      const { result, rateLimitWaitMs: rl } = await callOptionalPass<T>(system, userPrompt, config, label, contextWindow);
       totalRateLimitMs += rl;
       return result;
     };
@@ -1681,7 +1705,7 @@ async function runMultiPassFull(
   // Location parent grouping: absorb trivial sub-locations, assign parentLocation on children
   if (reconciled.locations?.length) {
     const callAndParse: CallAndParseFn = async <T>(system: string, userPrompt: string, label: string) => {
-      const { result, rateLimitWaitMs: rl } = await callAndParseJSON<T>(system, userPrompt, config, label, config.provider === 'ollama' ? 4096 : undefined, contextWindow);
+      const { result, rateLimitWaitMs: rl } = await callOptionalPass<T>(system, userPrompt, config, label, contextWindow);
       totalRateLimitMs += rl;
       return result;
     };
@@ -1725,7 +1749,7 @@ async function runMultiPassDelta(
   const { result: charsResult, rateLimitWaitMs: rlChars } = await runPassWithSplitting<CharDeltaResult>(
     charSystem,
     (t) => buildCharactersDeltaPrompt(bookTitle, bookAuthor, chapterTitle, charContextFull, t, charDeltaSchema, charSketchBlock),
-    config, 'characters-delta', text, contextWindow, config.provider === 'ollama' ? 4096 : undefined,
+    config, 'characters-delta', text, contextWindow, config.provider === 'ollama' ? 4096 : undefined, CHARACTERS_DELTA_JSON,
   );
   totalRateLimitMs += rlChars;
   // Text grounding: drop delta characters whose names don't appear in the new chapter text
@@ -1747,7 +1771,7 @@ async function runMultiPassDelta(
     const { result: verifyResult, rateLimitWaitMs: rlVerify } = await callAndParseJSON<{ verdicts: Verdict[] }>(
       VERIFICATION_SYSTEM,
       buildVerificationPrompt(deltaChars, text, verifyBudget),
-      config, 'char-verify-delta', undefined, contextWindow,
+      config, 'char-verify-delta', undefined, contextWindow, VERDICTS_JSON,
     );
     totalRateLimitMs += rlVerify;
     if (verifyResult?.verdicts?.length) {
@@ -1788,7 +1812,7 @@ async function runMultiPassDelta(
   const { result: locsResult, rateLimitWaitMs: rlLocs } = await runPassWithSplitting<LocDeltaResult>(
     locSystem,
     (t) => buildLocationsDeltaPrompt(bookTitle, bookAuthor, chapterTitle, locPassCharacters, locPreviousList, t, locDeltaSchema, locSketchBlock),
-    config, 'locations-delta', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined,
+    config, 'locations-delta', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined, LOCATIONS_DELTA_JSON,
   );
   totalRateLimitMs += rlLocs;
   const deltaLocs = sanitizeLLMLocations(locsResult?.updatedLocations ?? []);
@@ -1822,7 +1846,7 @@ async function runMultiPassDelta(
   const { result: arcsResult, rateLimitWaitMs: rlArcs } = await runPassWithSplitting<ArcDeltaResult>(
     arcSystem,
     (t) => buildArcsDeltaPrompt(bookTitle, bookAuthor, chapterTitle, arcPassPrevious, arcPassCharacters, arcPassLocations, t, arcSketchBlock),
-    config, 'arcs-delta', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined,
+    config, 'arcs-delta', text, contextWindow, config.provider === 'ollama' ? 2048 : undefined, ARCS_DELTA_JSON,
   );
   totalRateLimitMs += rlArcs;
   const arcDelta = {
@@ -1850,7 +1874,7 @@ async function runMultiPassDelta(
   let groupedCharacters = finalResult.characters;
   if (hierarchicalLocations?.length) {
     const callAndParse: CallAndParseFn = async <T>(system: string, userPrompt: string, label: string) => {
-      const { result, rateLimitWaitMs: rl } = await callAndParseJSON<T>(system, userPrompt, config, label, config.provider === 'ollama' ? 4096 : undefined, contextWindow);
+      const { result, rateLimitWaitMs: rl } = await callOptionalPass<T>(system, userPrompt, config, label, contextWindow);
       totalRateLimitMs += rl;
       return result;
     };
@@ -1867,6 +1891,44 @@ async function runMultiPassDelta(
     summary: locDelta.summary ?? '',
   };
   return { result: { ...finalResult, locations: groupedLocations, characters: groupedCharacters }, totalRateLimitMs, chunkDelta };
+}
+
+// ─── Chunk sizing ─────────────────────────────────────────────────────────────
+
+/** Characters of chapter text to analyze at once, leaving room for prompts and output. */
+function chapterChunkBudget(contextWindow: number): number {
+  const outputReserve = resolveMaxOutputTokens({ contextWindow, floor: 4096 });
+  // Rough prompt overhead: instructions plus the known-entity lists
+  const overhead = Math.max(6000, Math.min(contextWindow, SMALL_CONTEXT) * 3.5 * 0.2);
+  return computeTextBudget(contextWindow, outputReserve, 'x'.repeat(overhead));
+}
+
+type ChunkContext = [
+  RetrievedContext<Character> | undefined,
+  RetrievedContext<LocationInfo> | undefined,
+  RetrievedContext<NarrativeArc> | undefined,
+];
+
+const SMALL_CONTEXT = 65_536;
+
+/**
+ * Known entities to describe alongside a chunk. Small windows can't hold a large
+ * cast, so there the list is rebuilt from the running result for each chunk and
+ * limited to a share of the window. Larger windows use the client's selection.
+ */
+function contextForChunk(
+  accumulated: AnalysisResult,
+  text: string,
+  contextWindow: number,
+  fromClient: ChunkContext = [undefined, undefined, undefined],
+): ChunkContext {
+  if (contextWindow >= SMALL_CONTEXT) return fromClient;
+  const budget = Math.floor(contextWindow * 3.5 * 0.08);
+  return [
+    selectContextForText('character', accumulated.characters, text, budget),
+    selectContextForText('location', accumulated.locations ?? [], text, budget),
+    selectContextForText('arc', accumulated.arcs ?? [], text, budget),
+  ];
 }
 
 // ─── Route handlers ───────────────────────────────────────────────────────────
@@ -1910,11 +1972,6 @@ export async function POST(req: NextRequest) {
     const arcContext = body._arcContext;
 
     const config = resolveConfig(body);
-    // Pass user's context length override for Ollama
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
-
     if (config.provider !== 'ollama' && !config.apiKey) {
       return NextResponse.json(
         { error: 'No API key configured. Open Settings to add your key.' },
@@ -1938,16 +1995,13 @@ export async function POST(req: NextRequest) {
         .map((ch) => `=== ${ch.title} ===\n\n${ch.text}`)
         .join('\n\n---\n\n');
 
-      // Estimate conservative budget for Level 1 splitting
-      const conservativeOverhead = 6000;
-      const outputReserve = 8192;
-      const budget = computeTextBudget(contextWindow, outputReserve, 'x'.repeat(conservativeOverhead));
+      const budget = chapterChunkBudget(contextWindow);
       const chunks = splitChapterText(newText, budget);
 
       if (chunks.length > 1) {
         console.log(`[analyze] Chapter "${currentChapterTitle}" split into ${chunks.length} chunks (budget: ${budget} chars)`);
         if (contextWindow <= 4096) {
-          console.warn(`[analyze] Warning: context window is ${contextWindow} tokens — chapter "${currentChapterTitle}" requires ${chunks.length} chunks. Consider increasing num_ctx for better performance.`);
+          console.warn(`[analyze] Warning: context window is ${contextWindow} tokens — chapter "${currentChapterTitle}" requires ${chunks.length} chunks. Consider raising Context Length in Settings.`);
         }
       }
 
@@ -1959,9 +2013,8 @@ export async function POST(req: NextRequest) {
         }
         const { result: chunkResult, totalRateLimitMs: chunkRl, chunkDelta } = await runMultiPassDelta(
           bookTitle, bookAuthor, currentChapterTitle, chunk.text, accumulated, config, contextWindow,
-          chunk.index === 0 ? charContext : undefined,
-          chunk.index === 0 ? locContext : undefined,
-          chunk.index === 0 ? arcContext : undefined,
+          ...contextForChunk(accumulated, chunk.text, contextWindow,
+            chunk.index === 0 ? [charContext, locContext, arcContext] : undefined),
         );
         totalRateLimitMs += chunkRl;
         events.push({
@@ -1985,15 +2038,13 @@ export async function POST(req: NextRequest) {
         .map((ch) => `=== ${ch.title} ===\n\n${ch.text}`)
         .join('\n\n---\n\n');
 
-      const conservativeOverhead = 6000;
-      const outputReserve = 8192;
-      const budget = computeTextBudget(contextWindow, outputReserve, 'x'.repeat(conservativeOverhead));
+      const budget = chapterChunkBudget(contextWindow);
       const chunks = splitChapterText(fullText, budget);
 
       if (chunks.length > 1) {
         console.log(`[analyze] Chapter "${currentChapterTitle}" split into ${chunks.length} chunks (budget: ${budget} chars)`);
         if (contextWindow <= 4096) {
-          console.warn(`[analyze] Warning: context window is ${contextWindow} tokens — chapter "${currentChapterTitle}" requires ${chunks.length} chunks. Consider increasing num_ctx for better performance.`);
+          console.warn(`[analyze] Warning: context window is ${contextWindow} tokens — chapter "${currentChapterTitle}" requires ${chunks.length} chunks. Consider raising Context Length in Settings.`);
         }
       }
 
@@ -2020,7 +2071,7 @@ export async function POST(req: NextRequest) {
         console.log(`[analyze] Chapter "${currentChapterTitle}" chunk ${chunk.index + 1}/${chunk.total} (${chunk.text.length} chars)`);
         const { result: chunkResult, totalRateLimitMs: chunkRl, chunkDelta } = await runMultiPassDelta(
           bookTitle, bookAuthor, currentChapterTitle, chunk.text, accumulated, config, contextWindow,
-          undefined, undefined, undefined,
+          ...contextForChunk(accumulated, chunk.text, contextWindow),
         );
         totalRateLimitMs += chunkRl;
         events.push({

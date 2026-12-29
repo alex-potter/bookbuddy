@@ -64,9 +64,6 @@ export async function POST(req: NextRequest) {
     const arcNamesLower = new Map(arcs.map((a) => [a.name.toLowerCase(), a.name]));
 
     const config = resolveConfig(body, { defaultAnthropicModel: 'claude-sonnet-4-20250514' });
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
     const { contextWindow } = await getContextWindow(config);
     const maxTokens = resolveMaxOutputTokens({
       contextWindow,

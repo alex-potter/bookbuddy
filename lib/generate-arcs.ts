@@ -5,17 +5,10 @@ export async function generateParentArcs(
   bookAuthor: string,
   arcs: NarrativeArc[],
 ): Promise<ParentArc[]> {
-  let aiSettings: Record<string, string> = {};
+  let aiSettings: Record<string, string | number> = {};
   try {
-    const { loadAiSettings } = await import('@/lib/ai-client');
-    const s = loadAiSettings();
-    if (s.provider) aiSettings._provider = s.provider;
-    if (s.anthropicKey) aiSettings._apiKey = s.anthropicKey;
-    if (s.ollamaUrl) aiSettings._ollamaUrl = s.ollamaUrl;
-    if (s.model) aiSettings._model = s.model;
-    if (s.geminiKey) aiSettings._geminiKey = s.geminiKey;
-    if (s.openaiCompatibleUrl) aiSettings._openaiCompatibleUrl = s.openaiCompatibleUrl;
-    if (s.openaiCompatibleKey) aiSettings._openaiCompatibleKey = s.openaiCompatibleKey;
+    const { aiSettingsForServer } = await import('@/lib/ai-client');
+    aiSettings = aiSettingsForServer();
   } catch { /* ignore */ }
 
   const res = await fetch('/api/group-arcs', {
@@ -33,17 +26,10 @@ export async function generateSeriesArcs(
   bookAuthor: string,
   bookArcs: Array<{ bookTitle: string; parentArcs: ParentArc[] }>,
 ): Promise<ParentArc[]> {
-  let aiSettings: Record<string, string> = {};
+  let aiSettings: Record<string, string | number> = {};
   try {
-    const { loadAiSettings } = await import('@/lib/ai-client');
-    const s = loadAiSettings();
-    if (s.provider) aiSettings._provider = s.provider;
-    if (s.anthropicKey) aiSettings._apiKey = s.anthropicKey;
-    if (s.ollamaUrl) aiSettings._ollamaUrl = s.ollamaUrl;
-    if (s.model) aiSettings._model = s.model;
-    if (s.geminiKey) aiSettings._geminiKey = s.geminiKey;
-    if (s.openaiCompatibleUrl) aiSettings._openaiCompatibleUrl = s.openaiCompatibleUrl;
-    if (s.openaiCompatibleKey) aiSettings._openaiCompatibleKey = s.openaiCompatibleKey;
+    const { aiSettingsForServer } = await import('@/lib/ai-client');
+    aiSettings = aiSettingsForServer();
   } catch { /* ignore */ }
 
   const res = await fetch('/api/group-series-arcs', {

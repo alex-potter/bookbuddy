@@ -103,9 +103,6 @@ export async function POST(req: NextRequest) {
     }
 
     const config = resolveConfig(body);
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
     const { contextWindow } = await getContextWindow(config);
     const callAndParse: CallAndParseFn = <T>(system: string, userPrompt: string, label: string) =>
       callAndParseJSON<T>(system, userPrompt, config, label, contextWindow);

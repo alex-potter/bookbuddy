@@ -114,9 +114,6 @@ export async function POST(req: NextRequest) {
 
     const prompt = buildPrompt(locations);
     const config = resolveConfig(body, { useVisionModel: true });
-    if (body._ollamaContextLength && config.provider === 'ollama') {
-      (config as { contextLengthOverride?: number }).contextLengthOverride = body._ollamaContextLength;
-    }
     const { contextWindow } = await getContextWindow(config);
     const maxTokens = resolveMaxOutputTokens({
       contextWindow,
