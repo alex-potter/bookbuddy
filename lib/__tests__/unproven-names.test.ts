@@ -22,3 +22,11 @@ it('stays with the separate person in later chapters', () => {
   const [r] = separateUnproven([person('Elan Morin', ['Ba’alzamon'])], [...known, person('Ba’alzamon')], 'Ba’alzamon laughed.');
   expect(r.name).toBe('Ba’alzamon');
 });
+
+it('drops a nickname that is someone else’s, unless the chapter uses it', () => {
+  const cast = [person('Tommen', ['Prince Tommen']), person('Strider'), person('Robb', ['Young Wolf'])];
+  const aliases = (c: Character, text: string) => separateUnproven([c], cast, text)[0].aliases;
+  expect(aliases(person('Robert Arryn', ['Prince Tommen']), 'Robert Arryn wept.')).toEqual([]);
+  expect(aliases(person('Aragorn', ['Strider']), 'Strider is Aragorn.')).toEqual(['Strider']);
+  expect(aliases(person('Robb Stark', ['Young Wolf']), 'Robb Stark rode.')).toEqual(['Young Wolf']);
+});

@@ -20,7 +20,15 @@ export function separateUnproven(updated: Character[], known: Character[], text:
   const same = (a: string, b: string) => a.toLowerCase().trim() === b.toLowerCase().trim();
   // Names shared with family: "Lord Stark" can be told from the story.
   const shared = new Set(known.flatMap((k) => [k.name, ...(k.aliases ?? [])]).flatMap(nameParts));
-  return updated.map((c) => {
+  // A nickname that is someone else's, in a chapter that never uses it, is a mix-up: "Robert Arryn, also called Prince Tommen".
+  const isOthers = (c: Character, alias: string) => {
+    const owner = known.find((k) => [k.name, ...(k.aliases ?? [])].some((n) => same(n, alias)));
+    const own = nameParts(c.name);
+    return !!owner && !same(owner.name, c.name) && !has(alias) && ![owner.name, ...(owner.aliases ?? [])].flatMap(nameParts).some((w) => own.includes(w));
+  };
+  return updated.map((given) => {
+    const kept = given.aliases?.filter((a) => !isOthers(given, a));
+    const c = kept && kept.length < given.aliases!.length ? { ...given, aliases: kept } : given;
     const before = known.find((k) => same(k.name, c.name));
     if (!before) return c;
     const old = [before.name, ...(before.aliases ?? [])];
