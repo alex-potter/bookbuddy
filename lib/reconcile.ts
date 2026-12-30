@@ -1,6 +1,7 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
 import { levenshtein } from '@/lib/ai-shared';
-import { relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
+import { haveOpposingTitles } from '@/lib/names';
+import { findPlace, placesAround, relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -340,8 +341,7 @@ export function buildCharReconcilePrompt(
       ? c.relationships.map((r) => `${r.character} (${r.relationship})`).join(', ')
       : 'none';
     return `#${i}: ${c.name}
-  Aliases: ${c.aliases?.length ? c.aliases.join(', ') : 'none'}
-  Importance: ${c.importance}, Status: ${c.status}
+${c.aliases?.length ? `  Aliases: ${c.aliases.join(', ')}\n` : ''}  Importance: ${c.importance}, Status: ${c.status}
   Location: ${c.currentLocation ?? 'Unknown'}
   Last seen: ${c.lastSeen || 'Unknown'}
   Description: ${c.description ?? 'No description'}
@@ -382,8 +382,7 @@ export function buildLocReconcilePrompt(
       ? l.relationships.map((r) => `${r.location} (${r.relationship})`).join(', ')
       : 'none';
     return `#${i}: ${l.name}
-  Aliases: ${l.aliases?.length ? l.aliases.join(', ') : 'none'}
-  Arc: ${l.arc ?? 'Unknown'}
+${l.aliases?.length ? `  Aliases: ${l.aliases.join(', ')}\n` : ''}${l.size ? `  Size: ${l.size}\n` : ''}  Arc: ${l.arc ?? 'Unknown'}
   Parent location: ${l.parentLocation ?? 'None'}
   Description: ${l.description ?? 'No description'}
   Recent events: ${l.recentEvents || 'None'}
@@ -418,7 +417,7 @@ CHARACTERS AT EACH LOCATION (for cross-reference):
 ${crossRef}
 
 Review these locations and identify:
-1. MERGE groups: locations that are actually the same place (e.g., different names for the same city, or a sub-location that should be absorbed into its parent).
+1. MERGE groups: locations that are actually the same place (e.g., different names for the same city). A place inside another is never the same place: keep a room apart from its building, and a building apart from its city.
 2. SPLIT entries: locations that appear to be distinct places incorrectly merged into one entry.
 
 If no merges or splits are needed, return {"mergeGroups": [], "splits": []}.
@@ -701,6 +700,26 @@ export function updateArcReferences(
 
 export type CallAndParseFn = <T>(system: string, userPrompt: string, label: string) => Promise<T | null>;
 
+/** What can't be one thing, whatever the model says: a room and its building, or Mr. and Mrs. Dursley. */
+function possibleMerges<T extends { name: string; aliases?: string[] }, S>(entities: T[], response: ReconcileResult<S>, canBeSame: (a: T, b: T) => boolean): ReconcileResult<S> {
+  const mergeGroups = (response.mergeGroups ?? []).flatMap((g) => {
+    const primary = entities[g.primary];
+    const absorb = primary ? (g.absorb ?? []).filter((i) => i !== g.primary && entities[i] && canBeSame(primary, entities[i])) : [];
+    // Only names they already had: the model has added "none", and names of its own.
+    return absorb.length ? [{ ...g, absorb, combinedAliases: absorb.flatMap((i) => [entities[i].name, ...(entities[i].aliases ?? [])]) }] : [];
+  });
+  return { ...response, mergeGroups };
+}
+
+function canBeSamePlace(a: LocationInfo, b: LocationInfo, places: LocationInfo[]): boolean {
+  if (a.size && b.size && a.size !== b.size) return false;
+  const [aroundA, aroundB] = [placesAround(a, places), placesAround(b, places)];
+  if (aroundA.includes(b) || aroundB.includes(a)) return false;
+  // Rooms in two different buildings. One of them may just be known less exactly: in the city, and in its palace.
+  const [inA, inB] = [findPlace(places, a.parentLocation), findPlace(places, b.parentLocation)];
+  return !inA || !inB || inA === inB || aroundA.includes(inB) || aroundB.includes(inA);
+}
+
 export async function reconcileResult(
   result: AnalysisResult,
   bookTitle: string,
@@ -715,12 +734,13 @@ export async function reconcileResult(
 
   // Pass 1: Character reconciliation
   console.log(`[reconcile] Pass 1: characters (${characters.length} entries)`);
-  const charResponse = await callAndParse<ReconcileResult<CharSplitEntry>>(
+  const charReply = await callAndParse<ReconcileResult<CharSplitEntry>>(
     CHAR_RECONCILE_SYSTEM,
     buildCharReconcilePrompt(bookTitle, bookAuthor, characters, chapterExcerpts, maxExcerptChars),
     'char-reconcile',
   );
 
+  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name));
   let nameMap = new Map<string, string>();
   if (charResponse && (charResponse.mergeGroups?.length || charResponse.splits?.length)) {
     const charResult = applyCharacterReconciliation(characters, charResponse);
@@ -735,12 +755,14 @@ export async function reconcileResult(
   // Pass 2: Location reconciliation
   if (locations?.length) {
     console.log(`[reconcile] Pass 2: locations (${locations.length} entries)`);
-    const locResponse = await callAndParse<ReconcileResult<LocSplitEntry>>(
+    const places = locations;
+    const locReply = await callAndParse<ReconcileResult<LocSplitEntry>>(
       LOC_RECONCILE_SYSTEM,
       buildLocReconcilePrompt(bookTitle, bookAuthor, locations, characters, chapterExcerpts, maxExcerptChars),
       'loc-reconcile',
     );
 
+    const locResponse = locReply && possibleMerges(places, locReply, (a, b) => canBeSamePlace(a, b, places));
     if (locResponse && (locResponse.mergeGroups?.length || locResponse.splits?.length)) {
       const locResult = applyLocationReconciliation(locations, characters, locResponse);
       locations = locResult.locations;

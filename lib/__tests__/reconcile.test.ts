@@ -1,0 +1,26 @@
+import { expect, it } from 'vitest';
+import type { AnalysisResult, LocationInfo } from '@/types';
+import { reconcileResult } from '../reconcile';
+
+const place = (name: string, size?: LocationInfo['size'], parentLocation?: string) => ({ name, description: '', size, parentLocation }) as LocationInfo;
+const person = (name: string) => ({ name, aliases: [], importance: 'main', status: 'alive' }) as unknown as AnalysisResult['characters'][number];
+const tidy = (result: AnalysisResult, people: number[][], places: number[][]) => {
+  const reply = (groups: number[][]) => ({ mergeGroups: groups.map(([primary, ...absorb]) => ({ primary, absorb, reason: '', combinedAliases: ['none'] })), splits: [] });
+  return reconcileResult(result, 'Book', 'Author', undefined, (async (_s: string, _p: string, label: string) => reply(label === 'char-reconcile' ? people : places)) as never);
+};
+
+it('never folds a place into the one around it, or into a room of another building', async () => {
+  const locations = [place('Arrakis', 'world'), place('Arrakeen', 'settlement', 'Arrakis'), place('great house', 'site', 'Arrakeen'), place('Great Hall', 'room', 'great house'), place('Sietch Tabr', 'site', 'Arrakis'), place('hall', 'room', 'Sietch Tabr'), place('house', undefined, 'great house')];
+  const r = await tidy({ characters: [], locations, summary: '' }, [], [[3, 1], [0, 1], [3, 5], [2, 6]]);
+  expect(r.locations).toHaveLength(locations.length);
+});
+
+it('still joins two names for one place, and adds no made-up nicknames', async () => {
+  const r = await tidy({ characters: [], locations: [place('shack on the rock', 'site'), place('hut on the rock', 'site')], summary: '' }, [], [[0, 1]]);
+  expect(r.locations?.map((l) => [l.name, l.aliases])).toEqual([['shack on the rock', ['hut on the rock']]]);
+});
+
+it('keeps a couple apart', async () => {
+  const r = await tidy({ characters: [person('Mr. Dursley'), person('Mrs. Dursley'), person('Hagrid'), person('Rubeus Hagrid')], summary: '' }, [[0, 1], [3, 2]], []);
+  expect(r.characters.map((c) => c.name)).toEqual(['Mr. Dursley', 'Mrs. Dursley', 'Rubeus Hagrid']);
+});
