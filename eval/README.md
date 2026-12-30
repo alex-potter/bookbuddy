@@ -72,6 +72,23 @@ Two runs per book, 2026-12-30, after adding `stops` to the chapter request. The 
 
 Stops didn't lower recall, and in The Secret Garden every character with a location is now linked to a listed place. Precision there fell from about 97 to 91. The four wrong `inside` answers in Oz are one mistake: the house stays in Kansas after the cyclone has carried it off.
 
+### Checking replies for missing people
+
+Four runs per book, 2026-12-30, while the checks in `lib/missing-people.ts` and `lib/talked-about.ts` were being added, so not all runs used the same code.
+
+| Book | Precision | Recall |
+|---|---|---|
+| Treasure Island (tuned on) | 100, 100, 100, 100 | 89, 81, 78, 78 |
+| Wizard of Oz (tuned on) | 97, 97, 96, 93 | 89, 88, 96, 78 |
+| Eighty Days (held out) | 94, 97, 94, 97 | 92, 95, 93, 95 |
+| The Secret Garden (held out) | 85, 95, 98, 95 | 76, 76, 69, 77 |
+
+The point is the bad runs. Without the check, the same code gave The Secret Garden 83, 58 and 46% recall: now and then the model lists one or two people and stops. With it, the lowest is 69%. The cause was found by reading those Secret Garden runs, so that book is no longer a clean test of this check; Eighty Days still is, but it never had the problem.
+
+In all four books, no run listed a place as a stop that was only talked about.
+
+Not scored: the arc prompts, and naming rooms after their building. The free quota ran out before the final version could be scored on more than Treasure Island (98 / 90).
+
 Tried and dropped:
 
 - **More thinking** (`medium` or `high`; the default is `minimal`): more than twice as many wrong answers on the tuning books.

@@ -35,7 +35,7 @@ On Android, an EPUB can also be opened from another app or shared to BookBuddy (
 
 ### Snapshot system
 
-Analysis is incremental. The first chapter produces a full `AnalysisResult` (characters, locations, arcs, summary). Subsequent chapters produce deltas merged via `mergeDelta` in `lib/ai-shared.ts`. Each snapshot is stored by chapter index, allowing rollback to any prior state.
+Analysis is incremental. The first chapter produces a full `AnalysisResult` (characters, locations, arcs, summary). Subsequent chapters produce deltas merged via `mergeDelta` in `lib/ai-shared.ts`. Each snapshot is stored by chapter index, allowing rollback to any prior state. `lib/share-unchanged.ts` points unchanged entries at the previous chapter's object, which IndexedDB then stores once; keep it in every path that adds or saves snapshots.
 
 ### AI provider abstraction
 
@@ -45,7 +45,17 @@ On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.k
 
 ### Anti-spoiler design
 
-System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text.
+System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text; any distinctive part of a name counts (`lib/names.ts`), since a chapter may only say "Frodo".
+
+The reader's bookmark is the spoiler ceiling. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
+
+### Checks on each reply
+
+Models skip people and misplace them, and code can often tell. All of this runs in `analyzeChapterClient`:
+
+- `lib/missing-people.ts` counts who speaks or acts in the text. If someone is missing from the reply, one more request asks for just them.
+- `lib/talked-about.ts` finds people named only inside dialogue. They keep their last known place and don't count as being in the chapter.
+- `lib/missing-arcs.ts` notices a cast that belongs to no active arc, and asks for storylines with a small request that doesn't include the chapter.
 
 ### Fact checking (experimental, off by default)
 
@@ -53,7 +63,7 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 
 ### Place tree
 
-Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote found in the chapter, can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. Character locations are pointed at a listed place where possible. `npm run eval` scores this as `inside` and `linked`.
+Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote found in the chapter, must be named in it (near the place itself, for a region), can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. Rooms without a name of their own take their building's ("Donnager bridge"), so two ships don't share one. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. Character locations are pointed at a listed place where possible. `npm run eval` scores this as `inside` and `linked`.
 
 ### Stops within a chapter
 
@@ -61,11 +71,17 @@ A character's `stops` are the places they were in during that chapter, in order,
 
 ### Chapters from an EPUB
 
-`lib/epub-sections.ts` turns files into chapters. The book's own structure comes first: table of contents links, then "Chapter N" headings, and unnamed files rejoin the chapter before them. Word counts are for what's left: tiny unnamed files are packed together, and sections over 20,000 words are cut into parts of about 6,000. Well made books pass through unchanged. Each chapter needs its own `id`, because its text is stored by id.
+`lib/epub-sections.ts` turns files into chapters. The book's own structure comes first: table of contents links, then "Chapter N" headings, and unnamed files rejoin the chapter before them. Word counts are for what's left: tiny unnamed files are packed together, and a section over 20,000 words is cut only if it's a fifth of the book or more, because epic fantasy has real chapters that long. Each chapter needs its own `id`, because its text is stored by id.
+
+`lib/epub-parser.ts` matches files by full path, since collections reuse file names; drops title pages listed as books; splits a "book" that holds two (`splitJoinedBooks`); and numbers repeated titles ("Bran II"). After changing any of this, compare the chapter lists of the collections in `test_books/` before and after: The Wheel of Time, Malazan and The Expanse each break in different ways.
 
 ### Character map
 
-The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. `useMapCamera.ts` has the gestures and animation loop. The reader can limit it to a group (`followed` in the stored state), which rebuilds the layout from just those people. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
+The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. It opens on the place where most of the chapter's people are (`gatheringPlace`), and minor characters leave the map a few chapters after they were last seen. Layout must stay fast for hundreds of chapters and people, so look things up with `indexOf`, not `find`. `useMapCamera.ts` has the gestures and animation loop. The reader can limit it to a group (`followed` in the stored state), which rebuilds the layout from just those people. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
+
+### Recap
+
+`components/RecapSheet.tsx` tells what happened in a chapter, person by person, for someone who dozed off or has been away. `lib/recap.ts` builds it from stored snapshots, so it costs no requests.
 
 ### Reading along
 
@@ -97,5 +113,7 @@ Ollama is called through its native `/api/chat` so `num_ctx` is really applied; 
 - Use only the theme colors in `tailwind.config.js` (`paper`, `ink`, `rust`, `teal`, `ok`, `amber`, `danger`, `border`). They come from CSS variables that switch with dark mode, so never add `dark:` colors or Tailwind's own palette.
 - Color means something: `rust` for the current choice and main actions, `ok`/`amber`/`danger` for status, and character colors. Places and surfaces stay neutral.
 - Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen.
+- Every sheet and dialog calls `useBackToClose`, or the phone's Back button leaves the app.
+- Never show our own chapter count ("Ch. 14"): it disagrees with the book. Use `normalizeTitle` or `shortTitle`.
 - The app is for touch, in portrait. Never hide something behind hover or a tooltip, and give buttons at least 44px to tap.
 - Serif is for book titles only. No text under 11px, no all-caps labels.
