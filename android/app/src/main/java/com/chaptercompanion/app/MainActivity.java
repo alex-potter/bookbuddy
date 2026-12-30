@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(LlamaPlugin.class);
         registerPlugin(SystemBarsPlugin.class);
+        registerPlugin(SaveFilePlugin.class);
         setIntent(shareAsOpen(getIntent()));
         super.onCreate(savedInstanceState);
     }

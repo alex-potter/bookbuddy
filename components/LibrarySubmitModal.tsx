@@ -3,6 +3,7 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
+import { saveFile } from '@/lib/save-file';
 import { withoutBookText } from '@/lib/share-book';
 import type { StoredBookState } from '@/types';
 
@@ -31,6 +32,8 @@ function extractStats(state: StoredBookState): Stats {
 export default function LibrarySubmitModal({ title, author, onClose }: Props) {
   useBackToClose(onClose);
   const [submitted, setSubmitted] = useState(false);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
@@ -59,13 +62,11 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
     zip.file(filename, JSON.stringify(payload));
     const blob = await zip.generateAsync({ type: 'blob' });
 
-    // Download the zip
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${title} — ${author}.zip`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      setFolder(await saveFile(`${title} — ${author}.zip`, blob));
+    } catch (err) {
+      return setProblem(err instanceof Error ? err.message : 'The file couldn’t be saved.');
+    }
 
     // Open pre-filled GitHub issue
     const params = new URLSearchParams({
@@ -132,6 +133,7 @@ or click **Attach files** below.
 
             <p className="text-xs text-ink-soft">Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included. You need a free GitHub account, and your name there will be visible.</p>
 
+            {problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
             <button
               onClick={handleSubmit}
               className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
@@ -149,7 +151,7 @@ or click **Attach files** below.
             <ol className="space-y-3 text-sm text-ink-soft">
               <li className="flex gap-2">
                 <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">1</span>
-                <span>A <code className="text-xs bg-paper-dark px-1 rounded">.zip</code> file was downloaded to your device</span>
+                <span>A <code className="text-xs bg-paper-dark px-1 rounded">.zip</code> file was saved to {folder ?? 'your device'}</span>
               </li>
               <li className="flex gap-2">
                 <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">2</span>

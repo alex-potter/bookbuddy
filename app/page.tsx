@@ -11,6 +11,7 @@ import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
 import { listenForWaits } from '@/lib/llm-requests';
+import { saveFile } from '@/lib/save-file';
 import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
@@ -335,6 +336,7 @@ export default function Home() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [savedNote, setSavedNote] = useState('');
   const [showDoubts, setShowDoubts] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [doubtful, setDoubtful] = useState<Doubtful[]>([]);
@@ -452,12 +454,12 @@ export default function Home() {
       result: state.result,
     });
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${title} — ${author}.bookbuddy`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const folder = await saveFile(`${title} — ${author}.bookbuddy`, blob);
+      if (folder) setSavedNote(`“${title}” was saved to ${folder}.`);
+    } catch (err) {
+      setSavedNote(err instanceof Error ? err.message : 'The file couldn’t be saved.');
+    }
   }
 
   function setChapterRange(range: { start: number; end: number } | null) {
@@ -1773,6 +1775,7 @@ export default function Home() {
                 />
                 {importError && <p className="text-xs text-danger">{importError}</p>}
               </div>
+              {savedNote && <p role="status" className="mb-4 rounded-xl border border-border bg-paper-raised p-3 text-[13px] text-ink">{savedNote}</p>}
 
               {savedBooks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] gap-3 text-center">

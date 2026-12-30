@@ -25,10 +25,10 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 
 ## Next
 
-1. **On the phone.** The Galaxy has the build from 07:15 on 2026-12-30, without the fixes above. Its Downloads folder has three readings (Lord of the Rings, Malazan, The Expanse) as `.bookbuddy` files, to open with "Open a book"; ask the user what they thought of them. Check that Back closes sheets in the Android app, that the screen stays on while analyzing, and how smooth the map is with a long book.
+1. **On the phone.** v0.0.23 is on GitHub for the user to install over the build from 07:15 on 2026-12-30. On the emulator that update kept the saved books, and opening a Kindle file, Export and Share worked. Not tried on a real phone: Back closing sheets, the screen staying on while analyzing, and how smooth the map is with a long book. A small flaw: "My Books" doesn't show its count right after the app starts.
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
-3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. Nobody has tried it inside the Android app, where the download may not work. A maintainer then merges the pull request.
+3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. In the Android app the file goes to Downloads (`SaveFilePlugin.java`), and GitHub opens in the browser. A maintainer then merges the pull request.
 4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes and A Game of Thrones. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
