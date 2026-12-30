@@ -175,9 +175,11 @@ describe('checkPlaces', () => {
     expect(parent(place('Dark tower', 'site', 'Ithilien'))).toBe('Ithilien');
   });
 
-  it('keeps a parent only when its quote is in the text', () => {
+  it('keeps a parent only when the text supports it', () => {
     expect(check({ parentQuote: 'an imposing edifice in Pall Mall' })).toBe('Pall Mall');
-    expect(check({ parentQuote: 'a famous club in Pall Mall' })).toBeUndefined();
+    // Quoted from memory, but the chapter does name the street.
+    expect(check({ parentQuote: 'a famous club in Pall Mall' })).toBe('Pall Mall');
+    expect(check({ size: 'district', parentQuote: 'a famous club in Pall Mall' })).toBeUndefined();
     expect(check({})).toBeUndefined();
   });
 });
@@ -266,11 +268,11 @@ it('puts a room where its own name says it is', () => {
   const known = [{ name: 'Somnambulist', description: '', size: 'site' as const, moves: true }, { name: 'London', description: '', size: 'settlement' as const }];
   const placed = placeByName([
     { name: 'Avasarala’s house kitchen', description: '' }, { name: 'Avasarala’s house backyard', description: '' }, { name: 'Somnambulist galley', description: '', size: 'room' },
-    { name: 'London Bridge', description: '', size: 'site' }, { name: 'Jim’s house', description: '' },
+    { name: 'London Bridge', description: '', size: 'site' }, { name: 'London hospital', description: '', size: 'site' }, { name: 'London road', description: '' }, { name: 'Somnambulist hallways', description: '', size: 'district' }, { name: 'Jim’s house', description: '' },
   ], known);
   expect(placed.map((p) => [p.name, p.parentLocation])).toEqual([
     ['Avasarala’s house kitchen', 'Avasarala’s house'], ['Avasarala’s house backyard', 'Avasarala’s house'], ['Somnambulist galley', 'Somnambulist'],
-    ['London Bridge', undefined], ['Jim’s house', undefined], ['Avasarala’s house', undefined],
+    ['London Bridge', undefined], ['London hospital', 'London'], ['London road', undefined], ['Somnambulist hallways', 'Somnambulist'], ['Jim’s house', undefined], ['Avasarala’s house', undefined],
   ]);
 });
 

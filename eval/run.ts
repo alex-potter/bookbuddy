@@ -5,6 +5,7 @@
  *   npm run eval -- --provider gemini --book wizard-of-oz # key from .env.local
  *   npm run eval -- --model qwen3.5:4b --verify           # with fact checking
  *   npm run eval -- --model qwen3.5:4b --from <file>      # fact-check saved results only
+ *   npm run eval -- --replay eval/results/<file>.json     # today's rules on the answers of an earlier run, no requests
  *   npm run eval -- --rescore eval/results/<file>.json    # repeat --rescore to score several files together
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Claim } from '../lib/claims';
 import type { AnalysisResult } from '../types';
+import { nextChapter, replayed, type Reply } from './replay';
 import { scoreChapter, summarize, TREE_CATEGORIES, type BookLabels, type Finding } from './score';
 
 const { values: opts } = parseArgs({
@@ -23,12 +25,13 @@ const { values: opts } = parseArgs({
     book: { type: 'string' },
     verify: { type: 'boolean', default: false },
     from: { type: 'string' },
+    replay: { type: 'string', multiple: true },
     rescore: { type: 'string', multiple: true },
     verbose: { type: 'boolean', default: false },
   },
 });
 
-interface Run { config: Record<string, unknown>; books: Record<string, Array<{ seconds: number; result: AnalysisResult; claims?: Claim[] }>> }
+interface Run { config: Record<string, unknown>; books: Record<string, Array<{ seconds: number; result: AnalysisResult; claims?: Claim[]; replies?: Reply[] }>> }
 
 const root = import.meta.dirname ?? __dirname;
 const fixtures = join(root, 'fixtures');
@@ -78,6 +81,8 @@ async function main() {
     const runs = opts.rescore.map((f): Run => JSON.parse(readFileSync(f, 'utf8')));
     return report({ config: runs[0].config, books: Object.assign({}, ...runs.map((r) => r.books)) });
   }
+  const recorded: Run['books'] | undefined = opts.replay && Object.assign({}, ...opts.replay.map((f) => (JSON.parse(readFileSync(f, 'utf8')) as Run).books));
+  if (recorded) { opts.provider = 'gemini'; process.env.GEMINI_API_KEY ??= 'replay'; }
   if (!opts.model && opts.provider !== 'gemini') throw new Error('Pass --model.');
   if (!opts.verbose) for (const k of ['warn', 'debug'] as const) console[k] = () => {};
   const log = console.log;
@@ -87,7 +92,7 @@ async function main() {
   if (!existsSync(join(root, 'results'))) mkdirSync(join(root, 'results'));
 
   const saved: Run | undefined = opts.from ? JSON.parse(readFileSync(opts.from, 'utf8')) : undefined;
-  for (const book of opts.book ? [opts.book] : Object.keys(saved?.books ?? {}).length ? Object.keys(saved!.books) : readdirSync(fixtures)) {
+  for (const book of opts.book ? [opts.book] : recorded ? Object.keys(recorded) : Object.keys(saved?.books ?? {}).length ? Object.keys(saved!.books) : readdirSync(fixtures)) {
     const labels = loadLabels(book);
     run.books[book] = [];
     let previous: AnalysisResult | null = null;
@@ -96,14 +101,15 @@ async function main() {
       const start = Date.now();
       if (!opts.verbose) console.log = () => {};
       let claims: Claim[] | undefined;
+      nextChapter(recorded?.[book][i].replies);
       try { ({ result: previous, claims } = await analyze(labels, i, text, previous, saved?.books[book][i].result)); } finally { console.log = log; }
-      run.books[book].push({ seconds: (Date.now() - start) / 1000, result: previous, claims });
-      writeFileSync(file, JSON.stringify(run, null, 1)); // keep progress if a later chapter fails
-      log(`${labels.title} ch ${i + 1} done in ${Math.round((Date.now() - start) / 1000)}s`);
+      run.books[book].push({ seconds: (Date.now() - start) / 1000, result: previous, claims, replies: recorded ? undefined : nextChapter() });
+      if (!recorded) writeFileSync(file, JSON.stringify(run, null, 1)); // keep progress if a later chapter fails
+      if (!recorded) log(`${labels.title} ch ${i + 1} done in ${Math.round((Date.now() - start) / 1000)}s`);
     }
   }
   report(run);
-  console.log(`\nSaved ${file}`);
+  console.log(recorded ? `\nReplayed ${replayed().played} answers; ${replayed().absent} questions had none` : `\nSaved ${file}`);
 }
 
 main().then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });

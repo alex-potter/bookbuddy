@@ -130,6 +130,8 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
   const ignoredPlaces = placeLookup({ ignored: book.ignoredPlaces });
   const seenPlaces = new Set<string>();
   for (const { item, id } of identify(places, placeIds)) {
+    // The club's "reading-room" goes by the club's name in the labels, but is inside it.
+    if (id && seenPlaces.has(id) && identify(chainOf(item.parentLocation, places), placeIds).some((p) => p.id === id)) continue;
     if (id && seenPlaces.has(id)) add('identity', 'wrong', `place "${item.name}" is a duplicate`);
     else if (id) seenPlaces.add(id);
     else if (!ignoredPlaces.get(normalize(item.name))) add('place', 'wrong', `unexpected "${item.name}"`);

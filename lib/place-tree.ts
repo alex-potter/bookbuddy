@@ -6,7 +6,7 @@
  */
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
-import { findQuote } from './find-quote';
+import { findQuote, hasPassageLike } from './find-quote';
 import { capitalizedWords, nameParts } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
@@ -170,12 +170,22 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
     if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
     return at.length > 0 || size === 'room';
   };
+  /**
+   * Proof that the text puts a place there. A quote that isn't in the text still counts for a room or a
+   * building when the chapter names what it is in: those were nearly always right, and refusing them left
+   * a quarter of Dune's places loose. Bigger places are where a model's own knowledge slips in.
+   */
+  const isProven = (parent: string, quote: string | undefined, size?: PlaceSize) => {
+    if (!quote) return false;
+    if (findQuote(paragraphs, quote) >= 0 || hasPassageLike(text, quote)) return true;
+    return (size === 'room' || size === 'site') && nameParts(parent).length > 0 && mentions(parent).length > 0;
+  };
   return places.map(({ parentLocation, parentQuote, size, moves, aliases, ...place }) => ({
     ...place,
     ...(aliases?.length ? { aliases: placeAliases(place.name, aliases) } : {}),
     ...(size && PLACE_SIZES.includes(size) ? { size } : {}),
     ...(moves && size !== 'room' ? { moves } : {}), // a cabin goes where its ship goes
-    ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && parentQuote && findQuote(paragraphs, parentQuote) >= 0
+    ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && isProven(parentLocation, parentQuote, size)
       && isSupported(place.name, parentLocation, size)
       ? { parentLocation: parentLocation.trim(), parentQuote }
       : {}),
@@ -220,11 +230,14 @@ export function roomsIndoors(places: LocationInfo[]): LocationInfo[] {
   return [...listed, ...outside.values()];
 }
 
+/** Named after a place, but not in it. */
+const LEADS_THERE = / (roads?|highway|route|path|railway|train|carriage|coach|ship|shuttle|express|border|orbit|outskirts)$/;
 const HOME = /^(?:the )?(.+['’]s (?:house|home|apartment|flat|cottage|mansion|villa|farm|hut|cabin|ship|shop|palace))\s+(\S.*)$/i;
 
 /**
- * Some names say where a room is: "Avasarala's house kitchen", or "Somnambulist galley" when that ship is
- * known. Only for places the model left without a parent. The house is added if it isn't listed.
+ * Some names say where a place is: "Avasarala's house kitchen", or "Somnambulist galley" and "Ganymede
+ * hospital" when that ship or moon is known. "London Bridge" has a name of its own, and a "Caemlyn road"
+ * only leads there. For places the model left without a parent. The house is added if it isn't listed.
  */
 export function placeByName(places: LocationInfo[], known: LocationInfo[]): LocationInfo[] {
   const all = [...places, ...known];
@@ -232,11 +245,15 @@ export function placeByName(places: LocationInfo[], known: LocationInfo[]): Loca
     if (p.parentLocation || findPlace(known, p.name)?.parentLocation) return p;
     const home = HOME.exec(p.name.trim())?.[1];
     const own = key(p.name);
-    const owner = home ?? (p.size === 'room' || ROOM_WORD.test(p.name)
+    const owner = home ?? (!LEADS_THERE.test(own)
       ? all.filter((o) => o.size !== 'room' && nameParts(o.name).length && own.startsWith(`${key(o.name)} `) && /^\p{Ll}/u.test(p.name.trim().split(/\s+/).slice(-own.slice(key(o.name).length + 1).split(' ').length)[0]))
         .sort((a, b) => b.name.length - a.name.length)[0]?.name
       : undefined);
-    return owner ? { ...p, size: p.size ?? 'room', parentLocation: owner } : p;
+    if (!owner) return p;
+    // A ship's hallways aren't a district, or they wouldn't fit in it.
+    const outer = findPlace(all, owner);
+    const isRoom = ROOM_WORD.test(p.name) && (!p.size || (!!outer && isSmaller(outer, p)));
+    return { ...p, ...(isRoom && { size: 'room' as const }), parentLocation: owner };
   });
   for (const p of [...result]) {
     const home = p.parentLocation && HOME.exec(p.name.trim())?.[1];

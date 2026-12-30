@@ -36,13 +36,16 @@ export function otherNames(name: string, aliases: string[] | undefined): string[
 const MALE = new Set('mr mister sir lord master uncle king prince duke count baron emperor father brother son husband'.split(' '));
 const FEMALE = new Set('mrs ms miss madam lady mistress aunt queen princess duchess countess baroness empress mother sister daughter wife'.split(' '));
 
-/** "Mr. Dursley" and "Mrs. Dursley": titles that no one person has. */
+/** "Mr. Dursley" and "Mrs. Dursley", or "Leto" and "Leto II": titles that no one person has. */
 export function haveOpposingTitles(a: string, b: string): boolean {
   const kind = (name: string) => {
     const words = name.toLowerCase().split(/[\s,.]+/);
     const [male, female] = [MALE, FEMALE].map((set) => words.some((w) => set.has(w)));
     return male === female ? '' : male ? 'male' : 'female';
   };
+  // "Leto" and "Leto II", or a father and "Junior".
+  const nth = (name: string) => /\s(ii|iii|iv|jr|junior|the younger)\.?$/i.exec(name.trim())?.[1].toLowerCase();
+  if (nth(a) !== nth(b)) return true;
   const [ka, kb] = [kind(a), kind(b)];
   return !!ka && !!kb && ka !== kb;
 }

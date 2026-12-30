@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
 import { applyClaim, verifyFacts, type AskFn, type Claim } from '../claims';
-import { findQuote } from '../find-quote';
+import { findQuote, hasPassageLike } from '../find-quote';
 
 const person = (name: string, extra: Partial<Character> = {}): Character => ({
   name, aliases: [], importance: 'main', status: 'alive', lastSeen: '', currentLocation: 'Unknown',
@@ -92,4 +92,12 @@ describe('verifyFacts', () => {
     expect(result.characters.map((c) => c.name)).toEqual(['Captain', 'Jim']);
     expect(result.characters[0]).toMatchObject({ aliases: ['Billy Bones'], currentLocation: 'Inn' });
   });
+});
+
+it('knows a passage quoted from memory, but not one made up from its words', () => {
+  const text = 'Paul heard a footstep.\n\nThufir Hawat slipped quietly into the training room of Castle Caladan, and closed the door. ' + 'Nothing stirred. '.repeat(40) + 'The baron laughed.';
+  expect(hasPassageLike(text, 'Hawat slipped into the training room at Castle Caladan')).toBe(true);
+  expect(hasPassageLike(text, 'The baron closed the door of the training room, and nothing stirred')).toBe(true);
+  expect(hasPassageLike(text, 'The baron laughed at Thufir Hawat in Castle Caladan')).toBe(false);
+  expect(hasPassageLike(text, 'the door')).toBe(false);
 });

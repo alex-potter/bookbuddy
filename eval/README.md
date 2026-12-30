@@ -12,6 +12,21 @@ npm run eval -- --rescore eval/results/<file>.json       # rescore after editing
 
 Other options: `--book treasure-island|wizard-of-oz|secret-garden|eighty-days`, `--url`, `--context`, `--verbose`. Results are saved in `eval/results/` (not committed).
 
+## Trying rules without requests
+
+Each run saves the model's replies. `npm run eval -- --replay eval/results/<file>.json` (repeat for several files) scores today's rules on those same replies, so any difference comes from the code. A change to a prompt still needs new runs.
+
+## Whole books
+
+Four short books say little about long ones. `npm run eval:books -- <reading.json> [corrected.castatlas] [--verbose]` counts faults that need no answer key (loose rooms, places listed twice, people in places that aren't listed), and compares whereabouts chapter by chapter with a corrected copy from `books/`. That copy began as a reading too, so a difference is a place to look, not always a mistake. `npm run eval:books:replay -- <reading.json> <replies.jsonl> <book.json> <out.json>` reads a whole book again from recorded replies in seconds. The readings and replies aren't in the repository, because they hold text from the books.
+
+| 2026-12-30, same replies | Dune | Caliban's War | Harry Potter 1 |
+|---|---|---|---|
+| Loose rooms, before and after accepting quotes from memory | 8, 2 | 1, 0 | 2, 0 |
+| In a different place than the corrected copy | 17%, 11% | 14%, 10% | 0%, 0% |
+
+Harry Potter's corrected copy was made from this same reading, so its 0% proves nothing.
+
 ## Held-out books
 
 Don't adjust prompts or code to fix mistakes seen in *The Secret Garden* or *Around the World in Eighty Days*. The second is the cleaner test, since raw errors from the first have been read. Tune on the other two books, then use these to check that the improvement carries over to text it wasn't tuned on.

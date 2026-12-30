@@ -18,7 +18,9 @@
     "eval": "node --env-file-if-exists=.env.local --import tsx eval/run.ts",
     "prepare": "husky",
     "eval:chapters": "node --import tsx eval/chapters/run.ts",
-    "eval:chapters:download": "node --import tsx eval/chapters/download.ts"
+    "eval:chapters:download": "node --import tsx eval/chapters/download.ts",
+    "eval:books": "node --import tsx eval/books/run.ts",
+    "eval:books:replay": "node --import tsx eval/books/replay.ts"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

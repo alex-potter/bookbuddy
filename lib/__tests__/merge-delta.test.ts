@@ -15,6 +15,8 @@ describe('mergeDelta', () => {
     ['Jon Snow', 'Jon Arryn'],
     ['Jim', "Jim's mother"],
     ['Mr. Dursley', 'Mrs. Dursley'],
+    ['Leto', 'Leto II'],
+    ['Hugh Tolland', 'Hugh Tolland Jr.'],
   ])('keeps %s and %s apart', (a, b) => {
     expect(merge(person(a), person(b))).toEqual([a, b]);
   });
