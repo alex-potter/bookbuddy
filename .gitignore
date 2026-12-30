@@ -27,3 +27,6 @@ graphify-out/
 
 # Accuracy test output
 /eval/results/
+
+# Books for the chapter test, downloaded by npm run eval:chapters:download
+eval/chapters/cache/

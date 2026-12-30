@@ -1,5 +1,7 @@
 import type { EbookChapter, ParsedEbook } from '@/types';
-import { countWords, openingTitle, splitFile, tidySections, withName, type Section, type TocEntry } from './epub-sections';
+import { checkChapters, type Doubt } from './chapter-check';
+import { chapterCandidates, type SourcePage } from './find-chapters';
+import { countWords, cutOverlong, headingsIn, openingTitle, splitFile, tidySections, withName, type Section, type TocEntry } from './epub-sections';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
@@ -55,6 +57,7 @@ async function readEpub(file: File): Promise<ParsedEbook> {
 
   // 4. Extract chapter text in spine order
   const sections: Section[] = [];
+  const pages: SourcePage[] = [];
   // Covers and other pages without text are skipped. A book's contents entry often points to
   // its cover, so remember which file came after each one.
   const after = new Map<string, string>();
@@ -79,6 +82,7 @@ async function readEpub(file: File): Promise<ParsedEbook> {
     if (!html) continue;
 
     const path = pathFrom(opfPath, href);
+    pages.push({ id: itemId, html, href: candidates[0] });
     const found = pageSections({ id: itemId, html, href: candidates[0], toc: entriesFor(path) }, blank.some((b) => entriesFor(b)?.length));
     sections.push(...found);
     if (!found.length) blank.push(path);
@@ -86,12 +90,12 @@ async function readEpub(file: File): Promise<ParsedEbook> {
   }
 
   // 5. Detect omnibus structure (NCX hierarchy or title patterns)
-  return assembleBook(title, author, sections, (chapters) => detectOmnibusStructure(zip, opfDir, opfXml, chapters, after));
+  return assembleBook(title, author, sections, (chapters) => detectOmnibusStructure(zip, opfDir, opfXml, chapters, after), pages);
 }
 
 /** One file of a book, or one part of it in formats that keep everything in a single file. */
 export interface Page { id: string; html: string; href: string; toc?: TocEntry[] }
-type Chapter = EbookChapter & { _href: string; _htmlHead?: string };
+type Chapter = EbookChapter & { _href: string; _htmlHead?: string; _headings?: Section['headings'] };
 type BookMap = Map<string, { bookIndex: number; bookTitle: string }>;
 
 /** The chapters, or pieces of one, in a page. None if it has no text worth keeping. */
@@ -108,15 +112,14 @@ export function pageSections({ id, html, href, toc = [] }: Page, opens = false):
       text,
       href,
       head: piece.html.slice(0, 1024),
+      headings: headingsIn(piece.html),
       continues: piece.continues,
       opens: i === 0 && opens,
     }];
   });
 }
 
-/** Tidy the sections into chapters and sort them into books. Every format ends here. */
-export async function assembleBook(title: string, author: string, sections: Section[], findBooks: (chapters: Chapter[]) => BookMap | Promise<BookMap> = titlePatternDetection): Promise<ParsedEbook> {
-  const chapters = tidySections(sections).map((s, order) => {
+const toChapters = (sections: Section[]): Chapter[] => sections.map((s, order) => {
     // Not "Part N", which looks like the start of a new book.
     const title = s.title ? withName(s.title, s.text) : `Section ${order + 1}`;
     return {
@@ -125,8 +128,42 @@ export async function assembleBook(title: string, author: string, sections: Sect
       contentType: detectContentType(title, s.text.length),
       _href: s.href,
       _htmlHead: s.head,
-    } as EbookChapter & { _href: string; _htmlHead?: string };
-  });
+    _headings: s.headings,
+    } as Chapter;
+});
+
+/**
+ * The book's own files and contents list are right most of the time, and then nothing else is
+ * tried. When the result looks wrong, find the chapters in other ways and keep the best.
+ */
+function mostPlausible(given: Chapter[], pages: SourcePage[]): { chapters: Chapter[]; doubts: Doubt[] } {
+  const first = checkChapters(given);
+  let best = { chapters: given, ...first };
+  // Names from the book itself are good evidence, so it takes a clearly better result to replace them.
+  const named = given.filter((c) => !/^Section \d+$/.test(c.title)).length / (given.length || 1);
+  let toBeat = first.score + 0.05 + 0.15 * named;
+  if (first.doubts.length && pages.length) {
+    // Headings can lose their spaces ("THEHOPEOFELANTRIS"), so use the book's own spelling of the same name.
+    const letters = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+    const names = new Map(given.map((c) => [letters(c.title), c.title]));
+    for (const { sections } of chapterCandidates(pages)) {
+      const chapters = toChapters(cutOverlong(sections.map((s) => ({ ...s, text: extractText(s.text).trim(), headings: headingsIn(s.text) })).filter((s) => s.text.length >= 100)));
+      for (const c of chapters) c.title = names.get(letters(c.title)) ?? c.title;
+      const check = checkChapters(chapters);
+      if (check.score > toBeat) { best = { chapters, ...check }; toBeat = check.score; }
+    }
+  }
+  return best;
+}
+
+/** Tidy the sections into chapters and sort them into books. Every format ends here. */
+export async function assembleBook(
+  title: string, author: string, sections: Section[],
+  findBooks: (chapters: Chapter[]) => BookMap | Promise<BookMap> = titlePatternDetection,
+  /** The files as they came, to look for chapters in another way if these don't look right. */
+  pages: SourcePage[] = [],
+): Promise<ParsedEbook> {
+  const { chapters, doubts } = mostPlausible(toChapters(tidySections(sections)), pages);
 
   if (chapters.length === 0) {
     throw new Error('No chapters could be found in this book. It may be copy-protected, or have pictures instead of text.');
@@ -162,9 +199,9 @@ export async function assembleBook(title: string, author: string, sections: Sect
   numberRepeats(chapters);
 
   // Clean up the internal _href field (_htmlHead is kept for page.tsx to read during saveChapters)
-  for (const ch of chapters) delete (ch as unknown as Record<string, unknown>)._href;
+  for (const ch of chapters) { delete (ch as Partial<Chapter>)._href; delete ch._headings; }
 
-  return { title, author, chapters, books: books.length > 0 ? books : [title] };
+  return { title, author, chapters, books: books.length > 0 ? books : [title], ...(doubts.length && { doubts }) };
 }
 
 const ENDING = /^\s*(epilogue|afterword|glossary|index|appendix|about\s+the\s+author)/i;
@@ -305,7 +342,7 @@ async function readToc(zip: ZipLike, opfDir: string, opfXml: string): Promise<Ma
 
 /** Returns true for generic/useless titles we should skip in favour of HTML heading or Part N. */
 function isGenericTitle(title: string): boolean {
-  return /^(chapter|part|section|ch\.?|p\.?)\s*\d+$/i.test(title.trim());
+  return /^((chapter|part|section|ch\.?|p\.?)\s*\d+|start(\s+(here|reading))?|begin(\s+reading|ning)?|(main\s+)?text|body|content|untitled|\S+\.x?html?)$/i.test(title.trim());
 }
 
 const FRONT_MATTER_TITLE_RE = /^\s*(acknowledgements?|acknowledgments?|foreword|fore\s*word|preface|dedication|about\s+the\s+author|author'?s?\s+note|note\s+(from|by)\s+the\s+author|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?|epigraph|title\s+page)\s*$/i;

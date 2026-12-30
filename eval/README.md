@@ -123,6 +123,23 @@ Tried and dropped:
 
 The free limits for Flash-Lite are 15 requests a minute and 500 a day. The browser path makes one request per chapter unless the chapter is very long; the server path makes 5 or 6.
 
+## Chapters from messy books
+
+```bash
+npm run eval:chapters:download    # 44 public-domain books, once
+npm run eval:chapters             # half a minute, no AI
+npm run eval:chapters -- --show   # what went wrong, for the books to work on
+```
+
+It takes clean books whose chapters are known, damages them in 12 ways real files are broken, and checks whether nearly every chapter is still found, with hardly any extra. The books are split in two: fix what `--show` prints for the first half, and only look at the totals of the held-out half.
+
+| 2026-12-30 | To work on | Held out |
+|---|---|---|
+| Before `lib/find-chapters.ts` | 55% | 48% |
+| After | 92% | 78% |
+
+Each kind of damage counts the same, so this isn't how often readers meet a bad file. "Good file" doesn't reach 100% on the held-out half, partly because some books have sections that could count as chapters. The warnings catch few of the bad results that remain (10 of 79), since those look plausible: usually sections taken for chapters.
+
 ## Reading the score
 
 - **Precision:** of the claims it made, how many were right. Falls with invented characters, duplicates, wrong merges, and wrong statuses or locations.

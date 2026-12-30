@@ -70,7 +70,7 @@ function nameOf(file: File): { title: string; author: string } {
 }
 
 const fromPages = (title: string, author: string, pages: Page[], books?: Map<string, { bookIndex: number; bookTitle: string }>) =>
-  assembleBook(title.trim(), author.trim() || 'Unknown Author', pages.flatMap((p) => pageSections(p)), books && (() => books));
+  assembleBook(title.trim(), author.trim() || 'Unknown Author', pages.flatMap((p) => pageSections(p)), books && (() => books), pages);
 
 // ─── FB2 ─────────────────────────────────────────────────────────────────────
 

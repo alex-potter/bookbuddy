@@ -127,9 +127,23 @@ export interface Section {
   continues?: boolean;
   /** Comes after a cover that the table of contents names, so it starts something new. */
   opens?: boolean;
+  /** Heading tags in it, and whether each comes before the story starts. */
+  headings?: Array<{ level: number; first: boolean }>;
 }
 
-const join = (a: Section, b: Section): Section => ({ ...a, text: `${a.text}\n\n${b.text}` });
+const join = (a: Section, b: Section): Section => ({
+  ...a, text: `${a.text}\n\n${b.text}`,
+  headings: [...(a.headings ?? []), ...(b.headings ?? []).map((h) => ({ ...h, first: false }))],
+});
+
+export function headingsIn(html: string): Array<{ level: number; first: boolean }> {
+  let words = 0, last = 0;
+  return [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].flatMap((m) => {
+    if (words < 40) words += countWords(plain(html.slice(last, m.index)));
+    last = m.index + m[0].length;
+    return plain(m[2]) ? [{ level: Number(m[1]), first: words < 40 }] : [];
+  });
+}
 const fits = (a: Section, b: Section, most = LONG) => countWords(a.text) + countWords(b.text) <= most;
 /** "part0007_split_001.html" and "part0007_split_002.html" were one file before a converter cut it. */
 const stem = (href: string) => href.match(/^(.*)_split_\d+\.\w+$/)?.[1];
@@ -159,7 +173,11 @@ export function tidySections(sections: Section[]): Section[] {
     if (belongs) joined[joined.length - 1] = join(last, s);
     else joined.push(s);
   });
-  // Epic fantasy has real chapters over 20,000 words. Only cut one if it is most of a book, or a big part of it.
+  return cutOverlong(joined);
+}
+
+/** Epic fantasy has real chapters over 20,000 words. Only cut one if it is most of a book, or a big part of it. */
+export function cutOverlong(joined: Section[]): Section[] {
   const total = joined.reduce((n, s) => n + countWords(s.text), 0);
   return joined.flatMap((s) => {
     const words = countWords(s.text);

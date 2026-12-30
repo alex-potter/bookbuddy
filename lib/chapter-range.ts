@@ -9,10 +9,14 @@ const UNTITLED = /^section\s+\d+$/i;
 const OPENING = /^\s*(prologue|prelude)\b/i;
 const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
 const FRONT = /^\s*(cover\b|imprint\s*$|half\s*-?title|the\s+project\s+gutenberg|\*{3}\s*start\s+of|acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
-const BACK = /^\s*(imprint\s*$|colophon|uncopyright|endnotes\b|the\s+full\s+project\s+gutenberg|\*{3}\s*end\s+of|table\s+of\s+contents|acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
+const BACK = /^\s*(list\s+of\b|(foot)?notes\s*$|imprint\s*$|colophon|uncopyright|endnotes\b|the\s+full\s+project\s+gutenberg|\*{3}\s*end\s+of|table\s+of\s+contents|acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
 
 // "Book Two: Darujhistan" with an epigraph: longer than a title page, but nothing happens in it.
 const PART = /^\s*(book|part|volume)\s+([\divxlc]+|[a-z]+)\b/i;
+/** Untitled pages about the book itself, told by what they say, or notes with links back to the text. */
+const isAboutBook = (s: Section) => UNTITLED.test(s.title) && (
+  (s.text.match(/\u21a9/g)?.length ?? 0) >= 2
+  || (wordsIn(s) < 1500 && new Set(s.text.toLowerCase().match(/copyright|all rights reserved|isbn|public domain|e-?book|publish(?:ed|er|ing)|typeset|typefaces?|transcri(?:bed|ption)|proofread\w*|printed in|edition|cover (?:art|design)/g)).size >= 3));
 const wordsIn = (s: Section) => s.text.trim().split(/\s+/).length;
 
 const isShort = (s: Section) => s.text.trim().length < SHORT || (PART.test(s.title) && wordsIn(s) < 400);
@@ -36,10 +40,10 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
     for (let i = first - 1; i >= 0; i--) if (OPENING.test(sections[i].title)) start = i;
     for (let i = last + 1; i < sections.length; i++) if (CLOSING.test(sections[i].title)) end = i;
   } else {
-    while (start < end && (FRONT.test(sections[start].title) || isShort(sections[start]))) start++;
+    while (start < end && (FRONT.test(sections[start].title) || isShort(sections[start]) || isAboutBook(sections[start]))) start++;
     // "Section 12" at the end of a book with titles is an extra, but some books have no titles at all.
     const untitled = sections.filter((x) => UNTITLED.test(x.title)).length > sections.length / 2;
-    while (end > start && ((BACK.test(sections[end].title) && !(untitled && UNTITLED.test(sections[end].title))) || isShort(sections[end]))) end--;
+    while (end > start && ((BACK.test(sections[end].title) && !(untitled && UNTITLED.test(sections[end].title))) || isShort(sections[end]) || isAboutBook(sections[end]))) end--;
     if (start === end && isShort(sections[start] ?? { title: '', text: '' })) { start = 0; end = sections.length - 1; }
   }
 

@@ -17,7 +17,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "node --env-file-if-exists=.env.local --import tsx eval/run.ts",
-    "prepare": "husky"
+    "prepare": "husky",
+    "eval:chapters": "node --import tsx eval/chapters/run.ts",
+    "eval:chapters:download": "node --import tsx eval/chapters/download.ts"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

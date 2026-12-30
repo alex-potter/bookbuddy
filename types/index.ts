@@ -14,6 +14,8 @@ export interface ParsedEbook {
   author: string;
   chapters: EbookChapter[];
   books: string[];   // book titles — always at least one entry
+  /** Signs that the chapters may not be right, if any (`lib/chapter-check.ts`). */
+  doubts?: string[];
 }
 
 export interface CharacterRelationship {

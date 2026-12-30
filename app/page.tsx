@@ -1974,6 +1974,7 @@ export default function Home() {
           mode={bookStructureMode}
           onReextract={handleReextractTitles}
           lockedBookIndices={lockedBookIndices}
+          doubts={book.doubts}
         />
       )}
 

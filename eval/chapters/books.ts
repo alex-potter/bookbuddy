@@ -1,0 +1,53 @@
+/** Picked at random from Standard Ebooks, one per author. Fix problems seen in the first list only. */
+export const WORK_ON = [
+  'aldous-huxley_those-barren-leaves',
+  'andre-norton_ralestone-luck',
+  'anthony-trollope_cousin-henry',
+  'arnold-bennett_the-old-wives-tale',
+  'arthur-conan-doyle_the-return-of-sherlock-holmes',
+  'baroness-orczy_i-will-repay',
+  'c-s-forester_payment-deferred',
+  'carolyn-keene_the-secret-of-the-old-clock',
+  'charles-w-chesnutt_the-conjure-woman',
+  'david-hume_an-enquiry-concerning-human-understanding',
+  'edgar-allan-poe_the-narrative-of-arthur-gordon-pym-of-nantucket',
+  'edgar-rice-burroughs_tarzan-and-the-golden-lion',
+  'eleanor-h-porter_pollyanna-grows-up',
+  'eugene-oneill_the-hairy-ape',
+  'francis-la-flesche_the-middle-five',
+  'francisco-de-quevedo_pablo-de-segovia-the-spanish-sharper_pedro-pineda',
+  'g-k-chesterton_orthodoxy',
+  'gustave-flaubert_salammbo_j-s-chartres',
+  'h-de-vere-stacpoole_the-blue-lagoon',
+  'h-g-wells_the-first-men-in-the-moon',
+  'h-p-lovecraft_the-case-of-charles-dexter-ward',
+  'h-rider-haggard_king-solomons-mines',
+];
+
+/** Kept aside: only look at the totals, never at what went wrong. */
+export const HELD_OUT = [
+  'alexandre-dumas_the-vicomte-de-bragelonne_george-routledge-and-co',
+  'ambrose-bierce_can-such-things-be',
+  'anna-katharine-green_hand-and-ring',
+  'anthony-berkeley_the-poisoned-chocolates-case',
+  'archibald-alexander_a-day-at-a-time',
+  'arthur-w-pinero_the-second-mrs-tanqueray',
+  'camille-flammarion_omega_j-b-walker',
+  'charlotte-perkins-gilman_women-and-economics',
+  'christopher-marlowe_the-jew-of-malta',
+  'daisy-ashford_the-young-visiters',
+  'e-phillips-oppenheim_the-great-impersonation',
+  'edward-payson-roe_barriers-burned-away',
+  'ellery-queen_the-roman-hat-mystery',
+  'evelyn-waugh_decline-and-fall',
+  'franklin-w-dixon_the-house-on-the-cliff',
+  'frederick-douglass_narrative-of-the-life-of-frederick-douglass',
+  'fyodor-dostoevsky_poor-folk_c-j-hogarth',
+  'george-eliot_daniel-deronda',
+  'george-macdonald_phantastes',
+  'guy-de-maupassant_bel-ami_vizetelly-and-company',
+  'h-beam-piper_space-viking',
+  'henry-adams_the-education-of-henry-adams',
+];
+
+export const BOOKS = [...WORK_ON, ...HELD_OUT];

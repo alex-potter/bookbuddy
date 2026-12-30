@@ -75,7 +75,9 @@ A character's `stops` are the places they were in during that chapter, in order,
 
 `lib/epub-sections.ts` turns files into chapters. The book's own structure comes first: table of contents links, then "Chapter N" headings, and unnamed files rejoin the chapter before them. Word counts are for what's left: tiny unnamed files are packed together, and a section over 20,000 words is cut only if it's a fifth of the book or more, because epic fantasy has real chapters that long. Each chapter needs its own `id`, because its text is stored by id.
 
-`lib/epub-parser.ts` matches files by full path, since collections reuse file names; drops title pages listed as books; splits a "book" that holds two (`splitJoinedBooks`); and numbers repeated titles ("Bran II"). After changing any of this, compare the chapter lists of the collections in `test_books/` before and after: The Wheel of Time, Malazan and The Expanse each break in different ways.
+That result is then judged. `lib/chapter-check.ts` looks for signs of a bad one (equal sizes, missing numbers, headings left inside chapters), and only if there are any does `lib/find-chapters.ts` read the book as one stream, look for headings by numbering, tags, style and files, and keep the most plausible list. What still looks wrong ends up in `ParsedEbook.doubts`, and the setup screen tells the reader. Prefer adding a sign or a clue there over a rule for one book.
+
+`lib/epub-parser.ts` matches files by full path, since collections reuse file names; drops title pages listed as books; splits a "book" that holds two (`splitJoinedBooks`); and numbers repeated titles ("Bran II"). After changing any of this, compare the chapter lists of the collections in `test_books/` before and after: The Wheel of Time, Malazan and The Expanse each break in different ways. Also run `npm run eval:chapters` (see `eval/README.md`). It needs both: changes that raised that score have broken real books.
 
 ### Character map
 

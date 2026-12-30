@@ -20,9 +20,22 @@ interface Props {
   mode: 'setup' | 'manage';
   onReextract?: (chapterOrders: number[]) => Promise<Map<number, { title: string; preview?: string }>>;
   lockedBookIndices?: Set<number>;
+  /** Signs that the chapters may be wrong (`lib/chapter-check.ts`). */
+  doubts?: string[];
 }
 
-export default function BookStructureEditor({ container, chapters, onSave, onClose, mode, onReextract, lockedBookIndices }: Props) {
+/** One reason is enough to make a reader look. */
+const DOUBTS: Record<string, string> = {
+  few: 'Hardly any were found.',
+  'one-huge': 'One is far longer than the others, so it may hold several.',
+  'cut-by-size': 'They are all the same length, so the file seems to be cut up without regard to chapters.',
+  'numbers-missing': 'Some chapter numbers are missing.',
+  'mid-sentence': 'Some begin in the middle of a sentence.',
+  'headings-inside': 'Some seem to have other chapters inside them.',
+  tiny: 'Many are very short.',
+};
+
+export default function BookStructureEditor({ container, chapters, onSave, onClose, mode, onReextract, lockedBookIndices, doubts }: Props) {
   useBackToClose(onClose);
   const [books, setBooks] = useState<BookDefinition[]>(() => [...container.books].sort((a, b) => a.index - b.index));
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
@@ -292,6 +305,18 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
 
         {/* Book List */}
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
+          {mode === 'setup' && !!doubts?.length && (
+            <div role="note" className="rounded-xl border border-amber/40 bg-amber/10 p-3 text-[13px] leading-relaxed text-ink">
+              {doubts.every((d) => d === 'untitled') ? (
+                <p>This file doesn’t name its chapters, so BookBuddy numbered them. The numbers may not match your book.</p>
+              ) : (
+                <>
+                  <p className="font-semibold">These chapters may not be right.</p>
+                  <p>{doubts.map((d) => DOUBTS[d]).find(Boolean)} Compare the list with the contents page of your book. If it’s wrong, another copy of the book often works better.</p>
+                </>
+              )}
+            </div>
+          )}
           {books.length > 1 && (
             <button
               onClick={handleMergeAll}
