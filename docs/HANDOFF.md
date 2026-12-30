@@ -33,6 +33,8 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
 
+Also added: when the free requests run out, the app switches to a second Gemini model by itself, then offers to wait or to add credit with Google. It was tested with faked replies from Google, not with a real payment. The size of the second model's free allowance isn't known.
+
 ## Known mistakes
 
 - **An early wrong parent sticks.** "house of Elrond" went inside Hobbiton and stayed there, because a fixed place only gets more exact parents. Letting later chapters outvote it wouldn't help: in three saved readings they almost never named another parent. The reader can move it by hand.

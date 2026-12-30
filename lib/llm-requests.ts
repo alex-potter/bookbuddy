@@ -23,7 +23,7 @@ export interface LLMRequest {
 /** The prompt doesn't fit the model's context window. */
 export class ContextOverflowError extends Error {}
 
-export interface LLMReply { text: string; truncated: boolean }
+export interface LLMReply { text: string; truncated: boolean; tokens?: { input: number; output: number } }
 
 export interface MinimalResponse {
   ok: boolean;
@@ -38,6 +38,10 @@ export type PostJson = (url: string, body: unknown) => Promise<MinimalResponse>;
 
 /** The provider stayed overloaded, or its quota ran out. Already retried, so callers shouldn't retry again. */
 export class ProviderUnavailableError extends Error {}
+/** Today's free requests for this model are used up. */
+export class DailyLimitError extends ProviderUnavailableError {}
+/** The reader's prepaid credit is used up, which stops their key until they add more. */
+export class OutOfCreditError extends ProviderUnavailableError {}
 
 /** Told how long a retry is waiting, and 0 when it goes ahead, so the screen doesn't look frozen. */
 let onWait: ((ms: number) => void) | undefined;
@@ -95,7 +99,7 @@ export function withRetry(post: PostJson, wait = (ms: number) => new Promise<voi
       console.warn(`[llm] Provider returned ${res.status}: ${detail.slice(0, 1000)}`);
       if (res.status === 429 && (/PerDay|per day|daily|quota_exceeded/i.test(detail) || asked > MAX_WAIT_MS)) {
         if (/free_?tier/i.test(detail)) {
-          throw new ProviderUnavailableError(`You’ve used today’s free Gemini requests. You get new ones at ${freeRequestsReturn()}. Everything read so far is saved.`);
+          throw new DailyLimitError(`You’ve used today’s free Gemini requests. You get new ones at ${freeRequestsReturn()}. Everything read so far is saved.`);
         }
         throw new ProviderUnavailableError(`The AI provider's quota is used up for now. Try again later, or switch model or provider in Settings. (error ${res.status})`);
       }
@@ -129,6 +133,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const GEMINI_MODELS = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (recommended, highest free quota)' },
+  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (used by itself when 3.5 runs out for the day)' },
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (20 free requests a day, often busy)' },
 ];
 
@@ -167,15 +172,19 @@ export async function geminiChat(req: LLMRequest, apiKey: string, post: PostJson
     console.warn('[llm] Gemini rejected the JSON schema request, retrying with plain JSON mode');
     res = await send(true);
   }
+  if (res.status === 402) throw new OutOfCreditError('Your Gemini credit is used up. Everything read so far is saved.');
   if (!res.ok) throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
 
   const data = await res.json() as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; finishReason?: string }>;
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
   };
   const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
   if (!text) throw new Error(`No text in Gemini response${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
-  return { text, truncated: candidate?.finishReason === 'MAX_TOKENS' };
+  const used = data.usageMetadata;
+  const tokens = used && { input: used.promptTokenCount ?? 0, output: (used.candidatesTokenCount ?? 0) + (used.thoughtsTokenCount ?? 0) };
+  return { text, truncated: candidate?.finishReason === 'MAX_TOKENS', ...(tokens && { tokens }) };
 }
 
 // ─── OpenAI-compatible ───────────────────────────────────────────────────────

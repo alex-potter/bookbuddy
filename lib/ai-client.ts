@@ -18,6 +18,7 @@ import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
+import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { separateUnproven } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
@@ -29,7 +30,7 @@ import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
 import {
-  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, ProviderUnavailableError,
+  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, ProviderUnavailableError, DailyLimitError, OutOfCreditError,
   resolveGeminiModel, withRetry, type ChatTurn, type JsonFormat, type LLMReply, type LLMRequest, type PostJson,
 } from './llm-requests';
 
@@ -230,13 +231,55 @@ const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {
 
 interface ChatOptions { maxTokens: number; json?: JsonFormat }
 
+let latestModel: string | undefined;
+/** The model that really answered last, which may be the backup. */
+export const modelInUse = (): string => latestModel ?? loadAiSettings().model;
+
+/** When a model's free requests for today are used up, go on with the next one. */
+async function geminiWithBackup(req: LLMRequest, settings: AiSettings): Promise<LLMReply> {
+  const chosen = resolveGeminiModel(settings.model);
+  const models = modelsToTry(chosen);
+  for (const [i, model] of models.entries()) {
+    try {
+      const reply = await geminiChat({ ...req, model }, settings.geminiKey, postJson());
+      markWorking(model);
+      latestModel = model;
+      // At the chosen model's price, since that is what someone with credit would use.
+      if (reply.tokens) countTokens(chosen, reply.tokens.input, reply.tokens.output);
+      return reply;
+    } catch (err) {
+      if (err instanceof OutOfCreditError) markCreditGone();
+      if (!(err instanceof DailyLimitError)) throw err;
+      markUsedUp(model);
+      if (i === models.length - 1) throw err;
+      console.warn(`[llm] ${model} is used up for today, going on with ${models[i + 1]}`);
+    }
+  }
+  throw new Error('No Gemini model to try.');
+}
+
+/** After the reader adds credit: whether their chosen model answers again. */
+export async function checkGeminiCredit(): Promise<'ready' | 'not-yet' | 'no-credit'> {
+  const settings = loadAiSettings();
+  const model = resolveGeminiModel(settings.model);
+  try {
+    await geminiChat({ model, messages: [{ role: 'user', content: 'Reply with the word ok.' }], maxTokens: 200 }, settings.geminiKey, postJson());
+    forgetLimits();
+    return 'ready';
+  } catch (err) {
+    if (err instanceof DailyLimitError) return 'not-yet';
+    if (err instanceof OutOfCreditError) return 'no-credit';
+    throw err;
+  }
+}
+
 /** Send a chat to any provider except Anthropic and on-device, which have their own callers. */
 async function chatVia(settings: AiSettings, system: string, messages: ChatTurn[], opts: ChatOptions): Promise<LLMReply> {
   const req = { model: settings.model, system, messages, ...opts };
   switch (settings.provider) {
     case 'gemini':
       if (!settings.geminiKey) throw new Error('Gemini API key not set. Open Settings to configure.');
-      return geminiChat({ ...req, model: settings.model || DEFAULT_GEMINI_MODEL }, settings.geminiKey, postJson());
+      return geminiWithBackup(req, settings);
     case 'openai-compatible':
       if (!settings.openaiCompatibleUrl) throw new Error('OpenAI-compatible URL not set. Open Settings to configure.');
       return openAICompatibleChat(req, settings.openaiCompatibleUrl, postJson(settings.openaiCompatibleKey));
@@ -506,6 +549,7 @@ export async function analyzeChapterClient(
       console.warn('[analyze] No storylines for the new people:', err);
     }
   }
+  if (settings.provider === 'gemini') countChapter();
   if (!settings.verifyFacts) return finishStops(accumulated!);
   return finishStops((await verifyFactsClient(accumulated!, previousResult, chapter.text)).result);
 }

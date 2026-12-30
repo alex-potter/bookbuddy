@@ -102,6 +102,19 @@ The drop in `stops` for Oz was chance: in three more runs of each version side b
 
 Not scored: the arc prompts.
 
+### The backup model
+
+`gemini-3.1-flash-lite`, which the app switches to when the main model's free day is used up. Two runs, 2026-12-30.
+
+| Book | Precision / recall | `inside` right, wrong, missed | `stops` right, wrong, missed |
+|---|---|---|---|
+| Treasure Island (tuned on) | 93 / 96, 92 / 97 | 1, 0, 17 | 2, 0, 28 |
+| Wizard of Oz (tuned on) | 88 / 77, 100 / 94 | 5, 2, 13 | 14, 3, 18 |
+| Eighty Days (held out) | 92 / 91, 93 / 95 | 6, 0, 24 | 24, 2, 0 |
+| The Secret Garden (held out) | 94 / 91, 93 / 85 | 3, 0, 15 | 22, 0, 12 |
+
+It finds as many people and facts as the main model, but leaves more places unplaced and misses more stops.
+
 Tried and dropped:
 
 - **More thinking** (`medium` or `high`; the default is `minimal`): more than twice as many wrong answers on the tuning books.

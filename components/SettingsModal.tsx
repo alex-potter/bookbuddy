@@ -6,6 +6,8 @@ import GeminiKeySetup from './GeminiKeySetup';
 import { loadAiSettings, saveAiSettings, testConnection, diagnoseOllamaConnection, type AiSettings } from '@/lib/ai-client';
 import type { ModelInfo, DownloadProgress } from '@/lib/llama-plugin';
 import type { ModelEntry } from '@/lib/local-llm';
+import ReadMoreSheet from './ReadMoreSheet';
+import { forgetLimits } from '@/lib/gemini-usage';
 import { GEMINI_MODELS } from '@/lib/llm-requests';
 import { OLLAMA_PREFERRED_CTX } from '@/lib/text-budget';
 import InstallButton from '@/components/pwa/InstallButton';
@@ -29,6 +31,7 @@ export default function SettingsModal({ onClose }: Props) {
   useBackToClose(onClose);
   const [settings, setSettings] = useState<AiSettings>(loadAiSettings);
   const [saved, setSaved] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [testState, setTestState] = useState<TestState>('idle');
   const [testMsg, setTestMsg] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -380,7 +383,7 @@ export default function SettingsModal({ onClose }: Props) {
               <p className="text-xs font-medium text-ink-dim mb-1.5">
                 {settings.geminiKey ? 'API key: saved. Follow the steps again to replace it.' : 'API key'}
               </p>
-              <GeminiKeySetup onKey={(key) => { set('geminiKey', key); saveAiSettings({ ...settings, geminiKey: key }); }} />
+              <GeminiKeySetup onKey={(key) => { forgetLimits(); set('geminiKey', key); saveAiSettings({ ...settings, geminiKey: key }); }} />
             </div>
             <div>
               <label className="block text-xs font-medium text-ink-dim mb-1.5">Model</label>
@@ -395,6 +398,8 @@ export default function SettingsModal({ onClose }: Props) {
             <p className="text-[11px] text-ink-dim">
               Free tier — no credit card required. Google may use free-tier content to improve its products. Your key is stored on this device only.
             </p>
+            {settings.geminiKey && <button onClick={() => setShowMore(true)} className="min-h-11 w-full rounded-lg border border-border text-sm text-ink">Read more in a day</button>}
+            {showMore && <ReadMoreSheet onClose={() => setShowMore(false)} onReady={() => setShowMore(false)} />}
           </div>
         )}
 

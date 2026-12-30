@@ -14,6 +14,7 @@ import { listenForWaits } from '@/lib/llm-requests';
 import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
+import { forgetLimits, geminiLimit } from '@/lib/gemini-usage';
 import { isFinished, isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
@@ -32,6 +33,7 @@ import type { SnapshotTransform } from '@/lib/propagate-edit';
 import RecapSheet from '@/components/RecapSheet';
 import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
+import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
 import BookStructureEditor from '@/components/BookStructureEditor';
@@ -148,10 +150,10 @@ async function analyzeChapter(
   previousResult: AnalysisResult | null,
   chapterOrder: number,
 ): Promise<{ result: AnalysisResult; model: string; events?: ChapterEvent[] }> {
-  const { analyzeChapterClient, loadAiSettings } = await import('@/lib/ai-client');
+  const { analyzeChapterClient, modelInUse } = await import('@/lib/ai-client');
   const events: ChapterEvent[] = [];
   const result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev));
-  const model = loadAiSettings().model || 'unknown';
+  const model = modelInUse() || 'unknown';
 
   // Update the entity graph so future chapters see who was last mentioned when
   try {
@@ -265,6 +267,7 @@ function SetupPrompt({ onComplete, onOpenSettings, onClose }: { onComplete: () =
   async function handleKey(geminiKey: string) {
     const { loadAiSettings, saveAiSettings } = await import('@/lib/ai-client');
     const { DEFAULT_GEMINI_MODEL } = await import('@/lib/llm-requests');
+    forgetLimits();
     saveAiSettings({ ...loadAiSettings(), provider: 'gemini', model: DEFAULT_GEMINI_MODEL, geminiKey });
     onComplete();
   }
@@ -327,6 +330,7 @@ export default function Home() {
   const [spoilerDismissedIndex, setSpoilerDismissedIndex] = useState<number | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
 
   const [uploadTab, setUploadTab] = useState<'file' | 'mybooks' | 'library'>('file');
   const [importError, setImportError] = useState<string | null>(null);
@@ -1860,6 +1864,7 @@ export default function Home() {
     <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
+      {showMore && <ReadMoreSheet onClose={() => setShowMore(false)} onReady={() => { setShowMore(false); setAnalyzeError(null); }} />}
       {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}
       {showSetupPrompt && (
@@ -2064,6 +2069,7 @@ export default function Home() {
         {analyzeError && !busy && (
           <div role="alert" className="mb-3 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-1 pl-3 text-[13px] text-danger">
             <p className="min-w-0 flex-1 py-1">{analyzeError}</p>
+            {/Gemini/.test(analyzeError) && geminiLimit() && <button onClick={() => setShowMore(true)} className="min-h-11 flex-shrink-0 px-2 font-semibold underline">Options</button>}
             <button onClick={() => setAnalyzeError(null)} aria-label="Dismiss" className="h-11 w-11 flex-shrink-0">✕</button>
           </div>
         )}

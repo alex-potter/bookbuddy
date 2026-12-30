@@ -41,6 +41,8 @@ Analysis is incremental. The first chapter produces a full `AnalysisResult` (cha
 
 `lib/ai-client.ts` makes every AI call: Anthropic, Gemini, OpenAI-compatible or Ollama, chosen in Settings. Requests are built in `lib/llm-requests.ts`, which also retries busy providers (`withRetry`), and output is constrained with the JSON Schemas in `lib/analysis-schemas.ts`. A chapter takes one request unless it is long enough to split. On-device models can only be used for chat.
 
+`lib/gemini-usage.ts` remembers which Gemini models have used up today's free requests, and `geminiWithBackup` goes on with `gemini-3.1-flash-lite` until midnight Pacific time. Never cycle API keys to get more free requests: Google's limits are per project and its terms don't allow getting around them. `components/ReadMoreSheet.tsx` explains waiting or adding credit. The reader pays Google directly, the app never handles money, and its chapter estimate comes from the tokens this device has used. A 402 means the credit is gone, and then no model works with that key.
+
 On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.kt`) that bridges to native llama.cpp via JNI. Models are downloaded on demand with idle timeout unloading.
 
 ### Anti-spoiler design
