@@ -1,5 +1,6 @@
 'use client';
 
+import { otherNames } from '@/lib/names';
 import { useState } from 'react';
 import type { AnalysisResult, Character, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
@@ -92,9 +93,9 @@ export default function CharacterCard({ character, snapshots, chapterTitles, cur
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-semibold text-stone-900 dark:text-zinc-100 leading-tight">{character.name}</h3>
-              {(character.aliases?.length ?? 0) > 0 && (
+              {otherNames(character.name, character.aliases).length > 0 && (
                 <p className="text-xs text-stone-400 dark:text-zinc-500 truncate mt-0.5">
-                  {character.aliases.join(', ')}
+                  {otherNames(character.name, character.aliases).join(', ')}
                 </p>
               )}
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { otherNames } from '@/lib/names';
 import { normalizeTitle } from '@/lib/normalize-title';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
@@ -497,8 +498,8 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-semibold text-ink leading-tight">{character.name}</h2>
-                    {character.aliases?.length > 0 && (
-                      <p className="mt-0.5 line-clamp-2 text-[13px] text-ink-dim">{character.aliases.join(', ')}</p>
+                    {otherNames(character.name, character.aliases).length > 0 && (
+                      <p className="mt-0.5 line-clamp-2 text-[13px] text-ink-dim">{otherNames(character.name, character.aliases).join(', ')}</p>
                     )}
                   </div>
                   <div className="flex items-center">

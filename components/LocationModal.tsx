@@ -1,5 +1,6 @@
 'use client';
 
+import { otherNames } from '@/lib/names';
 import { normalizeTitle } from '@/lib/normalize-title';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { renameWhereabouts } from '@/lib/place-tree';
@@ -427,8 +428,8 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <h2 className="text-lg font-semibold text-ink leading-tight">{locationName}</h2>
-                    {aliases.length > 0 && (
-                      <p className="text-xs text-ink-dim mt-0.5">aka {aliases.join(', ')}</p>
+                    {otherNames(locationName, aliases).length > 0 && (
+                      <p className="text-xs text-ink-dim mt-0.5">Also called {otherNames(locationName, aliases).join(', ')}</p>
                     )}
                     {arc && (
                       <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-md bg-teal/10 text-teal border border-teal/20 font-medium">

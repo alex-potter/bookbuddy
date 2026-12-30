@@ -1,5 +1,6 @@
 'use client';
 
+import { otherNames } from '@/lib/names';
 import { useState } from 'react';
 import type { AnalysisResult, Character, LocationInfo, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
@@ -229,9 +230,9 @@ export default function LocationBoard({ characters, locations, snapshots = [], c
                             {location}
                           </h3>
                           {(() => {
-                            const aliases = locationAliasListMap.get(location.toLowerCase()) ?? [];
+                            const aliases = otherNames(location, locationAliasListMap.get(location.toLowerCase()));
                             return aliases.length > 0 ? (
-                              <p className="text-[10px] text-stone-400 dark:text-zinc-600 truncate">aka {aliases.join(', ')}</p>
+                              <p className="text-[11px] text-ink-dim truncate">also {aliases.join(', ')}</p>
                             ) : null;
                           })()}
                         </div>

@@ -18,6 +18,21 @@ export function nameParts(name: string): string[] {
 /** Two names with a part in common, such as "Tyrion" and "Tyrion Lannister". */
 export const shareParts = (a: string, b: string) => { const parts = nameParts(b); return nameParts(a).some((w) => parts.includes(w)); };
 
+/**
+ * The other names worth showing. "Bridge" tells the app what "Canterbury bridge" can be called, but tells
+ * a reader nothing, and neither does "Holden" for Jim Holden.
+ */
+export function otherNames(name: string, aliases: string[] | undefined): string[] {
+  const words = (n: string) => plainLetters(n).split(/[^\p{L}\p{N}]+/u).filter((w) => w && w !== 'the');
+  const shown = [words(name)];
+  return (aliases ?? []).filter((a) => {
+    const w = words(a);
+    if (!w.length || shown.some((s, i) => (i ? s.join(' ') === w.join(' ') : w.every((x) => s.includes(x))))) return false;
+    shown.push(w);
+    return true;
+  });
+}
+
 const MALE = new Set('mr mister sir lord master uncle king prince duke count baron emperor father brother son husband'.split(' '));
 const FEMALE = new Set('mrs ms miss madam lady mistress aunt queen princess duchess countess baroness empress mother sister daughter wife'.split(' '));
 

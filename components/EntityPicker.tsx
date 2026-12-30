@@ -1,5 +1,6 @@
 'use client';
 
+import { otherNames } from '@/lib/names';
 import { plainLetters } from '@/lib/names';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
@@ -58,8 +59,8 @@ export default function EntityPicker({ items, onSelect, onClose, label }: Props)
               className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper transition-colors"
             >
               <p className="text-sm font-medium text-ink">{item.name}</p>
-              {(item.aliases?.length ?? 0) > 0 && (
-                <p className="text-[11px] text-ink-dim">{item.aliases!.join(', ')}</p>
+              {otherNames(item.name, item.aliases).length > 0 && (
+                <p className="text-[11px] text-ink-dim">{otherNames(item.name, item.aliases).join(', ')}</p>
               )}
               {item.description && (
                 <p className="text-[11px] text-ink-dim line-clamp-1">{item.description}</p>

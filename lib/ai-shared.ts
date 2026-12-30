@@ -5,7 +5,7 @@
 
 import type { AnalysisResult, LocationInfo } from '@/types';
 import { haveOpposingTitles, nameParts, shareParts, TITLES, withoutTitles } from './names';
-import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf } from './place-tree';
+import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf, placeAliases, renameRooms } from './place-tree';
 
 // ---------------------------------------------------------------------------
 // Prompts
@@ -465,7 +465,7 @@ export function mergeDelta(
     if (idx < 0) idx = mergedLocations.findIndex((l) => isSamePlace(l, incoming, isSameEntity));
     if (idx >= 0) {
       const existing = mergedLocations[idx];
-      const canonicalName = updated.name.length >= existing.name.length ? updated.name : existing.name;
+      const canonicalName = betterName(existing.name, updated.name);
       const allAliases = [...new Set([
         ...(existing.aliases ?? []),
         ...(updated.aliases ?? []),
@@ -484,7 +484,7 @@ export function mergeDelta(
         ? updated.description : existing.description;
       mergedLocations[idx] = {
         ...existing, ...updated,
-        name: canonicalName, aliases: allAliases.length > 0 ? allAliases : undefined,
+        name: canonicalName, aliases: placeAliases(canonicalName, allAliases),
         relationships: locRelsSeen.size > 0 ? [...locRelsSeen.values()] : undefined,
         description: mergedLocDesc,
         size: existing.size ?? updated.size,
@@ -502,7 +502,7 @@ export function mergeDelta(
     const outer = findPlace(mergedLocations, parent);
     if (inner && outer) placeInside(inner, outer, mergedLocations, quote);
   }
-  const linkedLocations = relinkPlaces(mergedLocations);
+  const linkedLocations = relinkPlaces(renameRooms(relinkPlaces(mergedLocations)));
   // Models mix curly and straight apostrophes, and people gain longer names: use each member's current one.
   const byName = new Map(merged.map((c) => [placeKey(c.name), c.name]));
   const byAlias = new Map<string, string | null>();

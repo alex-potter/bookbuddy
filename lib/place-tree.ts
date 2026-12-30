@@ -15,7 +15,9 @@ export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlemen
 /** How places that aren't inside one another can be related. */
 export const PLACE_LINKS = ['next to', 'route to', 'visible from', 'north of', 'south of', 'east of', 'west of', 'above', 'below'];
 
-const key = (name: string) => name.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
+/** What navies put before a ship's name: "MCRN Donnager" is the Donnager. */
+const SHIP_PREFIX = /^(mcrn|unn|opas|uss|hms|rms|ss) (?=\S)/;
+const key = (name: string) => name.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '').replace(SHIP_PREFIX, '');
 export { key as placeKey };
 const namesOf = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])];
 
@@ -69,6 +71,7 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   if (key(a.name) === key(b.name)) return true;
   const isInside = (x: LocationInfo, y: LocationInfo) => !!x.parentLocation && namesOf(y).some((n) => key(n) === key(x.parentLocation!));
   if (isInside(a, b) || isInside(b, a)) return false;
+  if (isSameStation(a, b)) return true;
   if (a.size && b.size && a.size !== b.size) return false;
   // "Canterbury bridge" and "Donnager bridge" both answer to "bridge".
   const [ownA, ownB] = [nameParts(a.name), nameParts(b.name)];
@@ -76,6 +79,9 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   // "A village near Caemlyn" isn't Caemlyn.
   if (ELSEWHERE.test(a.name) !== ELSEWHERE.test(b.name)) return false;
   if ((a.size === 'room' || b.size === 'room') && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
+  // Ships go by the end of their name: "the King" is the "Agatha King". Just "the ship" could be any.
+  const isNamed = [a, b].every((l) => /\p{Lu}/u.test(l.name.replace(/^the /i, '')));
+  if ((a.moves || b.moves) && isNamed && a.size !== 'room' && b.size !== 'room' && [[a, b], [b, a]].some(([x, y]) => key(x.name).endsWith(` ${key(y.name)}`))) return true;
   // Sharing "castle" doesn't make the castle by the Trident into Castle Black, but an alias would.
   const sameName = () => namesOf(a).some((n) => namesOf(b).some((m) => key(n) === key(m)));
   if (!ownA.length !== !ownB.length) return sameName();
@@ -85,8 +91,49 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   return similarNames(a, b);
 }
 
+/** "Ceres" and "Ceres Station": one is a world to the model and the other a town. Paddington and its station are two places. */
+function isSameStation(a: LocationInfo, b: LocationInfo): boolean {
+  const bare = (l: LocationInfo) => key(l.name).replace(/ (station|asteroid)$/, '');
+  const isBig = (l: LocationInfo) => !l.size || PLACE_SIZES.indexOf(l.size) <= PLACE_SIZES.indexOf('settlement');
+  return bare(a) === bare(b) && isBig(a) && isBig(b);
+}
+
+/**
+ * Other names for a place, without its own name or the place around it: "Ceres Station" isn't
+ * another name for the "Ceres Station port level".
+ */
+export function placeAliases(name: string, aliases: string[] | undefined): string[] {
+  const own = key(name), seen = new Set([own]);
+  return (aliases ?? []).filter((a) => {
+    const k = key(a);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return !own.startsWith(`${k} `) || own.slice(k.length + 1).split(' ').every((w) => KIND_WORD.test(w));
+  });
+}
+
+/**
+ * Name rooms after what their ship or building is called now: "Tachi galley" becomes the "Rocinante
+ * galley" when the Tachi becomes the Rocinante. The old name stays as an alias, and a room listed
+ * under both becomes one.
+ */
+export function renameRooms(places: LocationInfo[]): LocationInfo[] {
+  const result: LocationInfo[] = [];
+  for (const p of places) {
+    const owner = p.size === 'room' ? findPlace(places, p.parentLocation) : undefined;
+    const used = owner && namesOf(owner).filter((n) => nameParts(n).length || n === owner.name || /\b(ship|shuttle|station)\b/i.test(n)).sort((x, y) => y.length - x.length)
+      .find((n) => key(p.name).startsWith(`${key(n)} `));
+    const name = used ? `${owner!.name.replace(/^the /i, '')} ${p.name.trim().split(/\s+/).slice(-key(p.name).slice(key(used).length + 1).split(' ').length).join(' ')}` : p.name;
+    const same = result.find((r) => r !== p && r.size === 'room' && key(r.name) === key(name) && key(r.parentLocation ?? '') === key(p.parentLocation ?? ''));
+    const names = [...(p.aliases ?? []), ...(key(name) !== key(p.name) ? [p.name] : [])];
+    if (same) same.aliases = placeAliases(same.name, [...(same.aliases ?? []), ...names]);
+    else result.push(name === p.name ? p : { ...p, name, aliases: placeAliases(name, names) });
+  }
+  return result;
+}
+
 /** Words that say what kind of place it is, and are often left out: "the Prancing Pony" is the "Prancing Pony inn". */
-const KIND_WORD = /^(of|the|castle|city|town|village|inn|tavern|pub|house|station|ship|island|isle|mountains?|mount|river|lake|forest|woods?|planet|moon|world|kingdom|land|lands|school|manor|keep|fortress|fort|palace|abbey|hotel|farm|valley|vale|desert|hills?|system|empire|country|realm)$/;
+const KIND_WORD = /^(of|the|castle|city|town|village|inn|tavern|pub|house|station|ship|island|isle|mountains?|mount|river|lake|forest|woods?|planet|moon|world|kingdom|land|lands|school|manor|keep|fortress|fort|palace|abbey|hotel|farm|valley|vale|desert|hills?|system|empire|country|realm|asteroid|shuttle|freighter|frigate|destroyer|cruiser|battleship|yacht)$/;
 
 /** Words for a part of a building or ship. "Hall" and "chamber" need no owner to be a place someone can be in. */
 const ROOM_WORD = /\b(rooms?|halls?|hallways?|corridors?|passage(?:way)?s?|dungeons?|cellars?|basement|attic|kitchens?|library|wing|office|study|bathrooms?|toilets?|staircase|stairs|stairwell|classrooms?|chambers?|bar|cells?|decks?|bridge|cockpit|hold|galley|infirmary|bay|balcony|gallery|vault|crypt|chapel|tower|courtyard|yard|stables?|garden|greenhouses?|laboratory|lab|dormitory|dormitories|common room|gym|pantry|parlou?r|lounge|foyer|lobby)\b/i;
@@ -123,8 +170,9 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
     if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
     return at.length > 0 || size === 'room';
   };
-  return places.map(({ parentLocation, parentQuote, size, moves, ...place }) => ({
+  return places.map(({ parentLocation, parentQuote, size, moves, aliases, ...place }) => ({
     ...place,
+    ...(aliases?.length ? { aliases: placeAliases(place.name, aliases) } : {}),
     ...(size && PLACE_SIZES.includes(size) ? { size } : {}),
     ...(moves && size !== 'room' ? { moves } : {}), // a cabin goes where its ship goes
     ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && parentQuote && findQuote(paragraphs, parentQuote) >= 0

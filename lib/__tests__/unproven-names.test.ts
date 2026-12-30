@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Character } from '@/types';
+import { otherNames } from '../names';
 import { separateListed, separateUnproven, useCommonNames } from '../unproven-names';
 
 const person = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'main', status: 'alive' }) as unknown as Character;
@@ -47,4 +48,10 @@ it('calls people what the chapter calls them', () => {
   expect(name(person('Daenerys', ['Dany']), 'Dany '.repeat(20))).toBe('Daenerys');
   expect(name(person('Eddard Stark', ['Ned']), 'Ned rose. Ned sat. Eddard Stark.')).toBe('Eddard Stark');
   expect(name(person('Fred', ['Weasley']), 'Weasley! Weasley! Fred ran.', [person('Ron Weasley')])).toBe('Fred');
+});
+
+it('shows only other names that tell the reader something', () => {
+  expect(otherNames('Canterbury bridge', ['bridge'])).toEqual([]);
+  expect(otherNames('Jim Holden', ['Holden', 'XO', 'xo', 'Captain Holden'])).toEqual(['XO', 'Captain Holden']);
+  expect(otherNames('Rocinante', ['Tachi', 'the Rocinante'])).toEqual(['Tachi']);
 });

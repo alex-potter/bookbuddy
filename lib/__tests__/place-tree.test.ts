@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { nameInside, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -230,4 +230,34 @@ it('puts rooms in the building, not on its grounds', () => {
   expect(places.map((p) => [p.name, p.parentLocation])).toEqual([
     ['trophy room', 'Hogwarts castle'], ['lawn', 'Hogwarts castle grounds'], ['Hogwarts castle grounds', 'Hogwarts castle'],
   ]);
+});
+
+describe('names of ships and stations', () => {
+  const place = (name: string, more: object = {}) => ({ name, description: '', ...more }) as Parameters<typeof isSamePlace>[0];
+  const same = (a: ReturnType<typeof place>, b: ReturnType<typeof place>) => isSamePlace(a, b, () => false);
+  const ship = { size: 'site', moves: true };
+
+  it('knows a ship by its short name and without its navy', () => {
+    expect(same(place('MCRN Donnager', ship), place('Donnager', ship))).toBe(true);
+    expect(same(place('Agatha King', ship), place('the King', ship))).toBe(true);
+    expect(same(place('Weeping Somnambulist', ship), place('Somnambulist', { size: 'site' }))).toBe(true);
+    expect(same(place('Agatha King', ship), place('Agatha King bridge', { size: 'room' }))).toBe(false);
+  });
+
+  it('takes a station for the asteroid it is in, but not for a district', () => {
+    expect(same(place('Ceres', { size: 'world' }), place('Ceres Station', { size: 'settlement' }))).toBe(true);
+    expect(same(place('Paddington', { size: 'district' }), place('Paddington station', { size: 'site' }))).toBe(false);
+  });
+
+  it('does not take the place around it for another name', () => {
+    expect(placeAliases('Ceres Station port level', ['Ceres Station', 'port level', 'ceres station port level'])).toEqual(['port level']);
+    expect(placeAliases('Hogwarts castle', ['Hogwarts'])).toEqual(['Hogwarts']);
+    expect(placeAliases('Rocinante', ['Tachi', 'Roci'])).toEqual(['Tachi', 'Roci']);
+  });
+
+  it('renames the rooms of a ship that got a new name', () => {
+    const rooms = renameRooms([place('Rocinante', { ...ship, aliases: ['Tachi'] }), place('Tachi galley', { size: 'room', parentLocation: 'Rocinante' }), place('Rocinante galley', { size: 'room', parentLocation: 'Rocinante' }), place('tachi Captain\'s ops', { size: 'room', parentLocation: 'Rocinante' })]);
+    expect(rooms.map((r) => r.name)).toEqual(['Rocinante', 'Rocinante galley', "Rocinante Captain's ops"]);
+    expect(rooms[1].aliases).toEqual(['Tachi galley']);
+  });
 });
