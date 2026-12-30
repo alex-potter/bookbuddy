@@ -14,6 +14,7 @@ import {
   extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
+import { checkPlaces, formatPlaces } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -382,7 +383,7 @@ function groundInText(delta: ChapterDelta, text: string): ChapterDelta {
   return {
     ...delta,
     updatedCharacters: validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated,
-    updatedLocations: validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated,
+    updatedLocations: checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text),
   };
 }
 
@@ -409,14 +410,14 @@ export async function analyzeChapterClient(
 ): Promise<AnalysisResult> {
   const settings = loadAiSettings();
   const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
-  const maxTokens = resolveMaxOutputTokens({ contextWindow, floor: 8192 });
+  const maxTokens = resolveMaxOutputTokens({ contextWindow, floor: settings.provider === 'gemini' ? 16_384 : 8192 });
 
   // Known characters and arcs get a fixed share of a small window; hosted models have room to spare.
   const entityBudget = contextWindow ? Math.floor(contextWindow * 3.5 * 0.1) : 40_000;
   const chunkBudget = contextWindow
     ? Math.min(MAX_CHUNK_CHARS, computeTextBudget(
         contextWindow, maxTokens,
-        SYSTEM_PROMPT + buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, '', '', '', '') + 'x'.repeat(entityBudget * 2),
+        SYSTEM_PROMPT + buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, '', '', '', '', '') + 'x'.repeat(entityBudget * 2),
       ))
     : MAX_CHUNK_CHARS;
 
@@ -461,7 +462,8 @@ export async function analyzeChapterClient(
     const { fullBlock: arcBlock } = formatArcContext(
       selectContextForText('arc', accumulated.arcs ?? [], chunk.text, entityBudget),
     );
-    const prompt = buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, text);
+    const placeBlock = formatPlaces(accumulated.locations ?? [], chunk.text, entityBudget - arcBlock.length);
+    const prompt = buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);
     const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
     accumulated = merge(accumulated, delta, chunk);
   }

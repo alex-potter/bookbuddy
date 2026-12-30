@@ -3,7 +3,8 @@
  * Pure TypeScript — works in the browser and in Node.js (tests and eval).
  */
 
-import type { AnalysisResult } from '@/types';
+import type { AnalysisResult, LocationInfo } from '@/types';
+import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, relinkPlaces } from './place-tree';
 
 // ---------------------------------------------------------------------------
 // Prompts
@@ -36,6 +37,15 @@ NAME FIELD RULES (critical):
 
 Your output must be valid JSON and nothing else.`;
 
+const PLACE_RULES = `PLACE RULES:
+- List each place where someone is, sleeps, hides or meets someone, and the bigger places the text says it is in. Skip places only mentioned in passing.
+- "name": the proper name alone. If it has none, start with its owner or building: "Anna's cottage", "Red Lion kitchen". Never just "house" or "kitchen".
+- "size": cosmos (galaxy, solar system), world (planet, moon, separate realm), region (country, island, sea, forest), settlement (city, village), district (neighborhood, street), site (building, ship, cave, field), room (room, deck, cell).
+- "parentLocation": a room is in its building, a building in its street or town, a town in its country. Use only what the text says, even for real places. Leave it out rather than guess.
+- List a known place again if this text places one marked "not placed", or if it moved: a ship that sailed, or anything carried off, gets the parent it has when the text ends.
+- "relationships": only where neither place is inside the other and the text states it. Never work out compass directions.
+- A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words such as "on the way to".`;
+
 export const SCHEMA = `{
   "characters": [
     {
@@ -44,7 +54,7 @@ export const SCHEMA = `{
       "importance": "main" | "secondary" | "minor",
       "status": "alive" | "dead" | "unknown" | "uncertain",
       "lastSeen": "Chapter title where they last appeared",
-      "currentLocation": "Last known location, or 'Unknown'",
+      "currentLocation": "Place they were last in, as named in the location list, or 'Unknown'",
       "description": "1–2 sentence description of who they are, their role, and appearance/personality as established so far",
       "relationships": [
         { "character": "Other character's name", "relationship": "How they relate" }
@@ -54,10 +64,15 @@ export const SCHEMA = `{
   ],
   "locations": [
     {
-      "name": "Location name (must match a currentLocation value used above)",
+      "name": "Location name",
+      "kind": "e.g. 'inn', 'kingdom', 'ship'",
+      "size": "${PLACE_SIZES.join('" | "')}",
+      "parentQuote": "4–20 words copied exactly from the text that show the parent",
+      "parentLocation": "Smallest listed or known place it is inside, if the text says",
+      "moves": true only for a ship, train or similar,
       "description": "1–2 sentence description of this place — what kind of place it is, its significance, atmosphere, or notable features as established in the text",
       "relationships": [
-        { "location": "Another location name", "relationship": "How these places relate — e.g. 'contains', 'part of', 'adjacent to', 'connected by road to', 'visible from', 'governs'" }
+        { "location": "Another location name", "relationship": "${PLACE_LINKS.join('" | "')}" }
       ]
     }
   ],
@@ -80,7 +95,7 @@ export const DELTA_SCHEMA = `{
       "importance": "main" | "secondary" | "minor",
       "status": "alive" | "dead" | "unknown" | "uncertain",
       "lastSeen": "Chapter title where they last appeared",
-      "currentLocation": "Last known location, or 'Unknown'",
+      "currentLocation": "Place they were last in, as named in the location list, or 'Unknown'",
       "description": "1–2 sentence description (carry forward from existing state if unchanged)",
       "relationships": [
         { "character": "Other character's name", "relationship": "How they relate" }
@@ -91,9 +106,14 @@ export const DELTA_SCHEMA = `{
   "updatedLocations": [
     {
       "name": "Location name",
+      "kind": "e.g. 'inn', 'kingdom', 'ship'",
+      "size": "${PLACE_SIZES.join('" | "')}",
+      "parentQuote": "4–20 words copied exactly from the text that show the parent",
+      "parentLocation": "Smallest listed or known place it is inside, if the text says",
+      "moves": true only for a ship, train or similar,
       "description": "1–2 sentence description of this place as revealed so far",
       "relationships": [
-        { "location": "Another location name", "relationship": "How these places relate — e.g. 'contains', 'part of', 'adjacent to', 'connected by road to', 'visible from', 'governs'" }
+        { "location": "Another location name", "relationship": "${PLACE_LINKS.join('" | "')}" }
       ]
     }
   ],
@@ -129,6 +149,8 @@ ARC RULES:
 - Do not create an arc for every scene; only for threads that have clear ongoing stakes.
 - "status": "active" = ongoing, "resolved" = concluded, "dormant" = paused/not mentioned recently.
 - The table of contents above shows the full scope of the book — create arcs broad enough to last, not micro-arcs for individual scenes.
+
+${PLACE_RULES}
 
 Return ONLY a JSON object matching this exact schema (no markdown fences, no explanation):
 ${SCHEMA}`;
@@ -191,6 +213,7 @@ export function buildUpdatePromptTiered(
   fullCharsBlock: string,
   sketchCharsBlock: string,
   arcList: string,
+  placeList: string,
   newChaptersText: string,
 ): string {
   const knownSection = fullCharsBlock
@@ -201,7 +224,7 @@ export function buildUpdatePromptTiered(
     : '';
   return `I am reading "${bookTitle}" by ${bookAuthor}. I have just finished the chapter titled "${currentChapterTitle}".
 
-${knownSection}${rosterSection}${arcList ? `\nEXISTING NARRATIVE ARCS (carry forward unchanged arcs; only include in "updatedArcs" if this chapter changes them):\n${arcList}\n` : ''}
+${knownSection}${rosterSection}${placeList ? `\nKNOWN PLACES (use these exact names):\n${placeList}\n` : ''}${arcList ? `\nEXISTING NARRATIVE ARCS (carry forward unchanged arcs; only include in "updatedArcs" if this chapter changes them):\n${arcList}\n` : ''}
 NEW CHAPTER TEXT TO PROCESS:
 ${newChaptersText}
 
@@ -212,10 +235,12 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 4. Do NOT include characters from KNOWN CHARACTERS or ALSO TRACKED who do not appear in the new chapter.
 5. When returning an existing character, use their EXACT NAME from KNOWN CHARACTERS or ALSO TRACKED. Do NOT use a shortened form.
 6. ONLY include characters whose name or alias literally appears in the new chapter text. Do NOT hallucinate characters.
-7. For any location appearing in this chapter: include it in "updatedLocations".
+7. For any location appearing in this chapter: include it in "updatedLocations", following the PLACE RULES below.
 8. For narrative arcs: include in "updatedArcs" only those that progressed, changed status, or are new this chapter.
 9. Update the summary to reflect the story as of the current chapter.
 10. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
+
+${PLACE_RULES}
 
 Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
@@ -365,10 +390,13 @@ export function mergeDelta(
     }
   }
   const prevLocations = previous.locations ?? [];
-  const mergedLocations = [...prevLocations];
-  for (const updated of cleanedDeltaLocs) {
+  const mergedLocations = prevLocations.map((l) => ({ ...l }));
+  const parents: Array<[LocationInfo, string, string | undefined]> = [];
+  for (const { parentLocation, parentQuote, ...updated } of cleanedDeltaLocs) {
     if (!updated.name) continue;
-    const idx = mergedLocations.findIndex((l) => isSameEntity(l, updated));
+    const incoming = { ...updated, parentLocation };
+    let idx = mergedLocations.indexOf(findPlace(mergedLocations, updated.name)!);
+    if (idx < 0) idx = mergedLocations.findIndex((l) => isSamePlace(l, incoming, isSameEntity));
     if (idx >= 0) {
       const existing = mergedLocations[idx];
       const canonicalName = updated.name.length >= existing.name.length ? updated.name : existing.name;
@@ -393,11 +421,22 @@ export function mergeDelta(
         name: canonicalName, aliases: allAliases.length > 0 ? allAliases : undefined,
         relationships: locRelsSeen.size > 0 ? [...locRelsSeen.values()] : undefined,
         description: mergedLocDesc,
+        size: existing.size ?? updated.size,
+        kind: existing.kind ?? updated.kind,
+        moves: existing.moves || updated.moves || undefined,
       };
     } else {
-      mergedLocations.push(updated);
+      idx = mergedLocations.push({ ...updated }) - 1;
     }
+    if (parentLocation) parents.push([mergedLocations[idx], parentLocation, parentQuote]);
   }
+  // Parents wait until every place is listed. A later duplicate may have replaced an entry, so look it up again.
+  for (const [{ name }, parent, quote] of parents) {
+    const inner = findPlace(mergedLocations, name);
+    const outer = findPlace(mergedLocations, parent);
+    if (inner && outer) placeInside(inner, outer, mergedLocations, quote);
+  }
+  const linkedLocations = relinkPlaces(mergedLocations);
   const prevArcs = previous.arcs ?? [];
   const mergedArcs = [...prevArcs];
   for (const updated of delta.updatedArcs ?? []) {
@@ -407,8 +446,8 @@ export function mergeDelta(
     else mergedArcs.push(updated);
   }
   return {
-    characters: merged,
-    locations: mergedLocations.length > 0 ? mergedLocations : undefined,
+    characters: linkCharacters(merged, linkedLocations),
+    locations: linkedLocations.length > 0 ? linkedLocations : undefined,
     arcs: mergedArcs.length > 0 ? mergedArcs : undefined,
     summary: delta.summary ?? previous.summary,
   };

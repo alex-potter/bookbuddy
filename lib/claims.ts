@@ -11,6 +11,7 @@
  */
 
 import type { AnalysisResult, Character } from '@/types';
+import { findQuote, words } from './find-quote';
 import { applyCharacterReconciliation, updateArcReferences } from './reconcile';
 
 export type AskFn = <T>(system: string, prompt: string, label: string, schema: Record<string, unknown>) => Promise<T | null>;
@@ -35,26 +36,11 @@ const isUnknown = (place?: string) => !place?.trim() || /^(unknown|unclear|none|
 
 // ─── Text helpers ────────────────────────────────────────────────────────────
 
-/** Lowercase words only, so quotes match despite punctuation and quote-mark differences. */
-function words(text: string): string {
-  return text.toLowerCase().replace(/[’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
 const bareName = (name: string) => words(name).replace(/^(the|a|an) /, '');
 
 function mentions(text: string, name: string): boolean {
   const needle = bareName(name);
   return needle.length > 1 && ` ${words(text)} `.includes(` ${needle} `);
-}
-
-/** Index of the paragraph containing the quote, or -1. A quote may skip text with "...". */
-export function findQuote(paragraphs: string[], quote: string): number {
-  const parts = quote.split(/\.\.\.|…/).map(words).filter((p) => p.split(' ').length >= 2);
-  if (parts.length === 0) return -1;
-  return paragraphs.findIndex((p) => {
-    const text = ` ${words(p)} `;
-    return parts.every((part) => text.includes(` ${part} `));
-  });
 }
 
 // ─── Cast lookup ─────────────────────────────────────────────────────────────

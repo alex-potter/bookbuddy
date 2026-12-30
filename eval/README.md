@@ -1,6 +1,6 @@
 # Accuracy test
 
-Runs BookBuddy's real analysis on nine public-domain chapters and scores the result against a hand-labelled answer key.
+Runs BookBuddy's real analysis on 13 public-domain chapters and scores the result against a hand-labelled answer key.
 
 ```bash
 npm run eval -- --model qwen3.5:4b                       # all books, Ollama
@@ -10,11 +10,11 @@ npm run eval -- --model qwen3.5:4b --from <file>         # fact-check a saved ru
 npm run eval -- --rescore eval/results/<file>.json       # rescore after editing labels
 ```
 
-Other options: `--book treasure-island|wizard-of-oz|secret-garden`, `--url`, `--context`, `--verbose`. Results are saved in `eval/results/` (not committed).
+Other options: `--book treasure-island|wizard-of-oz|secret-garden|eighty-days`, `--url`, `--context`, `--verbose`. Results are saved in `eval/results/` (not committed).
 
-## Held-out book
+## Held-out books
 
-Don't adjust prompts or code to fix mistakes seen in *The Secret Garden*. Tune on the other two books, then use this one to check that the improvement carries over to text it wasn't tuned on.
+Don't adjust prompts or code to fix mistakes seen in *The Secret Garden* or *Around the World in Eighty Days*. The second is the cleaner test, since raw errors from the first have been read. Tune on the other two books, then use these to check that the improvement carries over to text it wasn't tuned on.
 
 `--from` is quicker than `--verify`, but each chapter's analysis was made without the checked results of the chapter before. Use `--verify` for final comparisons.
 
@@ -56,9 +56,11 @@ The free limits for Flash-Lite are 15 requests a minute and 500 a day. The brows
 
 - **Precision:** of the claims it made, how many were right. Falls with invented characters, duplicates, wrong merges, and wrong statuses or locations.
 - **Recall:** of the facts it should have given, how many it got right. "Unknown" counts as missed, not wrong.
+- **inside:** whether each place is recorded inside the right bigger place. A place left unplaced counts as missed, not wrong.
+- **linked:** whether each character's location is a place on the list. This and `inside` are left out of the totals, so those stay comparable with older runs.
 - **outside-knowledge:** it used a name the reader hasn't met yet, so it came from the model's memory of the book.
 
-Read the raw results too: the scorer only knows the mistakes the answer key anticipates. Descriptions, events and summaries are only checked for outside knowledge, because their wording can't be compared automatically. All three books are famous, so models may do better here than on an obscure one. Nine chapters is a small sample: treat differences of a few points as noise, and repeat runs before drawing conclusions.
+Read the raw results too: the scorer only knows the mistakes the answer key anticipates. Descriptions, events and summaries are only checked for outside knowledge, because their wording can't be compared automatically. All four books are famous, so models may do better here than on an obscure one. Thirteen chapters is a small sample: treat differences of a few points as noise, and repeat runs before drawing conclusions.
 
 ## Answer keys
 
@@ -67,7 +69,9 @@ Read the raw results too: the scorer only knows the mistakes the answer key anti
 - `status`: any listed value is accepted
 - `location`: accepted if the answer contains any listed word; left out when the text doesn't settle it
 - `notLocation`, `not`: words that make a location or relationship wrong
+- `nested`: containment it should record, with a quote; `a|b` accepts either place
+- `inside`: everything each place really is inside. On a chapter, it replaces the book's entry for a place that moved
 - `optional`: unnamed or background characters, graded if listed but not required
 - `forbidden`: names that haven't appeared yet
 
-`names` lists what each character may be called. `ignoredCharacters` and `ignoredPlaces` are real but minor, so they neither help nor hurt.
+`names` lists what each character may be called. In `placeNames` and `ignoredPlaces`, an entry starting with `~` is a pattern, because rooms and houses have no fixed name. `ignoredCharacters` and `ignoredPlaces` are real but minor, so they neither help nor hurt.

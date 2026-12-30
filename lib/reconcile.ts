@@ -1,5 +1,6 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
 import { levenshtein } from '@/lib/ai-shared';
+import { relinkPlaces } from '@/lib/place-tree';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -685,7 +686,7 @@ export function applyLocationReconciliation(
     return mapped ? { ...c, currentLocation: mapped } : c;
   });
 
-  return { locations: result, characters: updatedChars };
+  return { locations: relinkPlaces(result), characters: updatedChars };
 }
 
 export function updateArcReferences(

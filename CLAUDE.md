@@ -49,6 +49,10 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 
 `lib/claims.ts` runs after a chapter's analysis when the `verifyFacts` setting is on. It asks the model who each new nickname belongs to, and where each character is and whether they are alive when the chapter ends. Answers need a quote that code finds in the chapter; unsupported ones keep the previous chapter's value. It doesn't check relationships, events or descriptions. It did not improve accuracy on the held-out book with `qwen3.5:4b`, so keep it off by default. Measure changes with `npm run eval`, and never tune on the held-out book (`eval/README.md`).
 
+### Place tree
+
+Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote found in the chapter, can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. Character locations are pointed at a listed place where possible. `npm run eval` scores this as `inside` and `linked`.
+
 ### Entity reconciliation
 
 `lib/reconcile.ts` detects duplicate entities (exact match, substring, Levenshtein distance <= 2) and proposes merges/splits. Accepted edits propagate retroactively across all historical snapshots via `lib/propagate-edit.ts`.

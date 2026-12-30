@@ -48,11 +48,18 @@ export interface LocationRelationship {
   relationship: string;  // e.g. "contains", "part of", "adjacent to", "accessible via"
 }
 
+/** How big a place is, biggest first. `kind` has the exact word, such as "castle". */
+export type PlaceSize = 'cosmos' | 'world' | 'region' | 'settlement' | 'district' | 'site' | 'room';
+
 export interface LocationInfo {
   name: string;
   aliases?: string[];                    // alternative names (e.g. "Ceres" for "Ceres Station")
   arc?: string;                          // narrative arc / storyline this location belongs to
-  parentLocation?: string;               // name of the containing/parent location
+  parentLocation?: string;               // name of the containing/parent location; absent = not known yet
+  parentQuote?: string;                  // words from the text showing it is inside the parent
+  size?: PlaceSize;
+  kind?: string;                         // what the text would call it: "inn", "moon", "ship"
+  moves?: boolean;                       // a ship, train or similar, whose parent changes as it travels
   description: string;                   // 1–2 sentence description of the place
   recentEvents?: string;                 // what happened at this location in the most recent chapter
   relationships?: LocationRelationship[]; // how this place relates to other known places

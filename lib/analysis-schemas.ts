@@ -3,6 +3,8 @@
  * enforce these; the prompts still describe each field's meaning.
  */
 
+import { PLACE_LINKS, PLACE_SIZES } from './place-tree';
+
 type Schema = Record<string, unknown>;
 
 const str: Schema = { type: 'string' };
@@ -28,10 +30,15 @@ const character = obj({
 const location = obj({
   name: str,
   aliases: strings,
+  kind: str,
+  size: oneOf(...PLACE_SIZES),
+  parentQuote: str,
+  parentLocation: str,
+  moves: { type: 'boolean' },
   description: str,
   recentEvents: str,
-  relationships: list(obj({ location: str, relationship: str })),
-}, ['name', 'description']);
+  relationships: list(obj({ location: str, relationship: oneOf(...PLACE_LINKS) })),
+}, ['name', 'kind', 'size', 'description']);
 
 const arc = obj({
   name: str,

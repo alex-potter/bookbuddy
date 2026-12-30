@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import type { AnalysisResult, Character, LocationInfo } from '@/types';
+import { mergeDelta } from '../ai-shared';
+import { checkPlaces, formatPlaces, placesAround, relinkPlaces } from '../place-tree';
+
+const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
+  ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
+const person = (name: string, currentLocation: string) =>
+  ({ name, aliases: [], importance: 'main', status: 'alive', currentLocation }) as unknown as Character;
+
+/** Merge one list of places per chapter and return "child < parent < grandparent" for each. */
+function chapters(...lists: LocationInfo[][]) {
+  let result: AnalysisResult = { characters: [], summary: '' };
+  for (const updatedLocations of lists) result = mergeDelta(result, { updatedLocations });
+  const all = result.locations ?? [];
+  return all.map((p) => [p, ...placesAround(p, all)].map((x) => x.name).join(' < '));
+}
+
+describe('building the tree', () => {
+  it('links a chain whatever order the places are listed in', () => {
+    expect(chapters([place('Cabin', 'room', 'Rocinante'), place('Rocinante', 'site', 'the Belt'), place('Belt', 'region', 'Sol'), place('Sol', 'cosmos')]))
+      .toContain('Cabin < Rocinante < Belt < Sol');
+  });
+
+  it('leaves a place unplaced when its parent is smaller, itself, missing or a loop', () => {
+    expect(chapters([place('Roke', 'region', 'Great House'), place('Great House', 'site')])).toEqual(['Roke', 'Great House']);
+    expect(chapters([place('Overfell', 'region', 'Re Albi'), place('Re Albi', 'region', 'Overfell')])).toEqual(['Overfell < Re Albi', 'Re Albi']);
+    expect(chapters([place('Inn', 'site', 'England')])).toEqual(['Inn']);
+  });
+
+  it('makes a position more exact, but does not move a fixed place elsewhere', () => {
+    const club = place('Club', 'site', 'London');
+    const london = place('London', 'settlement');
+    const street = place('Pall Mall', 'district');
+    expect(chapters([club, london], [place('Club', 'site', 'Pall Mall'), street])).toContain('Club < Pall Mall < London');
+    expect(chapters([place('Club', 'site', 'Pall Mall'), street], [club, london])).toContain('Club < Pall Mall < London');
+    expect(chapters([club, london], [place('Club', 'site', 'Paris'), place('Paris', 'settlement')])).toContain('Club < London');
+  });
+
+  it('moves a ship, and everything aboard, to its latest position', () => {
+    const ship = (at: string) => place('Shadow', 'site', at, { moves: true });
+    expect(chapters([ship('Gont'), place('Gont', 'region'), place('Hold', 'room', 'Shadow')], [ship('Roke'), place('Roke', 'region')]))
+      .toContain('Hold < Shadow < Roke');
+  });
+
+  it('keeps a place apart from a smaller one that shares its name', () => {
+    expect(chapters([place('Gont', 'region'), place('Gont Port', 'settlement', 'Gont')])).toEqual(['Gont', 'Gont Port < Gont']);
+    expect(chapters([place('Admiral Benbow', 'site')], [place('Admiral Benbow parlour', 'room', 'Admiral Benbow')])).toHaveLength(2);
+    expect(chapters([place('Roke', 'region')], [place('Roke Island', 'region')])).toEqual(['Roke Island']);
+  });
+
+  it('follows a parent that is later known by a longer name', () => {
+    expect(chapters([place('Roke', 'region'), place('Great House', 'site', 'Roke')], [place('Roke Island', 'region')])).toContain('Great House < Roke Island');
+  });
+});
+
+describe('checkPlaces', () => {
+  const text = 'It was an imposing edifice in Pall Mall.\n\nHe sat down.';
+  const check = (extra: Partial<LocationInfo>) => checkPlaces([place('Reform Club', 'site', 'Pall Mall', extra)], text)[0].parentLocation;
+
+  it('keeps a parent only when its quote is in the text', () => {
+    expect(check({ parentQuote: 'an imposing edifice in Pall Mall' })).toBe('Pall Mall');
+    expect(check({ parentQuote: 'a famous club in Pall Mall' })).toBeUndefined();
+    expect(check({})).toBeUndefined();
+  });
+});
+
+describe('relinkPlaces', () => {
+  it('repairs older books: loops, missing parents and old names', () => {
+    const fixed = relinkPlaces([place('A', undefined, 'B'), place('B', undefined, 'A'), place('C', undefined, 'gone'), place('D', undefined, 'bee'), place('Bee Hall', undefined, undefined, { aliases: ['Bee'] })]);
+    expect(fixed.map((p) => p.parentLocation)).toEqual([undefined, 'A', undefined, 'Bee Hall', undefined]);
+  });
+});
+
+describe('character locations', () => {
+  const at = (currentLocation: string) =>
+    mergeDelta({ characters: [], summary: '' }, { updatedCharacters: [person('Jim', currentLocation)], updatedLocations: [place('Admiral Benbow inn', 'site'), place('Emerald City', 'settlement')] })
+      .characters[0].currentLocation;
+
+  it('uses the listed place when the text names it', () => {
+    expect(at('the admiral benbow inn')).toBe('Admiral Benbow inn');
+    expect(at('Admiral Benbow inn, upstairs')).toBe('Admiral Benbow inn');
+  });
+
+  it('does not mistake a destination for a position', () => {
+    expect(at('The road, on the way to the Emerald City')).toBe('The road, on the way to the Emerald City');
+    expect(at('Unknown')).toBe('Unknown');
+  });
+});
+
+describe('formatPlaces', () => {
+  it('puts places the text names first, with what they are inside, and stops at the budget', () => {
+    const places = [place('Kansas', 'region'), place('Oz', 'region'), place('Munchkin Country', 'region', 'Oz', { kind: 'country' })];
+    const lines = formatPlaces(places, 'She reached Munchkin Country.', 1000).split('\n');
+    expect(lines).toEqual(['- Munchkin Country (country, region), in Oz', '- Oz (region), not placed', '- Kansas (region), not placed']);
+    expect(formatPlaces(places, 'She reached Munchkin Country.', 50).split('\n')).toHaveLength(1);
+  });
+});

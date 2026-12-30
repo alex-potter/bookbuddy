@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
-import { applyClaim, findQuote, verifyFacts, type AskFn, type Claim } from '../claims';
+import { applyClaim, verifyFacts, type AskFn, type Claim } from '../claims';
+import { findQuote } from '../find-quote';
 
 const person = (name: string, extra: Partial<Character> = {}): Character => ({
   name, aliases: [], importance: 'main', status: 'alive', lastSeen: '', currentLocation: 'Unknown',
