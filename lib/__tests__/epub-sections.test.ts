@@ -7,17 +7,18 @@ const prose = (words: number, word = 'sea') => Array.from({ length: Math.ceil(wo
 type File = { name: string; html: string };
 
 /** An EPUB with these files, and a table of contents linking to `toc`. */
-async function book(files: File[], toc: Array<[label: string, src: string]> = []) {
+async function book(files: File[], toc: Array<[label: string, src: string]> | string = []) {
   const zip = new JSZip();
   zip.file('META-INF/container.xml', '<rootfile full-path="OPS/book.opf"/>');
   zip.file('OPS/book.opf', `<dc:title>T</dc:title><dc:creator>A</dc:creator><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
     ${files.map((f) => `<item id="${f.name}" href="${f.name}.html"/>`).join('')}<spine>${files.map((f) => `<itemref idref="${f.name}"/>`).join('')}</spine>`);
-  zip.file('OPS/toc.ncx', toc.map(([label, src]) => `<navPoint><navLabel><text>${label}</text></navLabel><content src="${src}"/></navPoint>`).join(''));
+  zip.file('OPS/toc.ncx', typeof toc === 'string' ? toc : toc.map(([label, src]) => `<navPoint><navLabel><text>${label}</text></navLabel><content src="${src}"/></navPoint>`).join(''));
   for (const f of files) zip.file(`OPS/${f.name}.html`, `<html><body>${f.html}</body></html>`);
   const data = await zip.generateAsync({ type: 'arraybuffer' });
-  const { chapters } = await parseEpub({ name: 'b.epub', arrayBuffer: async () => data } as unknown as globalThis.File);
+  const parsed = await parseEpub({ name: 'b.epub', arrayBuffer: async () => data } as unknown as globalThis.File);
+  const { chapters } = parsed;
   expect(new Set(chapters.map((c) => c.id)).size).toBe(chapters.length); // text is stored by id
-  return chapters;
+  return Object.assign(chapters, { books: parsed.books });
 }
 const titles = (chapters: Array<{ title: string }>) => chapters.map((c) => c.title);
 
@@ -72,8 +73,46 @@ describe('chapters from an EPUB', () => {
     expect(chapters.reduce((n, c) => n + countWords(c.text), 0)).toBeGreaterThanOrEqual(30_000);
   });
 
+  it('keeps a real chapter whole when it is long but one of many', async () => {
+    const files = [8_000, 25_000, 30_000, 12_000, 30_000, 30_000, 30_000].map((n, i) => ({ name: `c${i}`, html: `<h2>Chapter ${i + 1}</h2>${prose(n)}` }));
+    expect(await book(files)).toHaveLength(7);
+  });
+
   it('cuts a huge section even without paragraphs', async () => {
     const chapters = await book([{ name: 'all', html: 'The sea was calm and grey. '.repeat(5000) }]);
     expect(chapters.length).toBeGreaterThan(3);
+  });
+
+  it('recovers chapters from a scan cut into files by size', async () => {
+    const heading = (n: number, name: string) => `<p>CHAPTER</p><p><b>${n}</b></p><p>${name}</p>`;
+    const chapters = await book([
+      { name: 'x_split_1', html: `${heading(1, 'Apples First')}${prose(900, 'apple')}${heading(2, 'Questions')}${prose(900, 'question')}` },
+      { name: 'x_split_2', html: `${prose(400, 'question')}${heading(3, 'Anger')}${prose(900, 'anger')}` },
+      { name: 'x_split_3', html: `${prose(300, 'anger')}${heading(4, 'Writings')}${prose(900, 'write')}` },
+    ]);
+    expect(titles(chapters)).toEqual(['Chapter 1: Apples First', 'Chapter 2: Questions', 'Chapter 3: Anger', 'Chapter 4: Writings']);
+    expect(chapters[1].text.match(/question/g)!.length).toBeGreaterThan(1200);
+    expect(chapters[2].text).not.toContain('question');
+  });
+
+  it('names a chapter by the bold line above it, but not by a line of the story', async () => {
+    const chapters = await book([
+      { name: 'a', html: `<p><span class="bold">Embers Falling on Dry Grass</span></p>${prose(900)}` },
+      { name: 'b', html: `<p class="chapter-first">He never even saw the spear that hit him.</p>${prose(900)}` },
+    ]);
+    expect(titles(chapters)).toEqual(['Embers Falling on Dry Grass', 'Section 2']);
+  });
+
+  it('separates books that a collection lists as one, and ignores its title pages', async () => {
+    const novel = (id: string, count: number) => [
+      ...Array.from({ length: count }, (_, i) => ({ name: `${id}${i}`, html: `<h2>${i + 1}: ${id}</h2>${prose(5000)}` })),
+      { name: `${id}end`, html: `<h2>Glossary</h2>${prose(500)}` },
+    ];
+    const files = [{ name: 'front', html: `<h1>Title Page</h1>${prose(150)}` }, ...novel('Red', 8), ...novel('Green', 8), ...novel('Blue', 8)];
+    const nav = (label: string, from: string, to: string[]) => `<navPoint><navLabel><text>${label}</text></navLabel><content src="${from}.html"/>${to.map((t) => `<navPoint><navLabel><text>${t}</text></navLabel><content src="${t}.html"/></navPoint>`).join('')}</navPoint>`;
+    const chapters = await book(files, nav('Title Page', 'front', []) + nav('Red', 'Red0', ['Red1', 'Red2', 'Red3']) + nav('Green', 'Green0', ['Green1', 'Green2', 'Green3']));
+    expect(chapters.books).toEqual(['Red', 'Green', 'Green, part 2']);
+    expect(chapters.find((c) => c.title === '1: Blue')).toMatchObject({ bookIndex: 2 });
+    expect(chapters[0].bookIndex).toBeUndefined();
   });
 });

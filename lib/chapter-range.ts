@@ -4,13 +4,17 @@ interface Section { title: string; text: string }
 
 // A title page or part heading, not worth a request to the AI.
 const SHORT = 500;
-const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*([.:)—–-]|$))/i;
+const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*([.:)—–-]|$)|\d{1,3}\s+(?=\D))/i;
 const OPENING = /^\s*(prologue|prelude)\b/i;
 const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
-const FRONT = /^\s*(acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
+const FRONT = /^\s*(cover\b|acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
 const BACK = /^\s*(acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
 
-const isShort = (s: Section) => s.text.trim().length < SHORT;
+// "Book Two: Darujhistan" with an epigraph: longer than a title page, but nothing happens in it.
+const PART = /^\s*(book|part|volume)\s+([\divxlc]+|[a-z]+)\b/i;
+const wordsIn = (s: Section) => s.text.trim().split(/\s+/).length;
+
+const isShort = (s: Section) => s.text.trim().length < SHORT || (PART.test(s.title) && wordsIn(s) < 400);
 
 /** First and last story section, and the ones between them to skip. All count from 0. */
 export function detectChapterRange(sections: Section[]): { start: number; end: number; skip: number[] } {
@@ -32,7 +36,11 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
     if (start === end && isShort(sections[start] ?? { title: '', text: '' })) { start = 0; end = sections.length - 1; }
   }
 
+  // Among long chapters, a page of verse is an epigraph.
+  const lengths = sections.slice(start, end + 1).map(wordsIn).sort((a, b) => a - b);
+  const epigraph = lengths[lengths.length >> 1] > 3000 ? 250 : 0;
+
   const skip: number[] = [];
-  for (let i = start + 1; i < end; i++) if (isShort(sections[i]) && !NUMBERED.test(sections[i].title)) skip.push(i);
+  for (let i = start + 1; i < end; i++) if ((isShort(sections[i]) || wordsIn(sections[i]) < epigraph) && !NUMBERED.test(sections[i].title) && !OPENING.test(sections[i].title) && !CLOSING.test(sections[i].title)) skip.push(i);
   return { start, end, skip };
 }

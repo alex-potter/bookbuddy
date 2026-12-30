@@ -3,13 +3,17 @@ const LOWERCASE_WORDS = new Set([
   'on', 'at', 'to', 'by', 'in', 'of', 'up', 'as', 'vs', 'via',
 ]);
 
+const ROMAN = /^(?=[ivxlc])(?:c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/;
+
 export function normalizeTitle(raw: string): string {
   const t = raw.trim();
   const letters = t.replace(/[^a-zA-Z]/g, '');
   if (letters.length === 0) return t;
   const upperRatio = (letters.match(/[A-Z]/g) ?? []).length / letters.length;
   if (upperRatio < 0.5) return t;
-  return t.toLowerCase().replace(/\b\w+/g, (word, offset) => {
+  // \p{L} and not \w, or "KHAZAD-DÛM" would lose its accented letter's place.
+  return t.toLowerCase().replace(/[\p{L}\p{N}_]+(?:['’][\p{L}]+)*/gu, (word, offset) => {
+    if (ROMAN.test(word)) return word.toUpperCase();
     const opens = offset === 0 || /[:.–—]\s*$/.test(t.slice(0, offset));
     if (!opens && LOWERCASE_WORDS.has(word)) return word;
     return word.charAt(0).toUpperCase() + word.slice(1);

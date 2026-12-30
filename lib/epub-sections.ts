@@ -4,8 +4,10 @@
  * over many. The book's own headings decide first, and word counts only after that.
  */
 
-/** Longer than any normal chapter. The Council of Elrond has about 15,000 words. */
+/** Longer than most chapters. The Council of Elrond has about 15,000 words. */
 export const LONG = 20_000;
+/** Longer than any chapter. "The Last Battle", in The Wheel of Time, has 79,000 words. */
+const HUGE = 100_000;
 /** Size of each part when a long section has no headings to cut at. */
 const PART = 6_000;
 /** Shorter than this is a heading or title page, so it joins the text after it. */
@@ -21,7 +23,12 @@ const BARE_NUMBER = new RegExp(`^\\s*${NUMBER}\\s*[.:]?\\s*$`, 'i');
 export const countWords = (text: string) => text.match(/\S+/g)?.length ?? 0;
 
 export interface TocEntry { label: string; fragment?: string }
-export interface Piece { title?: string; html: string }
+export interface Piece {
+  title?: string;
+  html: string;
+  /** Text before the first chapter heading in its file, so the end of the chapter before. */
+  continues?: boolean;
+}
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -41,10 +48,39 @@ export function splitFile(html: string, toc: TocEntry[] = []): Piece[] {
 
   const headings = [...html.matchAll(/<(h[1-6]|p|div)\b[^>]*>((?:(?!<\/?(?:p|div|h[1-6])\b)[\s\S]){1,300}?)<\/\1>/gi)].flatMap((m) => {
     const title = plain(m[2]);
-    const found = title.length <= 80 && (CHAPTER.test(title) || (/^h/i.test(m[1]) && BARE_NUMBER.test(title)));
-    return found ? [{ at: m.index, title }] : [];
+    // A line of dots leads to a page number in a printed contents list.
+    if (title.length > 80 || /\.{4}|[.!?,;]$/.test(title)) return [];
+    const found = CHAPTER.test(title) || /^chapter$/i.test(title) || (/^h/i.test(m[1]) && BARE_NUMBER.test(title));
+    return found ? [{ at: m.index, title: openingTitle(html.slice(m.index, m.index + 6000)) ?? title }] : [];
   });
-  return cut(html, headings);
+  if (!headings.length) return [{ html }];
+  // Some files are cut by size, so one can open in the middle of a chapter and hold others after it.
+  const before = html.slice(0, headings[0].at);
+  if (countWords(plain(before.replace(/^[\s\S]*?<body[^>]*>/i, ''))) < SCRAP) return cut(html, headings);
+  const rest = html.slice(headings[0].at);
+  const pieces = cut(rest, headings.map((h) => ({ ...h, at: h.at - headings[0].at })));
+  if (!pieces[0].title) pieces[0].title = headings[0].title;
+  return [{ html: before, continues: true }, ...pieces];
+}
+
+/**
+ * A chapter heading set as plain paragraphs, often with the number on its own line:
+ * "CHAPTER / 1 / To Keep the Bargain" gives "Chapter 1: To Keep the Bargain".
+ */
+export function openingTitle(html: string): string | undefined {
+  const body = html.replace(/^[\s\S]*?<body[^>]*>/i, '').slice(0, 6000);
+  const blocks = body.split(/<\/(?:p|div|h[1-6]|blockquote|li)>/i).map((b) => plain(b.replace(/<br\b[^>]*>/gi, ' '))).filter(Boolean).slice(0, 5);
+  const isTitle = (t: string | undefined) => !!t && t.length <= 80 && !/[.!?,;:]["”’']?$/.test(t);
+  let [first, second] = blocks;
+  if (/^chapter$/i.test(first ?? '') && BARE_NUMBER.test(second ?? '')) [first, second] = [`${first} ${second}`, blocks[2]];
+  if (!first || first.length > 80) return undefined;
+  if (!CHAPTER.test(first)) {
+    // Just a name in bold over the text: "Embers Falling on Dry Grass".
+    const markup = body.slice(0, body.search(/<\/(?:p|div|h[1-6])>/i));
+    return isTitle(first) && (second?.length ?? 0) > 120 && /<(b|strong)\b|class="[^"]*(bold|title|head)/i.test(markup) ? first : undefined;
+  }
+  const named = first.replace(/^(chapter)\s+(\S+)$/i, (_, word: string, n: string) => `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${n}`);
+  return named !== first || /^(prologue|epilogue|chapter\s+\S+)$/i.test(first) ? (isTitle(second) ? `${named}: ${second}` : named) : first;
 }
 
 function cut(html: string, cuts: Array<{ at: number; title: string }>): Piece[] {
@@ -71,10 +107,11 @@ export interface Section {
   text: string;
   href: string;
   head?: string;
+  continues?: boolean;
 }
 
 const join = (a: Section, b: Section): Section => ({ ...a, text: `${a.text}\n\n${b.text}` });
-const fits = (a: Section, b: Section) => countWords(a.text) + countWords(b.text) <= LONG;
+const fits = (a: Section, b: Section, most = LONG) => countWords(a.text) + countWords(b.text) <= most;
 /** "part0007_split_001.html" and "part0007_split_002.html" were one file before a converter cut it. */
 const stem = (href: string) => href.match(/^(.*)_split_\d+\.\w+$/)?.[1];
 
@@ -86,18 +123,29 @@ export function tidySections(sections: Section[]): Section[] {
   const lengths = unnamed.map((s) => countWords(s.text)).sort((a, b) => a - b);
   const areScraps = unnamed.length >= 20 && lengths[lengths.length >> 1] < PAGE;
 
+  // Some converters name every file in the book this way, which says nothing about chapters.
+  const stems = new Map<string, number>();
+  for (const s of sections) { const k = stem(s.href); if (k) stems.set(k, (stems.get(k) ?? 0) + 1); }
+  const splitFrom = (s: Section) => { const k = stem(s.href); return k && stems.get(k)! <= Math.max(4, sections.length / 4) ? k : undefined; };
+
   const joined: Section[] = [];
   sections.forEach((s, i) => {
     const last = joined[joined.length - 1];
-    const belongs = last && !s.title && fits(last, s) && (
-      (stem(s.href) !== undefined && stem(s.href) === stem(last.href))
+    const belongs = last && !s.title && (
+      s.continues
+      || (fits(last, s, HUGE) && splitFrom(s) !== undefined && splitFrom(s) === splitFrom(last))
       // In a book that names its chapters, an unnamed file carries on the chapter before it.
-      || (mostlyNamed && last.title && i < lastNamed)
-      || (areScraps && countWords(last.text) < PACK));
+      || (mostlyNamed && last.title && i < lastNamed && fits(last, s, HUGE))
+      || (areScraps && countWords(last.text) < PACK && fits(last, s)));
     if (belongs) joined[joined.length - 1] = join(last, s);
     else joined.push(s);
   });
-  return joined.flatMap(cutLong);
+  // Epic fantasy has real chapters over 20,000 words. Only cut one if it is most of a book, or a big part of it.
+  const total = joined.reduce((n, s) => n + countWords(s.text), 0);
+  return joined.flatMap((s) => {
+    const words = countWords(s.text);
+    return words > HUGE || (words > LONG && words > total / 5) ? cutLong(s) : [s];
+  });
 }
 
 // Never sent to the AI, so there's no need to cut them.
@@ -106,7 +154,7 @@ const SCENE_BREAK = /^\s*(?:[*#~•⁂—–-]\s*){1,7}$/;
 
 function cutLong(section: Section): Section[] {
   const total = countWords(section.text);
-  if (total <= LONG || REFERENCE.test(section.title ?? '')) return [section];
+  if (REFERENCE.test(section.title ?? '')) return [section];
   const size = total / Math.round(total / PART);
   // Some files have no blank lines, so fall back to single lines, then sentences.
   let blocks = section.text.split(/\n\s*\n/);

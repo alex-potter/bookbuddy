@@ -1,5 +1,5 @@
 import type { EbookChapter, ParsedEbook } from '@/types';
-import { splitFile, tidySections, type Section, type TocEntry } from './epub-sections';
+import { countWords, openingTitle, splitFile, tidySections, type Section, type TocEntry } from './epub-sections';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
@@ -83,10 +83,11 @@ async function readEpub(file: File): Promise<ParsedEbook> {
       const heading = piece.html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1];
       sections.push({
         id: i === 0 ? itemId : `${itemId}~${i + 1}`,
-        title: label || (heading && extractText(heading).trim()) || extractExtendedHeading(piece.html) || undefined,
+        title: piece.continues ? undefined : label || (heading && extractText(heading).trim()) || openingTitle(piece.html) || notProse(extractExtendedHeading(piece.html)) || undefined,
         text,
         href: candidates[0],
         head: piece.html.slice(0, 1024),
+        continues: piece.continues,
       });
     });
   }
@@ -133,10 +134,92 @@ async function readEpub(file: File): Promise<ParsedEbook> {
     }
   }
 
+  dropFakeBooks(chapters, books);
+  splitJoinedBooks(chapters, books, title);
+  numberRepeats(chapters);
+
   // Clean up the internal _href field (_htmlHead is kept for page.tsx to read during saveChapters)
   for (const ch of chapters) delete (ch as unknown as Record<string, unknown>)._href;
 
   return { title, author, chapters, books: books.length > 0 ? books : [title] };
+}
+
+const ENDING = /^\s*(epilogue|afterword|glossary|index|appendix|about\s+the\s+author)/i;
+const NOT_STORY = /^\s*(cover|title\s+page|copyright|contents|table\s+of|praise|maps?\b|dedication|epigraph|f\s?oreword|preface|acknowledge?ments?|about\s+the|also\s+by|works\s+by|dramatis|glossary|index|appendix|afterword|epilogue)/i;
+
+/**
+ * Some collections name only a few of their books, so one "book" holds two or
+ * three. When a story has ended and a whole other one follows, that's the next book.
+ */
+function splitJoinedBooks(chapters: EbookChapter[], books: string[], title: string): void {
+  const isStory = (c: EbookChapter) => !NOT_STORY.test(c.title) && countWords(c.text) > 700;
+  const runs: Array<{ title: string; chapters: EbookChapter[]; found?: boolean }> = [];
+  const groups = books.length ? books.map((name, i) => ({ name, list: chapters.filter((c) => c.bookIndex === i) })) : [{ name: title, list: chapters }];
+  for (const { name, list } of groups) {
+    let start = 0, story = 0;
+    list.forEach((c, i) => {
+      if (isStory(c)) story++;
+      if (i < start || story < 5 || !ENDING.test(c.title) || (list[i + 1] && ENDING.test(list[i + 1].title))) return;
+      const rest = list.slice(i + 1);
+      const next = rest.filter(isStory);
+      if (next.length < 5 || next.reduce((n, x) => n + countWords(x.text), 0) < 30_000) return;
+      runs.push({ title: name, chapters: list.slice(start, i + 1), found: start > 0 });
+      start = i + 1;
+      story = 0;
+    });
+    const last = { title: name, chapters: list.slice(start), found: start > 0 };
+    const before = runs[runs.length - 1];
+    // The name was attached to the back pages, and the story itself was left with the book before.
+    if (before?.found && !list.some(isStory)) { before.title = name; before.found = false; before.chapters.push(...list); } else runs.push(last);
+  }
+  if (runs.length === groups.length && books.length) return;
+  if (runs.length < 2) return;
+  books.splice(0, books.length, ...runs.map((r, i) => {
+    const part = runs.slice(0, i + 1).filter((x) => x.title === r.title).length;
+    return part > 1 ? `${r.title}, part ${part}` : r.title;
+  }));
+  runs.forEach((r, i) => r.chapters.forEach((c) => { c.bookIndex = i; c.bookTitle = books[i]; }));
+}
+
+/** Some books style a chapter's first line like a heading: "He never even saw the spear that impaled his neck." */
+const notProse = (title: string) => (/^\p{Ll}|\w{2}[.,;:]["”’']?$/u.test(title) && title.split(/\s+/).length > 5 ? '' : title);
+
+/** Tables of contents often list the title page and "About the Author" next to the books of a series. */
+function dropFakeBooks(chapters: EbookChapter[], books: string[]): void {
+  if (!books.length) return;
+  const sizes = books.map((_, i) => chapters.filter((c) => c.bookIndex === i).reduce((n, c) => n + countWords(c.text), 0));
+  const kept = books.map((_, i) => i).filter((i) => sizes[i] >= 10_000);
+  // One book left is just a book.
+  const real = kept.length > 1 ? kept : [];
+  for (const ch of chapters) {
+    const at = real.indexOf(ch.bookIndex ?? -1);
+    if (at >= 0) ch.bookIndex = at;
+    else { delete ch.bookIndex; delete ch.bookTitle; }
+  }
+  books.splice(0, books.length, ...real.map((i) => books[i]));
+}
+
+/**
+ * Tell apart chapters that share a title, as when each is named after whoever it
+ * follows: "Bran I", "Bran II". Each book in an omnibus counts for itself.
+ */
+export function numberRepeats(chapters: Array<{ title: string; bookIndex?: number }>): void {
+  const byTitle = new Map<string, typeof chapters>();
+  for (const ch of chapters) {
+    const key = `${ch.bookIndex ?? 0}/${ch.title.toLowerCase().trim()}`;
+    byTitle.set(key, [...(byTitle.get(key) ?? []), ch]);
+  }
+  for (const same of byTitle.values()) {
+    if (same.length > 1) same.forEach((ch, i) => { ch.title = /\d/.test(ch.title) ? `${ch.title} (${i + 1})` : `${ch.title} ${roman(i + 1)}`; });
+  }
+}
+
+function roman(n: number): string {
+  let result = '';
+  for (const [value, letters] of [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) {
+    for (; n >= value; n -= value) result += letters;
+  }
+  return result;
 }
 
 // ---- Chapter title extraction from NCX / EPUB3 nav ----
