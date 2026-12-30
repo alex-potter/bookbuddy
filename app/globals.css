@@ -18,6 +18,9 @@
   --danger: #a33a2a;
   --danger-soft: #c95a4a;
   --border: #d9c9ab;
+  --map-outer: #ebe1cf;
+  --map-inner: #fffdf8;
+  --map-line: #d3c4a8;
 }
 
 html.dark {
@@ -36,6 +39,9 @@ html.dark {
   --danger: #c95a4a;
   --danger-soft: #a33a2a;
   --border: #3a3028;
+  --map-outer: #171310;
+  --map-inner: #3b3229;
+  --map-line: #51453a;
 }
 
 html {
@@ -99,4 +105,40 @@ button, a, label, [role="button"] {
 
 .animate-slide-up {
   animation: slide-up 0.25s ease-out;
+}
+
+/* Chapter slider on the map: a thin line with a thumb big enough to grab. */
+.chapter-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.chapter-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--rust) var(--done), var(--border) var(--done));
+}
+.chapter-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--rust) var(--done), var(--border) var(--done));
+}
+.chapter-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border: 3px solid var(--paper-raised);
+  border-radius: 50%;
+  background: var(--rust);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.chapter-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--paper-raised);
+  border-radius: 50%;
+  background: var(--rust);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
 }

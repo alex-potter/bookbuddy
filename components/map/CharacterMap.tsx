@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import { buildCharacterMap, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
@@ -30,22 +30,18 @@ const OPEN_W = 120;
 const OPEN_H = 150;
 const FACE = 36;
 /** Corners in pixels: soft for whole worlds, square for rooms. */
-const CORNER: Record<PlaceSize, number> = { cosmos: 34, world: 30, region: 24, settlement: 16, district: 11, site: 7, room: 3 };
+const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, settlement: 12, district: 9, site: 6, room: 3 };
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
 const TRAIL_STOPS = 7;
 
-const TINT: Record<PlaceSize, [color: string, percent: number]> = {
-  cosmos: ['--ink', 5],
-  world: ['--teal', 13],
-  region: ['--teal', 20],
-  settlement: ['--amber', 16],
-  district: ['--amber', 24],
-  site: ['--rust', 13],
-  room: ['--rust', 22],
-};
+/** Color belongs to people, not places. Dark enough for white letters. */
+const FACE_COLORS = ['#2f6f9f', '#a8482f', '#3d7a4e', '#7a4f9a', '#96650f', '#1f7a7a', '#a63d6b', '#4f5bab', '#6b6f1e', '#8a5a44'];
+const MINOR_COLOR = '#75695a';
+
+/** Places are neutral and get lighter further in. `level` is 0 for the place filling the screen. */
+const surface = (level: number) => `color-mix(in srgb, var(--map-inner) ${Math.max(0, Math.min(100, 30 + level * 25))}%, var(--map-outer))`;
 
 const initials = (name: string) => name.replace(/^(the|dr\.?|mr\.?|mrs\.?|miss)\s+/i, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-const faceColor = (i: number) => `hsl(${(i * 137.5 + 14) % 360} 42% ${i % 2 ? 38 : 46}%)`;
 
 /** Rows of people, centred in a box `w` by `h` pixels. Returns fewer spots than `n` if they don't all fit. */
 function seat(n: number, w: number, h: number, gap: number): Array<{ x: number; y: number }> {
@@ -74,14 +70,14 @@ function Face({ name, color, size, dead, faint, selected, extra }: {
 }) {
   return (
     <span
-      className={`relative flex items-center justify-center rounded-full font-mono font-semibold text-white select-none ${dead ? 'grayscale' : ''} ${selected ? 'ring-[3px] ring-rust ring-offset-2 ring-offset-paper' : ''}`}
+      className={`relative flex items-center justify-center rounded-full font-semibold text-white select-none ${dead ? 'grayscale' : ''} ${selected ? 'ring-[3px] ring-rust ring-offset-2 ring-offset-paper' : ''}`}
       style={{
         width: size, height: size, fontSize: size * 0.36, background: color, opacity: faint || dead ? 0.62 : 1,
-        border: `2px ${faint ? 'dashed' : 'solid'} var(--paper-raised)`, boxShadow: '0 1px 4px rgb(0 0 0 / .35)',
+        border: `2px ${faint ? 'dashed' : 'solid'} var(--paper-raised)`, boxShadow: '0 1px 2px rgb(0 0 0 / .25)',
       }}
     >
       {initials(name)}
-      {dead && <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[10px] leading-none">✕</span>}
+      {dead && <span className="absolute -bottom-1 -right-1 flex items-center justify-center rounded-full bg-danger leading-none" style={{ width: size * 0.44, height: size * 0.44, fontSize: size * 0.28 }}>✕</span>}
       {!!extra && <span className="absolute -right-2 -top-1.5 rounded-full bg-ink px-1 text-[10px] leading-4 text-paper">+{extra}</span>}
     </span>
   );
@@ -94,7 +90,11 @@ export default function CharacterMap({
   const [aspect, setAspect] = useState(PORTRAIT);
   const map = useMemo(() => buildCharacterMap(allowed, aspect), [allowed, aspect]);
   const { frames, root, nodes, cast } = map;
-  const colors = useMemo(() => new Map([...cast].sort((a, b) => a.name.localeCompare(b.name)).map((c, i) => [c.name, faceColor(i)])), [cast]);
+  const colors = useMemo(() => {
+    // The cast is in order of importance, so the most prominent people get the most distinct colors.
+    let next = 0;
+    return new Map(cast.map((c) => [c.name, c.importance === 'minor' ? MINOR_COLOR : FACE_COLORS[next++ % FACE_COLORS.length]]));
+  }, [cast]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
   const frameFor = useCallback((chapter: number) => {
@@ -265,6 +265,10 @@ export default function CharacterMap({
   };
   if (size.w) collect(root);
 
+  const corner = (n: MapNode) => Math.min(CORNER[n.place.size ?? 'site'], Math.min(n.w * cam.k, n.h * ky) * 0.22);
+  // Places with someone in them, here or further in. The rest are named more quietly.
+  const lived = new Set([...frame?.where.values() ?? []].flatMap((w) => pathTo(w.node).map((n) => n.id)));
+
   // The smallest place that takes up most of the view: where the reader is "looking".
   const centre = [...drawn].reverse().find((n) =>
     Math.min((n.w * cam.k) / size.w, (n.h * ky) / size.h) > 0.7 && Math.abs(n.x - cam.x) < n.w / 2 && Math.abs(n.y - cam.y) < n.h / 2) ?? root;
@@ -301,16 +305,16 @@ export default function CharacterMap({
         <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
           <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
             {drawn.map((n) => {
-              const [color, percent] = TINT[n.place.size ?? 'site'];
               const chosen = place === n || whereabouts?.node === n;
               return (
                 <rect
                   key={n.id} x={sx(n.x - n.w / 2)} y={sy(n.y - n.h / 2)} width={n.w * cam.k} height={n.h * ky}
-                  rx={Math.min(CORNER[n.place.size ?? 'site'], Math.min(n.w * cam.k, n.h * ky) * 0.22)}
-                  fill={`color-mix(in srgb, var(${color}) ${percent}%, var(--paper))`}
-                  stroke={chosen ? 'var(--rust)' : `color-mix(in srgb, var(${color}) 45%, var(--border))`}
-                  strokeWidth={chosen ? 2.5 : 1.25}
-                  strokeDasharray={n.place.moves || !n.place.size ? '6 5' : undefined}
+                  rx={corner(n)}
+                  fill={surface(pathTo(n).length - crumbs.length)}
+                  style={{ transition: 'fill .4s' }}
+                  stroke={chosen ? 'var(--rust)' : 'var(--map-line)'}
+                  strokeWidth={chosen ? 2.5 : 1}
+                  strokeDasharray={n.place.moves ? '6 4' : undefined}
                 />
               );
             })}
@@ -320,7 +324,7 @@ export default function CharacterMap({
               const bend = 0.18;
               return (
                 <g key={i} opacity={0.3 + (0.6 * (i + 1)) / trail.length}>
-                  <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke="var(--rust)" strokeWidth={2.5} strokeDasharray="1 7" strokeLinecap="round" />
+                  <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke="var(--rust)" strokeWidth={2} strokeLinecap="round" />
                   <circle cx={x0} cy={y0} r={4} fill="var(--rust)" />
                 </g>
               );
@@ -339,8 +343,8 @@ export default function CharacterMap({
             return (
               <div
                 key={n.id}
-                className={`pointer-events-none absolute left-0 top-0 text-center font-serif leading-[1.15] ${open ? 'truncate text-ink-soft' : 'line-clamp-2 text-ink'}`}
-                style={{ width: right - left, padding: '3px 7px 0', fontSize: open ? Math.max(12, Math.min(15, h * 0.035)) : 13, transform: `translate(${left}px, ${top}px)` }}
+                className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
+                style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)` }}
               >
                 {n.name}
               </div>
@@ -367,7 +371,7 @@ export default function CharacterMap({
             {crumbs.slice(-2).map((n, i) => (
               <span key={n.id} className="flex min-w-0 items-center">
                 <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
-                <button onClick={() => showPlace(n)} className={`min-h-9 max-w-[7.5rem] truncate px-2 font-serif ${n === centre ? 'text-rust' : 'text-ink-soft'}`}>{n.name}</button>
+                <button onClick={() => showPlace(n)} className={`min-h-9 max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.name}</button>
               </span>
             ))}
           </nav>
@@ -385,16 +389,16 @@ export default function CharacterMap({
           {person ? (
             <>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-serif text-[15px] text-ink">
+                <p className="truncate text-[15px] text-ink">
                   <span className="font-semibold">{person.name}</span>
                   <span className="text-ink-soft">{whereabouts ? (whereabouts.certain ? ' is in ' : ' was last in ') : ''}</span>
-                  {whereabouts ? <span className="text-rust">{whereabouts.node.name}</span> : <span className="text-ink-soft"> · whereabouts unknown</span>}
+                  {whereabouts ? <span className="font-semibold">{whereabouts.node.name}</span> : <span className="text-ink-soft"> · whereabouts unknown</span>}
                 </p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && [
                   pathTo(whereabouts.node).slice(0, -1).reverse().slice(0, 2).map((n) => n.name).join(', '),
                   `since ch. ${whereabouts.since + 1}`,
                 ].filter(Boolean).join(' · ')}</p>
-                <p className="truncate text-xs text-ink-dim">{whereabouts && (() => {
+                <p className="truncate text-xs text-ink-soft">{whereabouts && (() => {
                   const company = cast.filter((c) => c !== person && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
                   return company.length ? `With ${company.join(', ')}` : 'Alone here';
                 })()}</p>
@@ -404,16 +408,16 @@ export default function CharacterMap({
           ) : place ? (
             <>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-serif text-[15px] font-semibold text-ink">{place.name}</p>
+                <p className="truncate text-[15px] font-semibold text-ink">{place.name}</p>
                 <p className="truncate text-xs text-ink-soft">{[place.place.kind, place.parent?.parent ? `in ${place.parent.name}` : ''].filter(Boolean).join(' · ')}</p>
-                <p className="truncate text-xs text-ink-dim">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || 'Nobody here now'}</p>
+                <p className="truncate text-xs text-ink-soft">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || 'Nobody here now'}</p>
               </div>
               {currentResult?.locations?.some((l) => l.name === place.name) && (
                 <button onClick={() => setDetails({ type: 'location', name: place.name })} className="min-h-10 flex-shrink-0 rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
               )}
             </>
           ) : (
-            <p className="font-serif text-sm text-ink-soft">Tap a face to find someone and follow them through the story.</p>
+            <p className="text-sm text-ink-soft">Tap someone to find and follow them.</p>
           )}
         </div>
 
@@ -422,10 +426,10 @@ export default function CharacterMap({
             const at = frame.where.get(c.name);
             return (
               <li key={c.name} className="flex-shrink-0">
-                <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[74px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
+                <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
                   <Face name={c.name} color={colors.get(c.name)!} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={false} />
-                  <span className="mt-1.5 w-full truncate text-center text-[11px] font-medium leading-tight text-ink">{firstName(c.name)}</span>
-                  <span className="w-full truncate text-center text-[10px] leading-tight text-ink-soft">{at ? at.node.name : 'Unknown'}</span>
+                  <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{firstName(c.name)}</span>
+                  <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.name : 'Unknown'}</span>
                 </button>
               </li>
             );
@@ -435,11 +439,12 @@ export default function CharacterMap({
         <div className="flex items-center gap-1 border-t border-border px-1">
           <button onClick={() => goTo(frameIndex - 1)} disabled={frameIndex === 0} aria-label="Previous chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">‹</button>
           <div className="min-w-0 flex-1 py-1">
-            <p className="truncate text-center text-[11px] text-ink-soft"><span className="font-mono">Ch {frame.index + 1}</span> · <span className="font-serif">{chapterName(frame.index)}</span></p>
+            <p className="truncate text-center text-xs text-ink-soft"><span className="font-medium text-ink">Chapter {frame.index + 1}</span> · {chapterName(frame.index)}</p>
             <input
               type="range" min={0} max={Math.max(0, frames.length - 1)} value={Math.min(frameIndex, frames.length - 1)} disabled={frames.length < 2}
               onChange={(e) => goTo(Number(e.target.value))} aria-label="Chapter" aria-valuetext={`Chapter ${frame.index + 1}, ${chapterName(frame.index)}`}
-              className="block h-6 w-full" style={{ accentColor: 'var(--rust)' }}
+              className="chapter-slider block h-7 w-full"
+              style={{ '--done': `${frames.length > 1 ? (Math.min(frameIndex, frames.length - 1) / (frames.length - 1)) * 100 : 100}%` } as CSSProperties}
             />
           </div>
           <button onClick={() => goTo(frameIndex + 1)} disabled={frameIndex >= frames.length - 1} aria-label="Next chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
