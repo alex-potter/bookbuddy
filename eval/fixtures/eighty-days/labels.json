@@ -362,6 +362,34 @@
         "Kiouni",
         "Mudge",
         "Proctor"
+      ],
+      "stops": {
+        "fogg": [
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ]
+        ],
+        "passepartout": [
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ]
+        ]
+      },
+      "notStops": [
+        "bank",
+        "paris",
+        "france",
+        "temple"
       ]
     },
     {
@@ -476,6 +504,25 @@
         "Kiouni",
         "Mudge",
         "Proctor"
+      ],
+      "stops": {
+        "passepartout": [
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ]
+        ]
+      },
+      "notStops": [
+        "paris",
+        "france",
+        "haymarket",
+        "tussaud",
+        "reform"
       ]
     },
     {
@@ -730,6 +777,29 @@
         "Kiouni",
         "Mudge",
         "Proctor"
+      ],
+      "stops": {
+        "fogg": [
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ],
+          [
+            "reform",
+            "club"
+          ]
+        ]
+      },
+      "notStops": [
+        "bank",
+        "dover",
+        "suez",
+        "bombay",
+        "new york"
       ]
     },
     {
@@ -988,6 +1058,56 @@
         "Kiouni",
         "Mudge",
         "Proctor"
+      ],
+      "stops": {
+        "fogg": [
+          [
+            "reform",
+            "club"
+          ],
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ],
+          [
+            "charing",
+            "station"
+          ],
+          [
+            "train",
+            "carriage",
+            "sydenham"
+          ]
+        ],
+        "passepartout": [
+          [
+            "saville",
+            "house",
+            "mansion",
+            "home",
+            "bedroom",
+            "fogg"
+          ],
+          [
+            "charing",
+            "station"
+          ],
+          [
+            "train",
+            "carriage",
+            "sydenham"
+          ]
+        ]
+      },
+      "notStops": [
+        "dover",
+        "calais",
+        "paris",
+        "france"
       ]
     }
   ]

@@ -1,4 +1,5 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
+import { renameWhereabouts } from './place-tree';
 
 export type SnapshotTransform = (r: AnalysisResult) => AnalysisResult;
 
@@ -156,11 +157,7 @@ export function renameLocation(oldName: string, newName: string): SnapshotTransf
       }
       return updated;
     });
-    const characters = r.characters.map((c) =>
-      c.currentLocation && nameMatch(c.currentLocation, oldName)
-        ? { ...c, currentLocation: newName }
-        : c,
-    );
+    const characters = r.characters.map((c) => renameWhereabouts(c, (at) => (nameMatch(at, oldName) ? newName : at)));
     return { ...r, characters, locations };
   };
 }
@@ -224,11 +221,7 @@ export function mergeLocations(primaryName: string, absorbedName: string): Snaps
       l.parentLocation && nameMatch(l.parentLocation, l.name) ? { ...l, parentLocation: undefined } : l,
     );
 
-    const characters = r.characters.map((c) =>
-      c.currentLocation && nameMatch(c.currentLocation, absorbedName)
-        ? { ...c, currentLocation: primaryName }
-        : c,
-    );
+    const characters = r.characters.map((c) => renameWhereabouts(c, (at) => (nameMatch(at, absorbedName) ? primaryName : at)));
 
     return { ...r, characters, locations };
   };
@@ -258,11 +251,7 @@ export function splitLocation(originalName: string, nameA: string, nameB: string
       ),
     }));
 
-    const characters = r.characters.map((c) =>
-      c.currentLocation && nameMatch(c.currentLocation, originalName)
-        ? { ...c, currentLocation: nameA }
-        : c,
-    );
+    const characters = r.characters.map((c) => renameWhereabouts(c, (at) => (nameMatch(at, originalName) ? nameA : at)));
 
     return { ...r, characters, locations };
   };
@@ -304,11 +293,7 @@ export function deleteLocation(name: string): SnapshotTransform {
           ? undefined : l.parentLocation,
         relationships: l.relationships?.filter((rel) => !nameMatch(rel.location, name)),
       }));
-    const characters = r.characters.map((c) =>
-      c.currentLocation && nameMatch(c.currentLocation, name)
-        ? { ...c, currentLocation: 'Unknown' }
-        : c,
-    );
+    const characters = r.characters.map((c) => renameWhereabouts(c, (at) => (nameMatch(at, name) ? undefined : at)));
     return { ...r, characters, locations: locations.length > 0 ? locations : undefined };
   };
 }

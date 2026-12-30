@@ -38,6 +38,9 @@ export interface Whereabouts {
 
 export interface MapFrame {
   index: number;                      // chapter
+  /** Which of the chapter's `steps` this is, from 0. The last is where everyone is when it ends. */
+  step: number;
+  steps: number;
   visible: Set<string>;               // ids of places known by now
   where: Map<string, Whereabouts>;    // by character name
   status: Map<string, Character['status']>;
@@ -139,6 +142,33 @@ function layOut(node: MapNode, box: Box, aspect: number): void {
     .forEach((b, i) => layOut(node.children[i], { ...b, w: b.w - 2 * gap, h: b.h - 2 * gap }, aspect));
 }
 
+// ─── Moves within a chapter ──────────────────────────────────────────────────
+
+/**
+ * Line up everyone's stops in one chapter. The longest journey sets the steps, and
+ * the others are fitted to it so that people who share a place are there together.
+ * The book rarely gives times, so this is an order of events and not a clock.
+ */
+export function lineUp<T>(paths: T[][]): T[][] {
+  const lead = paths.reduce<T[]>((a, b) => (b.length > a.length ? b : a), []);
+  return paths.map((path) => {
+    // best[i][j]: most steps shared with the lead up to step i, when standing at stop j.
+    const best: number[][] = [];
+    lead.forEach((place, i) => {
+      best.push(path.map((stop, j) => {
+        const before = i === 0 ? (j === 0 ? 0 : -Infinity) : Math.max(best[i - 1][j], j > 0 ? best[i - 1][j - 1] : -Infinity);
+        return before + (stop === place ? 1 : 0);
+      }));
+    });
+    const result: T[] = [];
+    for (let i = lead.length - 1, j = path.length - 1; i >= 0; i--) {
+      result.unshift(path[j]);
+      if (i > 0 && j > 0 && best[i - 1][j - 1] >= best[i - 1][j]) j--;
+    }
+    return result;
+  });
+}
+
 // ─── Building ────────────────────────────────────────────────────────────────
 
 const IMPORTANCE = { main: 0, secondary: 1, minor: 2 };
@@ -230,6 +260,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
 
     const where = new Map<string, Whereabouts>();
     const status = new Map<string, Character['status']>();
+    const paths = new Map<string, MapNode[]>();
     for (const now of cast) {
       const names = new Set([now.name, ...(now.aliases ?? [])].map(key));
       const c = result.characters.find((x) => key(x.name) === key(now.name)) ?? result.characters.find((x) => names.has(key(x.name)));
@@ -246,15 +277,33 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
       if (isRealPlace(at)) {
         const node = nodeFor(current(at, then), then);
         where.set(now.name, { node, since: last?.node === node ? last.since : index, certain: true, seen });
+        const path = [...(c.stops ?? []).map((s) => nodeFor(current(s, then), then)), node].filter((n, i, all) => n !== all[i - 1]);
+        if (present && path.length > 1) paths.set(now.name, path);
       } else if (last) {
         // Still aboard, if they were last seen on something that has moved since.
         where.set(now.name, { ...last, node: nodeFor(last.node.place, then), certain: false, seen });
       }
     }
+    const lined = lineUp([...paths.values()]);
+    const steps = Math.max(1, lined[0]?.length ?? 1);
+    const moments = Array.from({ length: steps }, (_, step) => {
+      if (step === steps - 1) return where;
+      const then = new Map(where);
+      [...paths.keys()].forEach((name, i) => {
+        const node = lined[i][step], last = before.get(name);
+        const stayed = last?.node === node && lined[i].slice(0, step).every((n) => n === node);
+        then.set(name, { ...where.get(name)!, node, since: stayed ? last.since : index });
+      });
+      return then;
+    });
     const counts = new Map<MapNode, number>();
-    for (const { node } of where.values()) {
-      show(node);
-      counts.set(node, (counts.get(node) ?? 0) + 1);
+    for (const moment of moments) {
+      const now = new Map<MapNode, number>();
+      for (const { node } of moment.values()) {
+        show(node);
+        now.set(node, (now.get(node) ?? 0) + 1);
+      }
+      for (const [node, n] of now) counts.set(node, Math.max(counts.get(node) ?? 0, n));
     }
     // Places the group has left stay on the map, except positions of things that move on, like a ship.
     if (group) for (const node of counts.keys()) {
@@ -263,7 +312,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
       for (const n of moving < 0 ? path : path.slice(0, moving)) visited.add(n.id);
     }
     for (const [node, n] of counts) node.crowd = Math.max(node.crowd, n);
-    frames.push({ index, visible, where, status });
+    moments.forEach((moment, step) => frames.push({ index, step, steps, visible, where: moment, status }));
     before = where;
     lastSeen = seenNow;
   }

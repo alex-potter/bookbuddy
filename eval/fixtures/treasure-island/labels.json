@@ -272,6 +272,23 @@
           "in": "benbow",
           "evidence": "upstairs in the front room"
         }
+      ],
+      "stops": {
+        "captain": [
+          [
+            "parlour",
+            "benbow",
+            "inn",
+            "cove",
+            "cliff"
+          ]
+        ]
+      },
+      "notStops": [
+        "bristol",
+        "treasure island",
+        "tortugas",
+        "spanish main"
       ]
     },
     {
@@ -420,6 +437,54 @@
           "in": "benbow",
           "evidence": "I left them together and retired into the bar"
         }
+      ],
+      "stops": {
+        "captain": [
+          [
+            "beach",
+            "cove"
+          ],
+          [
+            "parlour"
+          ],
+          [
+            "upstairs",
+            "captain",
+            "front room",
+            "bedroom"
+          ]
+        ],
+        "jim": [
+          [
+            "parlour"
+          ],
+          [
+            "bar"
+          ],
+          [
+            "parlour"
+          ],
+          [
+            "upstairs",
+            "captain",
+            "front room",
+            "bedroom"
+          ]
+        ],
+        "blackdog": [
+          [
+            "parlour"
+          ],
+          [
+            "road",
+            "hill"
+          ]
+        ]
+      },
+      "notStops": [
+        "bristol",
+        "treasure island",
+        "hamlet"
       ]
     },
     {
@@ -551,6 +616,50 @@
           "in": "cove",
           "evidence": "You are at the Admiral Benbow, Black Hill Cove"
         }
+      ],
+      "stops": {
+        "jim": [
+          [
+            "upstairs",
+            "captain",
+            "front room",
+            "bedroom"
+          ],
+          [
+            "road",
+            "outside",
+            "door"
+          ],
+          [
+            "parlour"
+          ]
+        ],
+        "captain": [
+          [
+            "upstairs",
+            "captain",
+            "front room",
+            "bedroom"
+          ],
+          [
+            "parlour"
+          ]
+        ],
+        "blindman": [
+          [
+            "parlour"
+          ],
+          [
+            "road"
+          ]
+        ]
+      },
+      "notStops": [
+        "bristol",
+        "treasure island",
+        "savannah",
+        "tortugas",
+        "hamlet"
       ]
     }
   ],

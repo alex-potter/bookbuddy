@@ -40,7 +40,7 @@ const CAST: Array<[name: string, importance: Character['importance'], descriptio
   ['Dr. Salla', 'minor', 'Doctor at Cold Harbour.'],
 ];
 
-interface Chapter { title: string; reveals: string[]; moves: Record<string, string>; ship?: string; dead?: string; summary: string }
+interface Chapter { title: string; reveals: string[]; moves: Record<string, string>; ship?: string; dead?: string; stops?: Record<string, string[]>; summary: string }
 
 const CHAPTERS: Chapter[] = [
   { title: 'The Blue Heron', reveals: ['Ondry', 'Lantern Quarter', 'The Blue Heron', 'Heron kitchen', 'Heron attic'],
@@ -48,7 +48,8 @@ const CHAPTERS: Chapter[] = [
   { title: 'Duty Paid', reveals: ['The Saltmark', 'Ondry docks', 'Customs house', 'Kestrel'],
     moves: { 'Isolde Marr': 'Customs house', 'Inspector Cole': 'Customs house', 'Tobin Vale': 'Kestrel', 'Captain Rook': 'Kestrel' }, summary: 'Cole seizes the map.' },
   { title: 'Bells over Water', reveals: ['Harrow', 'Fenwater', 'Abbey of Reeds', 'Bell tower'],
-    moves: { 'Sister Agnes': 'Bell tower', 'Isolde Marr': 'Abbey of Reeds', Wren: 'Abbey of Reeds' }, summary: 'Isolde and Wren reach the abbey.' },
+    moves: { 'Sister Agnes': 'Bell tower', 'Isolde Marr': 'Abbey of Reeds', Wren: 'Abbey of Reeds' },
+    stops: { 'Isolde Marr': ['Customs house', 'The Blue Heron', 'Fenwater', 'Abbey of Reeds'], Wren: ['The Blue Heron', 'Fenwater', 'Abbey of Reeds'] }, summary: 'Isolde and Wren reach the abbey.' },
   { title: 'What the Reeds Keep', reveals: ['Crypt', "Orrin's cottage"],
     moves: { 'Sister Agnes': 'Crypt', 'Isolde Marr': 'Crypt', Wren: 'Bell tower', 'Old Orrin': "Orrin's cottage", 'Inspector Cole': 'Unknown' }, summary: 'The crypt holds a second map.' },
   { title: 'Kestrel Rising', reveals: ['Veyra', 'Kestrel bridge', 'Kestrel hold'], ship: 'Veyra',
@@ -80,7 +81,7 @@ function build(): Snapshot[] {
     });
     const characters: Character[] = CAST.filter(([name]) => at.has(name)).map(([name, importance, description]) => ({
       name, importance, description, aliases: [], relationships: [], recentEvents: ch.summary, lastSeen: lastSeen.get(name)!,
-      status: dead.has(name) ? 'dead' : 'alive', currentLocation: at.get(name)!,
+      status: dead.has(name) ? 'dead' : 'alive', currentLocation: at.get(name)!, ...(ch.stops?.[name] && { stops: ch.stops[name] }),
     }));
     const result: AnalysisResult = { characters, locations, arcs: [], summary: ch.summary };
     return { index, result };

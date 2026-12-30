@@ -257,7 +257,31 @@
           "in": "kansas",
           "evidence": "a small hole dug in the ground, called a cyclone cellar"
         }
-      ]
+      ],
+      "stops": {
+        "henry": [
+          [
+            "house",
+            "farm",
+            "door",
+            "kansas"
+          ],
+          [
+            "shed"
+          ]
+        ],
+        "em": [
+          [
+            "house",
+            "farm",
+            "kansas"
+          ],
+          [
+            "cellar"
+          ]
+        ]
+      },
+      "notStops": []
     },
     {
       "title": "The Council with the Munchkins",
@@ -439,7 +463,22 @@
           "munchkin",
           "land"
         ]
-      }
+      },
+      "stops": {
+        "dorothy": [
+          [
+            "house",
+            "munchkin",
+            "oz"
+          ]
+        ]
+      },
+      "notStops": [
+        "kansas",
+        "emerald",
+        "quadling",
+        "winkie"
+      ]
     },
     {
       "title": "How Dorothy Saved the Scarecrow",
@@ -658,7 +697,60 @@
           "munchkin",
           "land"
         ]
-      }
+      },
+      "stops": {
+        "dorothy": [
+          [
+            "house"
+          ],
+          [
+            "brook"
+          ],
+          [
+            "brick",
+            "road"
+          ],
+          [
+            "boq"
+          ],
+          [
+            "brick",
+            "road",
+            "cornfield"
+          ]
+        ],
+        "toto": [
+          [
+            "house"
+          ],
+          [
+            "brick",
+            "road"
+          ],
+          [
+            "boq"
+          ],
+          [
+            "brick",
+            "road",
+            "cornfield"
+          ]
+        ],
+        "scarecrow": [
+          [
+            "cornfield",
+            "field"
+          ],
+          [
+            "brick",
+            "road"
+          ]
+        ]
+      },
+      "notStops": [
+        "kansas",
+        "emerald"
+      ]
     }
   ],
   "inside": {

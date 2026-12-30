@@ -51,7 +51,7 @@ describe('analyzeChapterClient', () => {
     const result = await analyzeChapterClient('B', 'A', { title: 'One', text: `Arren woke. ${filler} Tenar left.` }, null);
 
     expect(prompts.length).toBeGreaterThan(1);
-    expect(prompts.length).toBeLessThan(20);
+    expect(prompts.length).toBeLessThan(25);
     expect(prompts[0]).toContain('Arren woke');
     expect(prompts.at(-1)).toContain('Tenar left');
     expect(result.characters.map((c) => c.name)).toEqual(['Arren', 'Tenar']);

@@ -28,6 +28,7 @@ export interface Character {
   status: 'alive' | 'dead' | 'unknown' | 'uncertain';
   lastSeen: string;
   currentLocation: string;
+  stops?: string[];                      // places they were in during this chapter, in order; absent if they stayed put
   description: string;
   relationships: CharacterRelationship[];
   recentEvents: string;

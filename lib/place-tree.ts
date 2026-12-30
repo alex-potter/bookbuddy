@@ -107,9 +107,9 @@ const ELSEWHERE = /\b(to|towards?|for|from|near|outside|beyond|leaving|left|boun
 
 /** Point each character's location at a place on the list, when the text of it names one. */
 export function linkCharacters(characters: Character[], places: LocationInfo[]): Character[] {
-  return characters.map((c) => {
-    const at = c.currentLocation?.trim();
-    if (!at || /^unknown/i.test(at)) return c;
+  const placeOf = (name: string | undefined) => {
+    const at = name?.trim();
+    if (!at || /^unknown/i.test(at)) return undefined;
     let place = findPlace(places, at);
     if (!place) {
       // "Admiral Benbow inn, upstairs": the first place named, unless a direction comes before it.
@@ -121,8 +121,45 @@ export function linkCharacters(characters: Character[], places: LocationInfo[]):
         .sort((a, b) => a.i - b.i || b.n.length - a.n.length);
       place = hits[0]?.p;
     }
-    return place && place.name !== c.currentLocation ? { ...c, currentLocation: place.name } : c;
+    return place?.name;
+  };
+  return characters.map((c) => {
+    const at = placeOf(c.currentLocation) ?? c.currentLocation;
+    const stops = c.stops?.map(placeOf).filter((s): s is string => !!s);
+    return at !== c.currentLocation || stops ? { ...c, currentLocation: at, ...(stops && { stops }) } : c;
   });
+}
+
+/** Where someone was in this part of the text: the model's list, or just where they ended up. */
+export function stopsOf(c: Character): string[] {
+  const stops = Array.isArray(c.stops) ? c.stops.filter((s) => typeof s === 'string') : [];
+  return stops.length ? stops : [c.currentLocation].filter(isRealPlace);
+}
+
+/** Forget last chapter's stops before a new one is analyzed. */
+export const clearStops = (r: AnalysisResult): AnalysisResult => ({ ...r, characters: r.characters.map(({ stops: _, ...c }) => c) });
+
+/** End each list of stops at the person's current place, without repeats, and drop it if they stayed put. */
+export function finishStops(r: AnalysisResult): AnalysisResult {
+  return {
+    ...r,
+    characters: r.characters.map(({ stops, ...c }) => {
+      const path = [...(stops ?? []), ...(stops?.length && isRealPlace(c.currentLocation) ? [c.currentLocation] : [])]
+        .filter((s, i, all) => i === 0 || key(s) !== key(all[i - 1]));
+      return path.length > 1 ? { ...c, stops: path } : c;
+    }),
+  };
+}
+
+/** Change a place's name wherever a character is recorded there; `undefined` removes it. */
+export function renameWhereabouts(c: Character, rename: (name: string) => string | undefined): Character {
+  const stops = c.stops?.map(rename).filter((s): s is string => !!s).filter((s, i, all) => i === 0 || s !== all[i - 1]);
+  const { stops: _, ...rest } = c;
+  return {
+    ...rest,
+    currentLocation: c.currentLocation ? rename(c.currentLocation) ?? 'Unknown' : c.currentLocation,
+    ...(stops && stops.length > 1 && { stops }),
+  };
 }
 
 /** Known places for the prompt, one a line: those the text names (and what they are inside) first. */

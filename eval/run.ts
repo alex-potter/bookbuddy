@@ -69,7 +69,7 @@ function report(run: Run) {
     console.log(`${category.padEnd(20)} ${String(s.right).padStart(5)} ${String(s.wrong).padStart(5)} ${String(s.missed).padStart(6)}`);
   }
   const total = summarize(all.filter((f) => !TREE_CATEGORIES.includes(f.category)));
-  console.log(`\nPrecision ${pct(total.precision)} (of what it said, how much was right)\nRecall    ${pct(total.recall)} (of what it should have said, how much it got right)\n(${TREE_CATEGORIES.join(' and ')} are not part of these totals)`);
+  console.log(`\nPrecision ${pct(total.precision)} (of what it said, how much was right)\nRecall    ${pct(total.recall)} (of what it should have said, how much it got right)\n(${TREE_CATEGORIES.join(', ')} are not part of these totals)`);
 }
 
 async function main() {

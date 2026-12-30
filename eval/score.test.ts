@@ -58,7 +58,15 @@ describe('scoreChapter', () => {
       expect.stringContaining('Zebedee'),
       expect.stringContaining('location: jim'),
       expect.stringContaining('status: captain: alive'),
+      expect.stringContaining('jim never went to "Bristol"'),
     ]);
+  });
+
+  it('checks the places someone passed through, in order', () => {
+    const stops = (list: string[]) => scoreChapter({ characters: [person('Jim Hawkins', { stops: list })], summary: '' }, labels, 1)
+      .filter((f) => f.category === 'stops').map((f) => f.outcome);
+    expect(stops(['Parlour', 'Bar', 'Parlour', 'Upstairs'])).toEqual(['right', 'right', 'right', 'right']);
+    expect(stops(['Bar', 'Parlour', 'Hamlet'])).toEqual(['missed', 'right', 'right', 'missed', 'wrong']);
   });
 
   it('flags names the reader has not met yet, even in descriptions', () => {

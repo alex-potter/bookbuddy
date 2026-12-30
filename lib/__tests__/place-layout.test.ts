@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { buildCharacterMap, castOf, divide, pathTo, type Box, type MapNode } from '../place-layout';
+import { buildCharacterMap, castOf, divide, lineUp, pathTo, type Box, type MapNode } from '../place-layout';
 import { sampleSnapshots } from '../sample-story';
 
 const map = buildCharacterMap(sampleSnapshots);
+/** Where everyone is when each chapter ends. */
+const ends = (m: typeof map) => m.frames.filter((f) => f.step === f.steps - 1);
 const at = (who: string, chapter: number) => {
-  const w = map.frames[chapter].where.get(who)!;
+  const w = ends(map)[chapter].where.get(who)!;
   return pathTo(w.node).map((n) => n.name).join(' > ');
 };
 
@@ -35,6 +37,23 @@ describe('divide', () => {
   });
 });
 
+describe('moves within a chapter', () => {
+  it('keeps people who travel together in step', () => {
+    expect(lineUp([['a', 'b', 'c', 'd'], ['b', 'c', 'd'], ['x', 'd']])).toEqual([['a', 'b', 'c', 'd'], ['b', 'b', 'c', 'd'], ['x', 'x', 'x', 'd']]);
+    expect(lineUp([])).toEqual([]);
+  });
+
+  it('gives a chapter a frame for each stop, ending where everyone ends up', () => {
+    const chapter = map.frames.filter((f) => f.index === 2);
+    const places = (who: string) => chapter.map((f) => f.where.get(who)!.node.name);
+    expect(places('Isolde Marr')).toEqual(['Customs house', 'The Blue Heron', 'Fenwater', 'Abbey of Reeds']);
+    expect(chapter.map((f) => f.where.get('Isolde Marr')!.since)).toEqual([1, 2, 2, 2]);
+    expect(places('Wren')).toEqual(['The Blue Heron', 'The Blue Heron', 'Fenwater', 'Abbey of Reeds']);
+    expect(places('Sister Agnes')).toEqual(Array(4).fill('Bell tower'));
+    expect(map.frames.filter((f) => f.index === 0)).toHaveLength(1);
+  });
+});
+
 describe('buildCharacterMap', () => {
   it('nests every place inside its parent without overlapping its neighbours', () => {
     const check = (n: MapNode) => n.children.forEach((c, i) => {
@@ -54,15 +73,15 @@ describe('buildCharacterMap', () => {
   });
 
   it('shows places only once the reader knows them, and a ship only where it is', () => {
-    const shown = (chapter: number) => [...map.frames[chapter].visible].map((id) => map.nodes.get(id)!.name);
+    const shown = (chapter: number) => [...ends(map)[chapter].visible].map((id) => map.nodes.get(id)!.name);
     expect(shown(0)).not.toContain('Tace');
     expect(shown(0)).not.toContain('Crypt');
     expect(shown(5)).toContain('Tace');
-    for (let c = 1; c < map.frames.length; c++) expect(shown(c).filter((n) => n === 'Kestrel')).toHaveLength(1);
+    for (let c = 1; c < ends(map).length; c++) expect(shown(c).filter((n) => n === 'Kestrel')).toHaveLength(1);
   });
 
   it('keeps someone at their last known place when a chapter loses track of them', () => {
-    expect(map.frames[3].where.get('Inspector Cole')).toMatchObject({ certain: false, since: 1 });
+    expect(ends(map)[3].where.get('Inspector Cole')).toMatchObject({ certain: false, since: 1 });
     expect(at('Inspector Cole', 3)).toContain('Customs house');
   });
 
@@ -73,8 +92,8 @@ describe('buildCharacterMap', () => {
   it('can follow a few people, with only the places they have been', () => {
     const cast = castOf(sampleSnapshots);
     const small = buildCharacterMap(sampleSnapshots, undefined, cast.filter((c) => ['Tobin Vale', 'Sister Agnes'].includes(c.name)));
-    const shown = (chapter: number) => [...small.frames[chapter].visible].map((id) => small.nodes.get(id)!.name);
-    expect([...small.frames[7].where.keys()].sort()).toEqual(['Sister Agnes', 'Tobin Vale']);
+    const shown = (chapter: number) => [...ends(small)[chapter].visible].map((id) => small.nodes.get(id)!.name);
+    expect([...ends(small)[7].where.keys()].sort()).toEqual(['Sister Agnes', 'Tobin Vale']);
     expect(shown(0)).toContain('The Blue Heron');
     expect(shown(7)).toEqual(expect.arrayContaining(['Crypt', 'Shaft Nine', 'Kestrel bridge']));
     expect(shown(7)).not.toContain('Infirmary');

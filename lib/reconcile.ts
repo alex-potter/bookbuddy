@@ -1,6 +1,6 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
 import { levenshtein } from '@/lib/ai-shared';
-import { relinkPlaces } from '@/lib/place-tree';
+import { relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -681,10 +681,7 @@ export function applyLocationReconciliation(
     }
   }
 
-  const updatedChars = characters.map((c) => {
-    const mapped = c.currentLocation ? locNameMap.get(c.currentLocation.toLowerCase()) : undefined;
-    return mapped ? { ...c, currentLocation: mapped } : c;
-  });
+  const updatedChars = characters.map((c) => renameWhereabouts(c, (at) => locNameMap.get(at.toLowerCase()) ?? at));
 
   return { locations: relinkPlaces(result), characters: updatedChars };
 }

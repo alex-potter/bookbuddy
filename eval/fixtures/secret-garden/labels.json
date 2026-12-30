@@ -267,6 +267,27 @@
           "in": "bungalow",
           "evidence": "Mary was standing in the middle of the nursery"
         }
+      ],
+      "stops": {
+        "mary": [
+          [
+            "garden",
+            "veranda"
+          ],
+          [
+            "nursery"
+          ],
+          [
+            "dining"
+          ],
+          [
+            "nursery"
+          ]
+        ]
+      },
+      "notStops": [
+        "england",
+        "hills"
       ]
     },
     {
@@ -474,6 +495,39 @@
           "in": "yorkshire",
           "evidence": "the next day they set out on their journey to Yorkshire"
         }
+      ],
+      "stops": {
+        "mary": [
+          [
+            "clergyman",
+            "crawford"
+          ],
+          [
+            "london",
+            "hotel"
+          ],
+          [
+            "train",
+            "carriage",
+            "station"
+          ]
+        ],
+        "medlock": [
+          [
+            "london",
+            "hotel"
+          ],
+          [
+            "train",
+            "carriage",
+            "station"
+          ]
+        ]
+      },
+      "notStops": [
+        "misselthwaite",
+        "manor",
+        "moor"
       ]
     },
     {
@@ -661,6 +715,54 @@
           "in": "manor",
           "evidence": "You are to take her to her room"
         }
+      ],
+      "stops": {
+        "mary": [
+          [
+            "train",
+            "railway",
+            "carriage"
+          ],
+          [
+            "station",
+            "thwaite"
+          ],
+          [
+            "carriage",
+            "brougham",
+            "moor"
+          ],
+          [
+            "manor",
+            "misselthwaite",
+            "room"
+          ]
+        ],
+        "medlock": [
+          [
+            "train",
+            "railway",
+            "carriage"
+          ],
+          [
+            "station",
+            "thwaite"
+          ],
+          [
+            "carriage",
+            "brougham",
+            "moor"
+          ],
+          [
+            "manor",
+            "misselthwaite",
+            "room"
+          ]
+        ]
+      },
+      "notStops": [
+        "london",
+        "india"
       ]
     }
   ],

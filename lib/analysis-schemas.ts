@@ -21,6 +21,7 @@ const character = obj({
   importance: oneOf('main', 'secondary', 'minor'),
   status: oneOf('alive', 'dead', 'unknown', 'uncertain'),
   lastSeen: str,
+  stops: strings,
   currentLocation: str,
   description: str,
   relationships: list(obj({ character: str, relationship: str })),

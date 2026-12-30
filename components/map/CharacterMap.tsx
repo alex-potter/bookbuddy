@@ -90,21 +90,26 @@ export default function CharacterMap({
   const colors = useMemo(() => faceColors(everyone), [everyone]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
-  const frameFor = useCallback((chapter: number) => {
+  // `step` is a stop within the chapter. Without one, the map shows how the chapter ends.
+  const [moment, setMoment] = useState<{ chapter: number; step?: number }>({ chapter: chapterIndex });
+  useEffect(() => { setMoment((m) => (m.chapter === chapterIndex ? m : { chapter: chapterIndex })); }, [chapterIndex]);
+  const frameIndex = useMemo(() => {
+    const exact = frames.findIndex((f) => f.index === moment.chapter && f.step === moment.step);
+    if (exact >= 0) return exact;
     let i = 0;
-    frames.forEach((f, j) => { if (f.index <= chapter) i = j; });
+    frames.forEach((f, j) => { if (f.index <= moment.chapter) i = j; });
     return i;
-  }, [frames]);
-  const [frameIndex, setFrameIndex] = useState(() => frameFor(chapterIndex));
-  useEffect(() => { setFrameIndex(frameFor(chapterIndex)); }, [chapterIndex, frameFor]);
-  const frame: MapFrame | undefined = frames[Math.min(frameIndex, frames.length - 1)];
+  }, [frames, moment]);
+  const frame: MapFrame | undefined = frames[frameIndex];
+  /** Frames where a chapter ends, which is where the slider stops. */
+  const ends = useMemo(() => frames.flatMap((f, i) => (f.step === f.steps - 1 ? [i] : [])), [frames]);
 
   // Move the map at once, but tell the rest of the app only when the reader settles on a chapter.
   const tell = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(tell.current), []);
   const goTo = (i: number) => {
     const next = Math.max(0, Math.min(frames.length - 1, i));
-    setFrameIndex(next);
+    setMoment({ chapter: frames[next].index, step: frames[next].step });
     clearTimeout(tell.current);
     tell.current = setTimeout(() => onChapterChange(frames[next].index), 350);
   };
@@ -305,6 +310,7 @@ export default function CharacterMap({
     );
   }
 
+  const chapterPosition = Math.max(0, ends.findIndex((i) => i >= frameIndex));
   const railOrder = [...cast].filter((c) => frame.status.has(c.name));
 
   return (
@@ -473,20 +479,23 @@ export default function CharacterMap({
         </ul>
 
         <div className="flex items-center gap-1 border-t border-border px-1">
-          <button onClick={() => goTo(frameIndex - 1)} disabled={frameIndex === 0} aria-label="Previous chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">‹</button>
+          <button onClick={() => goTo(frameIndex - 1)} disabled={frameIndex === 0} aria-label={frame.step > 0 ? 'Previous stop' : 'Previous chapter'} className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">‹</button>
           <div className="min-w-0 flex-1 py-1">
-            <p className="truncate text-center text-xs font-medium text-ink">{chapterName(frame.index)}</p>
+            <p className="flex justify-center gap-1.5 text-xs font-medium text-ink">
+              <span className="truncate">{chapterName(frame.index)}</span>
+              {frame.steps > 1 && <span className="flex-shrink-0 font-normal text-ink-soft" aria-live="polite">stop {frame.step + 1} of {frame.steps}</span>}
+            </p>
             <input
-              type="range" min={0} max={Math.max(0, frames.length - 1)} value={Math.min(frameIndex, frames.length - 1)} disabled={frames.length < 2}
-              onChange={(e) => goTo(Number(e.target.value))} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
+              type="range" min={0} max={Math.max(0, ends.length - 1)} value={chapterPosition} disabled={ends.length < 2}
+              onChange={(e) => goTo(ends[Number(e.target.value)])} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
               className="chapter-slider block h-7 w-full"
-              style={{ '--done': `${frames.length > 1 ? (Math.min(frameIndex, frames.length - 1) / (frames.length - 1)) * 100 : 100}%` } as CSSProperties}
+              style={{ '--done': `${ends.length > 1 ? (chapterPosition / (ends.length - 1)) * 100 : 100}%` } as CSSProperties}
             />
           </div>
           {atEnd && next && onNext && selected ? (
             <button onClick={() => setSelected(null)} aria-label="Add the next chapter" className="h-11 w-11 flex-shrink-0 text-xl font-semibold text-rust">+</button>
           ) : (
-            <button onClick={() => goTo(frameIndex + 1)} disabled={atEnd} aria-label="Next chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
+            <button onClick={() => goTo(frameIndex + 1)} disabled={atEnd} aria-label={frame.step < frame.steps - 1 ? 'Next stop' : 'Next chapter'} className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
           )}
         </div>
       </div>

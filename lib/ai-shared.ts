@@ -4,7 +4,7 @@
  */
 
 import type { AnalysisResult, LocationInfo } from '@/types';
-import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, relinkPlaces } from './place-tree';
+import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, relinkPlaces, stopsOf } from './place-tree';
 
 // ---------------------------------------------------------------------------
 // Prompts
@@ -38,12 +38,13 @@ NAME FIELD RULES (critical):
 Your output must be valid JSON and nothing else.`;
 
 const PLACE_RULES = `PLACE RULES:
-- List each place where someone is, and the bigger places the text says it is in. Skip places only mentioned in passing.
+- List each place where someone is or stops on the way, and the bigger places the text says it is in. Skip places only mentioned in passing.
 - "name": the proper name alone. If it has none, start with its owner or building: "Anna's cottage", "Red Lion kitchen". Never just "kitchen".
 - "size": cosmos (galaxy, solar system), world (planet, moon, separate realm), region (country, island, sea, forest), settlement (city, village), district (neighborhood, street), site (building, ship, cave, field), room (room, deck, cell).
 - "parentLocation": a room is in its building, a building in its street or town, a town in its country. Only if the text says so, even for real places.
 - List a known place again if this text places one marked "not placed", or if it moved: a ship that sailed, or anything carried off, gets its parent when the text ends.
 - "relationships": only where neither place is inside the other and the text states it. Never infer directions.
+- A character's "stops": for anyone who changes place, each listed place they are in, in order, at most 6. Leave out places only remembered, planned or talked about.
 - A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words like "on the way to". Being talked about doesn't move anyone.`;
 
 export const SCHEMA = `{
@@ -54,6 +55,7 @@ export const SCHEMA = `{
       "importance": "main" | "secondary" | "minor",
       "status": "alive" | "dead" | "unknown" | "uncertain",
       "lastSeen": "Chapter title where they last appeared",
+      "stops": ["listed places they were in during this text, in order"],
       "currentLocation": "Place they were last in, as named in the location list, or 'Unknown'",
       "description": "1–2 sentence description of who they are, their role, and appearance/personality as established so far",
       "relationships": [
@@ -95,6 +97,7 @@ export const DELTA_SCHEMA = `{
       "importance": "main" | "secondary" | "minor",
       "status": "alive" | "dead" | "unknown" | "uncertain",
       "lastSeen": "Chapter title where they last appeared",
+      "stops": ["listed places they were in during this text, in order"],
       "currentLocation": "Place they were last in, as named in the location list, or 'Unknown'",
       "description": "1–2 sentence description (carry forward from existing state if unchanged)",
       "relationships": [
@@ -398,9 +401,10 @@ export function mergeDelta(
         name: canonicalName, aliases: allAliases,
         relationships: [...relsSeen.values()], description: mergedDesc,
         importance: mergedImportance, recentEvents: mergedRecent,
+        stops: [...(existing.stops ?? []), ...stopsOf(updated)],
       };
     } else {
-      merged.push(updated);
+      merged.push({ ...updated, stops: stopsOf(updated) });
     }
   }
   const prevLocations = previous.locations ?? [];

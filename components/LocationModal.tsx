@@ -1,5 +1,6 @@
 'use client';
 
+import { renameWhereabouts } from '@/lib/place-tree';
 import { useEffect, useState } from 'react';
 import type { AnalysisResult, LocationInfo, LocationRelationship, Snapshot } from '@/types';
 import { applyLocationReconciliation } from '@/lib/reconcile';
@@ -193,11 +194,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
 
     // Update character currentLocation references
     const characters = oldName !== newName
-      ? currentResult.characters.map((c) =>
-          c.currentLocation?.toLowerCase().trim() === oldName.toLowerCase().trim()
-            ? { ...c, currentLocation: newName }
-            : c,
-        )
+      ? currentResult.characters.map((c) => renameWhereabouts(c, (at) => (at.toLowerCase().trim() === oldName.toLowerCase().trim() ? newName : at)))
       : currentResult.characters;
 
     // Build propagation transform
@@ -243,11 +240,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       const locations = locs.map((l) =>
         l.name === targetName ? { ...l, aliases: updatedAliases.length > 0 ? updatedAliases : undefined } : l,
       );
-      const characters = currentResult.characters.map((c) =>
-        c.currentLocation?.toLowerCase().trim() === locationName.toLowerCase().trim()
-          ? { ...c, currentLocation: targetName }
-          : c,
-      );
+      const characters = currentResult.characters.map((c) => renameWhereabouts(c, (at) => (at.toLowerCase().trim() === locationName.toLowerCase().trim() ? targetName : at)));
       onResultEdit(
         { ...currentResult, locations, characters },
         mergeLocations(targetName, locationName),
@@ -285,11 +278,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       ...l,
       relationships: l.relationships?.filter((r) => r.location.toLowerCase().trim() !== locationName.toLowerCase().trim()),
     }));
-    const characters = currentResult.characters.map((c) =>
-      c.currentLocation?.toLowerCase().trim() === locationName.toLowerCase().trim()
-        ? { ...c, currentLocation: 'Unknown' }
-        : c,
-    );
+    const characters = currentResult.characters.map((c) => renameWhereabouts(c, (at) => (at.toLowerCase().trim() === locationName.toLowerCase().trim() ? undefined : at)));
     onResultEdit({ ...currentResult, locations, characters }, deleteLocation(locationName));
     onClose();
   }

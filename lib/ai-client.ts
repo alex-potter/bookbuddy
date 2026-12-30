@@ -14,7 +14,7 @@ import {
   extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
-import { checkPlaces, formatPlaces } from './place-tree';
+import { checkPlaces, clearStops, finishStops, formatPlaces } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -423,7 +423,7 @@ export async function analyzeChapterClient(
   const chunks = splitChapterText(chapter.text, chunkBudget);
   if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
 
-  let accumulated = previousResult;
+  let accumulated = previousResult && clearStops(previousResult);
   const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
     const grounded = groundInText(delta, chunk.text);
     const characters = grounded.updatedCharacters ?? [];
@@ -466,8 +466,8 @@ export async function analyzeChapterClient(
     const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
     accumulated = merge(accumulated, delta, chunk);
   }
-  if (!settings.verifyFacts) return accumulated!;
-  return (await verifyFactsClient(accumulated!, previousResult, chapter.text)).result;
+  if (!settings.verifyFacts) return finishStops(accumulated!);
+  return finishStops((await verifyFactsClient(accumulated!, previousResult, chapter.text)).result);
 }
 
 /** Check a chapter's facts against its text, using the saved provider settings. */

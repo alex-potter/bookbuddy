@@ -17,6 +17,8 @@ export interface ChapterLabel {
   places: string[];
   nested?: Array<{ place: string; in: string; evidence: string }>; // containment it should record; `a|b` accepts either place
   inside?: Record<string, string[]>;                               // replaces the book's entry, for places that moved
+  stops?: Record<string, string[][]>; // where each person goes, in order; any listed word is right
+  notStops?: string[];                // places only talked about
   relations: Array<{ between: [string, string]; any: string[]; not?: string[] }>; // `not` = words that make it wrong
   forbidden: string[];         // names the reader can't know yet
 }
@@ -32,10 +34,10 @@ export interface BookLabels {
   chapters: ChapterLabel[];
 }
 
-export type Category = 'character' | 'identity' | 'status' | 'location' | 'place' | 'relationship' | 'outside-knowledge' | 'inside' | 'linked';
+export type Category = 'character' | 'identity' | 'status' | 'location' | 'place' | 'relationship' | 'outside-knowledge' | 'inside' | 'linked' | 'stops';
 
 /** Scored apart from the rest, so totals stay comparable with runs made before places had parents. */
-export const TREE_CATEGORIES: Category[] = ['inside', 'linked'];
+export const TREE_CATEGORIES: Category[] = ['inside', 'linked', 'stops'];
 export type Outcome = 'right' | 'wrong' | 'missed';
 export interface Finding { category: Category; outcome: Outcome; detail: string }
 
@@ -155,6 +157,16 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
     else add('linked', 'wrong', `${c.name} is at "${at}", which isn't on the place list`);
   }
 
+  for (const [id, expected] of Object.entries(label.stops ?? {})) {
+    const c = byId.get(id);
+    if (!c) continue;
+    const names = c.stops?.length ? c.stops : [c.currentLocation ?? ''];
+    const path = names.map((n) => [...new Set([normalize(n), ...chainOf(n, places).map((p) => normalize(p.name))])].join(' < '));
+    const found = inOrder(expected, path);
+    expected.forEach((words, i) => add('stops', found.has(i) ? 'right' : 'missed', `${id} at ${words[0]} (${names.join(' > ')})`));
+    for (const n of names) if (label.notStops?.some((w) => new RegExp(`\\b${w}`).test(normalize(n)))) add('stops', 'wrong', `${id} never went to "${n}"`);
+  }
+
   for (const { between: [a, b], any, not } of label.relations) {
     const described = [[a, b], [b, a]].flatMap(([from, to]) =>
       (byId.get(from)?.relationships ?? [])
@@ -170,6 +182,17 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
     if (new RegExp(`\\b${name}\\b`).test(everything)) add('outside-knowledge', 'wrong', `mentions "${name}"`);
   }
   return findings;
+}
+
+/** Most of `expected` that can be found in `path` in the same order, as positions in `expected`. */
+function inOrder(expected: string[][], path: string[]): Set<number> {
+  const best: number[][][] = Array.from({ length: expected.length + 1 }, () => Array.from({ length: path.length + 1 }, () => []));
+  for (let i = 1; i <= expected.length; i++) for (let j = 1; j <= path.length; j++) {
+    const skip = best[i - 1][j].length >= best[i][j - 1].length ? best[i - 1][j] : best[i][j - 1];
+    const both = expected[i - 1].some((w) => new RegExp(`\\b${w}`).test(path[j - 1])) ? [...best[i - 1][j - 1], i - 1] : [];
+    best[i][j] = both.length > skip.length ? both : skip;
+  }
+  return new Set(best[expected.length][path.length]);
 }
 
 export interface Summary { right: number; wrong: number; missed: number; precision: number; recall: number }
