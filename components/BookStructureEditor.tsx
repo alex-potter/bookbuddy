@@ -22,6 +22,7 @@ interface Props {
   lockedBookIndices?: Set<number>;
   /** Signs that the chapters may be wrong (`lib/chapter-check.ts`). */
   doubts?: string[];
+  onReport?: () => void;
 }
 
 /** One reason is enough to make a reader look. */
@@ -35,7 +36,7 @@ const DOUBTS: Record<string, string> = {
   tiny: 'Many are very short.',
 };
 
-export default function BookStructureEditor({ container, chapters, onSave, onClose, mode, onReextract, lockedBookIndices, doubts }: Props) {
+export default function BookStructureEditor({ container, chapters, onSave, onClose, mode, onReextract, lockedBookIndices, doubts, onReport }: Props) {
   useBackToClose(onClose);
   const [books, setBooks] = useState<BookDefinition[]>(() => [...container.books].sort((a, b) => a.index - b.index));
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
@@ -548,6 +549,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
               </div>
             </div>
           )}
+          {mode === 'setup' && onReport && <button onClick={onReport} className="min-h-11 w-full text-[13px] text-ink-soft underline">The chapters look wrong? Tell us</button>}
         </div>
 
         {/* Footer */}

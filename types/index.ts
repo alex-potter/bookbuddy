@@ -156,6 +156,7 @@ export interface StoredBookState {
   readingBookmark?: number;
   followed?: string[];        // characters the map is limited to; absent = everyone
   readingPosition?: ReadingPosition;
+  answered?: string[];        // questions from lib/doubtful.ts the reader has settled
   chapterRange?: { start: number; end: number };
   container: BookContainer;
 }

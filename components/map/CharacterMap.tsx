@@ -33,6 +33,9 @@ interface Props {
   onNext?: () => void;
   /** Set when the whole book is read, so it can go in the shared library. */
   onShare?: () => void;
+  /** How many things the reader could check, and what opens them. */
+  checks?: number;
+  onCheck?: () => void;
   bookTitle?: string;
   busy?: boolean;
   /** Names of the people to limit the map to. Empty = everyone. */
@@ -82,7 +85,7 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, onShare, bookTitle, busy, followed, onFollow,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, onShare, checks = 0, onCheck, bookTitle, busy, followed, onFollow,
 }: Props) {
   const { invited, answer } = useShareInvite(bookTitle, !!onShare);
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
@@ -406,6 +409,13 @@ export default function CharacterMap({
             );
           })}
         </div>
+
+        {checks > 0 && onCheck && (
+          <button data-map-control onClick={onCheck} className="absolute right-2 top-[3.75rem] z-10 flex h-11 items-center gap-2 rounded-full border border-amber bg-paper-raised px-4 text-[13px] font-medium text-ink shadow-sm">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-amber" />
+            {checks === 1 ? '1 to check' : `${checks} to check`}
+          </button>
+        )}
 
         <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
           <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">

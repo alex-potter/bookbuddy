@@ -29,13 +29,15 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. Nobody has tried it inside the Android app, where the download may not work. A maintainer then merges the pull request.
-4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes and A Game of Thrones. Each needed a few corrections by hand after reading it through: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
+4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes and A Game of Thrones. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
 
 Also added: when the free requests run out, the app switches to a second Gemini model by itself, then offers to wait or to add credit with Google. It was tested with faked replies from Google, not with a real payment. The size of the second model's free allowance isn't known.
 
-**Messy files (2026-12-30):** chapters are now found in several ways and the most plausible is kept, tested on 44 books damaged in 12 ways (`eval/README.md`). Ideas not built yet: ask the AI to sort out chapter titles when the check has doubts, flag people who jump between distant places, and a "something looks wrong" button that sends chapter titles and lengths without the text.
+**Messy files (2026-12-30):** chapters are now found in several ways and the most plausible is kept, tested on 44 books damaged in 12 ways (`eval/README.md`). Not built yet: asking the AI to sort out chapter titles when the check has doubts.
+
+**Questions for the reader (2026-12-30):** "7 to check" on the map (`lib/doubtful.ts`). On the uncorrected Game of Thrones it asked 7 questions, and 5 were real mistakes. It also found mistakes in the published library books that reading them through had missed. Run it on a book before adding it to the library.
 
 ## Known mistakes
 

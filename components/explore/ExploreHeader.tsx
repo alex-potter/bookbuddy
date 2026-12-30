@@ -10,6 +10,7 @@ interface ExploreHeaderProps {
   onOpenWorkshop: () => void;
   onOpenChat: () => void;
   onOpenSettings: () => void;
+  onReport?: () => void;
   onChangeBook: () => void;
   onToggleTheme: () => void;
   isDark: boolean;
@@ -24,6 +25,7 @@ export default function ExploreHeader({
   onOpenWorkshop,
   onOpenChat,
   onOpenSettings,
+  onReport,
   onChangeBook,
   onToggleTheme,
   isDark,
@@ -90,6 +92,14 @@ export default function ExploreHeader({
             >
               Settings
             </button>
+            {onReport && (
+              <button
+                onClick={() => { onReport(); setMenuOpen(false); }}
+                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              >
+                Something looks wrong
+              </button>
+            )}
             <button
               onClick={() => { onToggleTheme(); setMenuOpen(false); }}
               className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "

@@ -15,6 +15,8 @@ import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
 import { forgetLimits, geminiLimit } from '@/lib/gemini-usage';
+import { answerDoubt, otherPlaces, type Answer } from '@/lib/answer-doubt';
+import { findDoubtful, type Doubtful } from '@/lib/doubtful';
 import { isFinished, isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
@@ -33,6 +35,8 @@ import type { SnapshotTransform } from '@/lib/propagate-edit';
 import RecapSheet from '@/components/RecapSheet';
 import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
+import DoubtSheet from '@/components/DoubtSheet';
+import ReportSheet from '@/components/ReportSheet';
 import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
@@ -331,6 +335,9 @@ export default function Home() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [showDoubts, setShowDoubts] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [doubtful, setDoubtful] = useState<Doubtful[]>([]);
 
   const [uploadTab, setUploadTab] = useState<'file' | 'mybooks' | 'library'>('file');
   const [importError, setImportError] = useState<string | null>(null);
@@ -1584,6 +1591,30 @@ export default function Home() {
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
   const readSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= currentChapterIndex), [visibleSnapshots, currentChapterIndex]);
   const derived = useDerivedEntities(readSnapshots, result ?? null);
+  // Looking through a long book takes a moment, so it waits until the screen has settled.
+  useEffect(() => {
+    if (!book || analyzing || rebuilding) return;
+    const t = setTimeout(() => {
+      const answered = new Set(storedRef.current?.answered);
+      const found = findDoubtful(readSnapshots, (i) => book.chapters[i]?.text).filter((d) => !answered.has(d.id));
+      setDoubtful(found.sort((a, b) => b.chapter - a.chapter)); // what was read last matters most
+    }, 400);
+    return () => clearTimeout(t);
+  }, [book, readSnapshots, analyzing, rebuilding]);
+  function settleDoubt(d: Doubtful, answer: Answer) {
+    const cur = storedRef.current;
+    if (!cur || !book) return;
+    const next = answerDoubt(cur, d, answer);
+    const updated = 'right' in answer ? next : { ...next, snapshots: shareUnchanged(next.snapshots) };
+    storedRef.current = updated;
+    persistState(book.title, book.author, updated);
+    const shown = viewingSnapshotIndex === null ? updated.result : updated.snapshots.find((s) => s.index === viewingSnapshotIndex)?.result;
+    if (shown) setResult({ ...shown });
+    setContainerRev((r) => r + 1);
+    const left = doubtful.filter((x) => x.id !== d.id);
+    setDoubtful(left);
+    if (!left.length) setShowDoubts(false);
+  }
 
   // Build last-mentioned-chapter maps from snapshot events (names actually mentioned per chapter),
   // bounded to snapshots at or before the selected chapter.
@@ -1864,6 +1895,13 @@ export default function Home() {
     <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
+      {showDoubts && doubtful.length > 0 && stored && (
+        <DoubtSheet
+          doubts={doubtful} chapterTitles={book.chapters.map((ch) => ch.title)} placesFor={(d) => otherPlaces(stored, d)}
+          onAnswer={settleDoubt} onClose={() => setShowDoubts(false)}
+        />
+      )}
+      {showReport && <ReportSheet book={book} onClose={() => setShowReport(false)} />}
       {showMore && <ReadMoreSheet onClose={() => setShowMore(false)} onReady={() => { setShowMore(false); setAnalyzeError(null); }} />}
       {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}
@@ -1975,6 +2013,7 @@ export default function Home() {
           onReextract={handleReextractTitles}
           lockedBookIndices={lockedBookIndices}
           doubts={book.doubts}
+          onReport={() => setShowReport(true)}
         />
       )}
 
@@ -1988,6 +2027,7 @@ export default function Home() {
           setShowBookmarkModal(true);
         }}
         onOpenWorkshop={() => setShowWorkshop(true)}
+        onReport={() => setShowReport(true)}
         onOpenChat={() => setShowChat(true)}
         onOpenSettings={() => setShowSettings(true)}
         onChangeBook={() => { rememberOpenBook(null); setUploadTab('mybooks'); setBook(null); setResult(null); storedRef.current = null; seriesBaseRef.current = null; }}
@@ -2180,6 +2220,8 @@ export default function Home() {
           onNext={addNext}
           onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
           bookTitle={book.title}
+          checks={doubtful.length}
+          onCheck={() => setShowDoubts(true)}
           followed={stored?.followed}
           onFollow={(names) => {
             if (!storedRef.current) return;

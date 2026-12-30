@@ -59,6 +59,12 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 - `lib/talked-about.ts` finds people named only inside dialogue. They keep their last known place and don't count as being in the chapter.
 - `lib/missing-arcs.ts` notices a cast that belongs to no active arc, and asks for storylines with a small request that doesn't include the chapter.
 
+### Questions for the reader
+
+What code can't settle, the reader can. `lib/doubtful.ts` looks for traces of a mix-up: someone goes to a place the chapter never names, two people share a nickname, two people became one, or the dead are alive. The map then shows "3 to check", `components/DoubtSheet.tsx` asks one question at a time, and `lib/answer-doubt.ts` corrects every chapter it affects. Pass it `readSnapshots`, like everything that shows story content. It costs no requests, and should stay at a handful of questions per book: check a new sign on whole books first. The place question needs the book's text, so library books don't get it until the reader adds the file.
+
+`components/ReportSheet.tsx` sends problems to GitHub with chapter names and lengths, never the text.
+
 ### Fact checking (experimental, off by default)
 
 `lib/claims.ts` runs after a chapter's analysis when the `verifyFacts` setting is on. It asks the model who each new nickname belongs to, and where each character is and whether they are alive when the chapter ends. Answers need a quote that code finds in the chapter; unsupported ones keep the previous chapter's value. It doesn't check relationships, events or descriptions. It did not improve accuracy on the held-out book with `qwen3.5:4b`, so keep it off by default. Measure changes with `npm run eval`, and never tune on the held-out book (`eval/README.md`).
