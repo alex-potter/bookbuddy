@@ -1,4 +1,4 @@
-package com.chaptercompanion.app;
+package app.castatlas;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;

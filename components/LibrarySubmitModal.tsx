@@ -57,10 +57,10 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
       result: state.result,
     });
 
-    // Create .zip containing the .bookbuddy file
+    // Create .zip containing the .castatlas file
     const JSZip = (await import('jszip')).default;
     const zip = new JSZip();
-    const filename = `${title} — ${author}.bookbuddy`;
+    const filename = `${title} — ${author}.castatlas`;
     zip.file(filename, JSON.stringify(payload));
     const blob = await zip.generateAsync({ type: 'blob' });
 
@@ -87,9 +87,9 @@ Please drag and drop the downloaded \`.zip\` file into this text area,
 or click **Attach files** below.
 
 ---
-*Submitted via BookBuddy*`,
+*Submitted via Cast Atlas*`,
     });
-    const url = `https://github.com/alex-potter/bookbuddy/issues/new?${params.toString()}`;
+    const url = `https://github.com/alex-potter/cast-atlas/issues/new?${params.toString()}`;
     setGithub(url);
     // iPhones block a page that opens this long after the tap, so there is a button too.
     if (!isAppleTouch()) window.open(url, '_blank');

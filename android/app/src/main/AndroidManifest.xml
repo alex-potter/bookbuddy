@@ -23,7 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Open with BookBuddy" from a file manager, email or browser -->
+            <!-- "Open with Cast Atlas" from a file manager, email or browser -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -38,7 +38,7 @@
                 <data android:mimeType="text/fb2+xml" />
             </intent-filter>
 
-            <!-- Share to BookBuddy -->
+            <!-- Share to Cast Atlas -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

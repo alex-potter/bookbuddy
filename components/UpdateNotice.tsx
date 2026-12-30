@@ -14,7 +14,7 @@ export function UpdateSheet({ update, onLater, onClose }: { update: Update; onLa
   const install = useCallback(async () => {
     try {
       const needsPermission = await installUpdate();
-      setMessage(needsPermission ? 'Allow BookBuddy to install apps, come back here, and tap Install.' : '');
+      setMessage(needsPermission ? 'Allow Cast Atlas to install apps, come back here, and tap Install.' : '');
     } catch (err) {
       setState('offer');
       setMessage(err instanceof Error ? err.message : 'The update couldn’t be installed.');

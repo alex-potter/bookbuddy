@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BookBuddy</string>
-    <string name="title_activity_main">BookBuddy</string>
-    <string name="package_name">com.chaptercompanion.app</string>
-    <string name="custom_url_scheme">com.chaptercompanion.app</string>
+    <string name="app_name">Cast Atlas</string>
+    <string name="title_activity_main">Cast Atlas</string>
+    <string name="package_name">app.castatlas</string>
+    <string name="custom_url_scheme">app.castatlas</string>
 </resources>

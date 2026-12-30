@@ -1,5 +1,5 @@
 /**
- * Books opened from other Android apps: "Open with BookBuddy" on a file, or
+ * Books opened from other Android apps: "Open with Cast Atlas" on a file, or
  * Share. MainActivity turns a share into the same kind of request as an open.
  */
 
@@ -15,7 +15,7 @@ export async function fetchBook(url: string, get: typeof fetch = fetch): Promise
     if (!res.ok) throw new Error(String(res.status));
     bytes = await res.arrayBuffer();
   } catch {
-    throw new Error("BookBuddy couldn't read that file. Try saving it to your phone first, then open it from there.");
+    throw new Error("Cast Atlas couldn't read that file. Try saving it to your phone first, then open it from there.");
   }
   if (!bytes.byteLength) throw new Error('That file is empty.');
   // The address says nothing about the format, so the parser works it out from the contents.

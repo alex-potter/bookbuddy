@@ -49,8 +49,8 @@ export function readMobi(bytes: Uint8Array): MobiBook {
 
   const head = record(0), h = new DataView(head.buffer, head.byteOffset, head.byteLength);
   const compression = h.getUint16(0), textRecords = h.getUint16(8);
-  if (h.getUint16(12)) throw new Error('This Kindle book is copy-protected, so BookBuddy can’t read it.');
-  if (compression !== 1 && compression !== 2) throw new Error('This Kindle book is packed in a way BookBuddy can’t read. Try an EPUB of it.');
+  if (h.getUint16(12)) throw new Error('This Kindle book is copy-protected, so Cast Atlas can’t read it.');
+  if (compression !== 1 && compression !== 2) throw new Error('This Kindle book is packed in a way Cast Atlas can’t read. Try an EPUB of it.');
 
   const hasHeader = latin(head.subarray(16, 20)) === 'MOBI';
   const headerLength = hasHeader ? h.getUint32(20) : 0;

@@ -52,20 +52,20 @@ jobs:
           cd /tmp
           unzip -o submission.zip -d submission
 
-          # Find the .bookbuddy file (use absolute path so later steps can read it)
-          BOOKBUDDY_FILE=$(find /tmp/submission -name '*.bookbuddy' -o -name '*.etbook' | head -1)
+          # Find the .castatlas file (use absolute path so later steps can read it)
+          BOOK_FILE=$(find /tmp/submission -name '*.castatlas' -o -name '*.bookbuddy' -o -name '*.etbook' | head -1)
 
-          if [ -z "$BOOKBUDDY_FILE" ]; then
-            echo "error=no-bookbuddy" >> "$GITHUB_OUTPUT"
+          if [ -z "$BOOK_FILE" ]; then
+            echo "error=no-book-file" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "bookbuddy_path=$BOOKBUDDY_FILE" >> "$GITHUB_OUTPUT"
+          echo "book_path=$BOOK_FILE" >> "$GITHUB_OUTPUT"
 
           # Validate JSON structure with Node
-          BOOKBUDDY_FILE_PATH="$BOOKBUDDY_FILE" node -e "
+          BOOK_FILE_PATH="$BOOK_FILE" node -e "
             const fs = require('fs');
-            const data = JSON.parse(fs.readFileSync(process.env.BOOKBUDDY_FILE_PATH, 'utf8'));
+            const data = JSON.parse(fs.readFileSync(process.env.BOOK_FILE_PATH, 'utf8'));
             const errors = [];
 
             if (!data.title || typeof data.title !== 'string') errors.push('missing or invalid field: title');
@@ -125,7 +125,7 @@ jobs:
           AUTHOR: ${{ steps.validate.outputs.author }}
           TITLE: ${{ steps.validate.outputs.title }}
         run: |
-          TARGET_PATH="books/${AUTHOR}/${TITLE} — ${AUTHOR}.bookbuddy"
+          TARGET_PATH="books/${AUTHOR}/${TITLE} — ${AUTHOR}.castatlas"
 
           if [ -f "$TARGET_PATH" ]; then
             echo "is_duplicate=true" >> "$GITHUB_OUTPUT"
@@ -143,13 +143,13 @@ jobs:
           TITLE: ${{ steps.validate.outputs.title }}
           AUTHOR: ${{ steps.validate.outputs.author }}
           TARGET_PATH: ${{ steps.duplicate.outputs.target_path }}
-          BOOKBUDDY_PATH: ${{ steps.validate.outputs.bookbuddy_path }}
+          BOOK_PATH: ${{ steps.validate.outputs.book_path }}
           IS_DUPLICATE: ${{ steps.duplicate.outputs.is_duplicate }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         with:
           script: |
             const fs = require('fs');
-            const { TITLE, AUTHOR, TARGET_PATH, BOOKBUDDY_PATH, IS_DUPLICATE, ISSUE_NUMBER } = process.env;
+            const { TITLE, AUTHOR, TARGET_PATH, BOOK_PATH, IS_DUPLICATE, ISSUE_NUMBER } = process.env;
 
             // Create sanitized branch name
             const sanitized = `${TITLE}-${AUTHOR}`
@@ -189,8 +189,8 @@ jobs:
               }
             }
 
-            // Read the .bookbuddy file and create it in the repo
-            const content = fs.readFileSync(BOOKBUDDY_PATH);
+            // Read the .castatlas file and create it in the repo
+            const content = fs.readFileSync(BOOK_PATH);
             const contentBase64 = content.toString('base64');
 
             // When overwriting an existing file the GitHub API requires its current sha.
@@ -283,15 +283,15 @@ jobs:
 
             let body = '';
             if (DOWNLOAD_ERROR === 'no-attachment') {
-              body = `No \`.zip\` attachment was found on this issue.\n\nPlease edit this issue and attach your \`.bookbuddy\` ZIP file, then close and re-open the issue to retry.`;
+              body = `No \`.zip\` attachment was found on this issue.\n\nPlease edit this issue and attach your \`.castatlas\` ZIP file, then close and re-open the issue to retry.`;
             } else if (DOWNLOAD_ERROR === 'download-failed') {
               body = `Failed to download the attached file. Please close and re-open the issue to retry.`;
-            } else if (VALIDATE_ERROR === 'no-bookbuddy') {
-              body = `The ZIP file did not contain a \`.bookbuddy\` or \`.etbook\` file. Please re-export from BookBuddy and try again.`;
+            } else if (VALIDATE_ERROR === 'no-book-file') {
+              body = `The ZIP file did not contain a \`.castatlas\` file. Please re-export from Cast Atlas and try again.`;
             } else if (VALIDATE_ERROR === 'invalid-json') {
-              body = `The \`.bookbuddy\` file is not valid JSON. It may be corrupted. Please re-export from BookBuddy and try again.`;
+              body = `The \`.castatlas\` file is not valid JSON. It may be corrupted. Please re-export from Cast Atlas and try again.`;
             } else if (VALIDATE_ERROR === 'validation-failed') {
-              body = `The \`.bookbuddy\` file failed validation:\n\n- ${VALIDATION_ERRORS.split('; ').join('\n- ')}\n\nPlease re-export from BookBuddy and try again.`;
+              body = `The \`.castatlas\` file failed validation:\n\n- ${VALIDATION_ERRORS.split('; ').join('\n- ')}\n\nPlease re-export from Cast Atlas and try again.`;
             }
 
             await github.rest.issues.createComment({

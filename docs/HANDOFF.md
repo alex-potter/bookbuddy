@@ -2,32 +2,17 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (session ended 2026-12-30, about 14:00 Pacific, in the middle of this)
+## START HERE (2026-12-30, afternoon)
 
-Task in progress, asked for by the user: see how the app does with **Harry Potter** (many people and rooms in one huge building) and **Dune** (rooms, cities, planets, space). Both are in `test_books/`. Then add finished books to the library.
+**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.0, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
 
-**Done and committed on `feat/character-map`, not on `main` and in no release:** commit 1670d51. Rooms people pass through are kept (`addWhereabouts`), "Hogwarts" isn't the Hogwarts Express, a quote's source isn't a chapter name, a Kindle collection's contents list gives its books, and a prompt rule asks for rooms in big buildings. One scoring run was in the normal range (rooms1 in the scratch folder); **run it once more**, since The Secret Garden's recall was 68.
+**Harry Potter and Dune:** all six bugs found earlier are fixed, and the tidy-up no longer folds places into their parent. Readings are in `~/.cache/bookbuddy-work` (`hp-state.json`, `dune-state.json`, raw replies in `*-raw.jsonl`).
+1. Harry Potter is complete. Correct by hand: chapter 16's last scene is in "Hogwarts small empty chamber off the hall" but belongs under the trapdoor; Gringotts and the Leaky Cauldron need Diagon Alley; loose rooms (Transfiguration classroom, Gryffindor Tower, History of Magic classroom, tallest tower, forbidden corridor) belong in Hogwarts.
+2. Dune is being read again since the tidy-up fix (`book.sh dune 10 57` resumes). Check Arrakeen and its rooms.
+3. Run `dq.mts` on both, publish with `publish1.mts` as `.castatlas` files, and release.
+4. Check the four library books for places the old tidy-up folded away.
 
-**Read so far, with that code** (states in `~/.cache/bookbuddy-work`):
-- `hp-state.json`: The Sorcerer's Stone, complete (17 chapters). Harry's path is right room by room.
-- `dune-state.json`: Dune, stopped partway. Places nest well (Arrakis > Arrakeen > government mansion > rooms; Caladan apart).
-- `book.sh hp 2 18` and `book.sh dune 10 57` read on from there. Delete a state file to start over. `txt/dune.json` has its chapters renamed by hand to "Chapter 1" to "Chapter 48", as on the book's contents page: don't parse it again without redoing that.
-
-**Bugs found, decided on, not written yet:**
-1. **"Mr. Dursley" and "Mrs. Dursley" are merged**, as any married couple would be: `isSameEntity` in `lib/ai-shared.ts` takes the one extra letter for a spelling. Compare the names without titles, and never join two with opposing titles (Mr/Mrs, Lord/Lady, Uncle/Aunt, King/Queen).
-2. **Fred and George are merged.** The model lists both but gives each the other's name as an alias. If one reply lists two people, drop aliases that are the other's name, unless the names share a part (Tyrion / Tyrion Lannister). Checked on eight readings: it only affects the twins.
-3. **Paul is called "Muad'Dib" from chapter 1**, because of the quote above it (Paul 47 times in the text, Muad'Dib twice). Rule: when two names have nothing in common, keep the one the chapter's text uses most. Strider must still become Aragorn. `mergeDelta` also always takes the longer name; it should only do that when the names share a part.
-4. Arc names can end in "[new]" too; only active, resolved and dormant are stripped.
-5. Room names are clumsy on the map ("Hogwarts castle grounds unused classroom" inside Hogwarts). Show them without the words their surrounding places already have.
-6. Shops in Diagon Alley came back without their street in this run, though an earlier run had it. Check whether the new prompt rule costs parents.
-
-**Then:** fix these with tests, read both books again (they were read with the bugs), run `findDoubtful` on them (`dq.mts <state> <book json>` in the scratch folder), correct by hand, publish with `publish1.mts` into `books/`, and release.
-
-**Free requests:** both Gemini models still answered at 13:30. Don't suggest cycling keys.
-
-**Waiting on GitHub:** the website fixes for iPhones are on `main` but were not live at the end of the session, because GitHub Actions was delayed (runs 52835444606 and 52836971880). When it is live, check with `~/.cache/bookbuddy-work/webkit` (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 node live.js`), then **tell the user, who is waiting to test on a real iPhone**: the Home Screen icon, the notch and home bar, picking a file, Export, and whether books survive closing the app.
-
-**Waiting on the user:** whether Play Protect still says "Harmful app blocked" with v0.0.27, and whether they saw it before v0.0.25 (when the updater was added); whether they backed up `~/.config/bookbuddy-signing`.
+**Waiting on the user:** the test on a real iPhone (icon, notch, picking a file, Export, books kept after closing); whether Play Protect still blocks the new app; a backup of `~/.config/bookbuddy-signing`; trademarks and castatlas.app weren't checked or bought.
 
 ## Where things are
 
@@ -87,5 +72,5 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 - A static build deletes `.next`, which breaks a running dev server. Build in a copy with `NEXT_PUBLIC_CAPACITOR=true NEXT_PUBLIC_MOBILE=true npx next build --webpack`, copy `out/` back, then `npx cap sync android`. The web part built without errors this way on 2026-12-30.
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
-- **Signing.** From v0.0.27 releases are signed with the user's new key in `~/.config/bookbuddy-signing` on this computer (never in the repository; the user was asked to back it up). `scripts/sign-release.sh` builds and signs. The old debug key vouches for it, so v0.0.23 to v0.0.26 can be updated without uninstalling. v0.0.25 refuses that inside the app, but the file from GitHub installs by hand. v0.0.21 and older used another key and can't be updated.
+- **Signing.** Cast Atlas is signed only with the user's key in `~/.config/bookbuddy-signing` on this computer (never in the repository; the user was asked to back it up). `scripts/sign-release.sh` builds and signs. BookBuddy (up to v0.0.27) is another app to Android: Cast Atlas installs beside it, and books move with Export.
 - A release: bump `package.json`, build the web part as above, `scripts/sign-release.sh`, and attach it as `app-release.apk`. From v0.0.25 on, the app offers each release to readers by itself, so test an update before publishing: a broken one reaches everybody. Losing the key means nobody can update.

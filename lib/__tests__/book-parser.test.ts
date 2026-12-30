@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { BookBuddyExport } from '@/types';
+import type { BookExport } from '@/types';
 import { parseBook } from '../book-parser';
 import { unpackPalmDoc } from '../mobi';
 import { withoutBookText } from '../share-book';
@@ -123,7 +123,7 @@ it('shares a book without any passages from it', () => {
     version: 3, title: 'T', author: 'A', container: { books: [], unassignedChapters: [] }, result,
     bookMeta: { books: [], chapters: [{ id: 'a', title: 'One', order: 0, preview: 'SECRET' }] },
     snapshots: [0, 1].map((index) => ({ index, result, events: [{ summary: '', characters: [], locations: [], textAnchor: 'SECRET', locationSnapshots: [place] }] })),
-  } as unknown as BookBuddyExport);
+  } as unknown as BookExport);
   expect(JSON.stringify(shared)).not.toContain('SECRET');
   expect(shared.snapshots[1].result.locations![0]).toMatchObject({ name: 'Inn', parentLocation: 'Bree' });
   expect(shared.snapshots[0].result.locations![0]).toBe(shared.snapshots[1].result.locations![0]);

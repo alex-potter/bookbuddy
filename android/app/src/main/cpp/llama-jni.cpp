@@ -23,7 +23,7 @@ extern "C" {
 // -----------------------------------------------------------------------
 
 JNIEXPORT jboolean JNICALL
-Java_com_chaptercompanion_app_LlamaBridge_nativeLoadModel(
+Java_app_castatlas_LlamaBridge_nativeLoadModel(
     JNIEnv *env, jobject, jstring jpath, jint contextLength
 ) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -75,7 +75,7 @@ Java_com_chaptercompanion_app_LlamaBridge_nativeLoadModel(
 }
 
 JNIEXPORT void JNICALL
-Java_com_chaptercompanion_app_LlamaBridge_nativeUnloadModel(JNIEnv *, jobject) {
+Java_app_castatlas_LlamaBridge_nativeUnloadModel(JNIEnv *, jobject) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
@@ -84,12 +84,12 @@ Java_com_chaptercompanion_app_LlamaBridge_nativeUnloadModel(JNIEnv *, jobject) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_chaptercompanion_app_LlamaBridge_nativeIsLoaded(JNIEnv *, jobject) {
+Java_app_castatlas_LlamaBridge_nativeIsLoaded(JNIEnv *, jobject) {
     return g_model != nullptr && g_ctx != nullptr ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_chaptercompanion_app_LlamaBridge_nativeGetLoadedPath(JNIEnv *env, jobject) {
+Java_app_castatlas_LlamaBridge_nativeGetLoadedPath(JNIEnv *env, jobject) {
     return env->NewStringUTF(g_loaded_path.c_str());
 }
 
@@ -98,7 +98,7 @@ Java_com_chaptercompanion_app_LlamaBridge_nativeGetLoadedPath(JNIEnv *env, jobje
 // -----------------------------------------------------------------------
 
 JNIEXPORT jstring JNICALL
-Java_com_chaptercompanion_app_LlamaBridge_nativeChatCompletion(
+Java_app_castatlas_LlamaBridge_nativeChatCompletion(
     JNIEnv *env, jobject,
     jobjectArray jroles, jobjectArray jcontents
 ) {

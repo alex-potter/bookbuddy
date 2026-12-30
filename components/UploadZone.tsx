@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import { BOOK_TYPES } from '@/lib/book-parser';
-import { useAccept } from '@/lib/file-types';
-import BookBuddyIcon from './BookBuddyIcon';
+import { BOOK_FILES, useAccept } from '@/lib/file-types';
+import BrandIcon from './BrandIcon';
 
 interface Props {
   onFile: (file: File) => void;
@@ -12,7 +12,7 @@ interface Props {
 
 export default function UploadZone({ onFile, parsing }: Props) {
   const [dragging, setDragging] = useState(false);
-  const types = useAccept(`${BOOK_TYPES},.bookbuddy,.etbook`);
+  const types = useAccept(`${BOOK_TYPES},${BOOK_FILES}`);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -35,8 +35,8 @@ export default function UploadZone({ onFile, parsing }: Props) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-8 px-4">
       <div className="text-center">
-        <h1 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight mb-2">BookBuddy</h1>
-        <p className="text-ink-soft">Track characters as you read — spoiler-free</p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight mb-2">Cast Atlas</h1>
+        <p className="text-ink-soft">Know where everyone is in your book. No spoilers.</p>
       </div>
 
       <label
@@ -61,7 +61,7 @@ export default function UploadZone({ onFile, parsing }: Props) {
           </>
         ) : (
           <>
-            <BookBuddyIcon className="w-12 h-12 mb-3 text-[color:var(--rust)]" />
+            <BrandIcon className="w-12 h-12 mb-3 text-[color:var(--rust)]" />
             <p className="text-ink font-semibold text-center px-4">Tap to open a book</p>
             <p className="text-ink-soft text-sm mt-1 text-center px-4">EPUB, Kindle, FB2, HTML or text</p>
           </>

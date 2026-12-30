@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAccept } from '@/lib/file-types';
+import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
 import { withoutBookText } from '@/lib/share-book';
-import type { AnswerRecord, AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
@@ -73,17 +73,17 @@ const IMPORTANCE_ORDER: Record<Character['importance'], number> = {
   minor: 2,
 };
 
-async function importBookBuddy(file: File): Promise<{ title: string; author: string }> {
+async function importBookFile(file: File): Promise<{ title: string; author: string }> {
   const text = await file.text();
   const payload = JSON.parse(text) as { version?: number; title?: string; author?: string } & Record<string, unknown>;
   if (!payload.title || !payload.author) {
-    throw new Error('Invalid .bookbuddy file: missing title or author.');
+    throw new Error('Invalid book file: missing title or author.');
   }
 
   let state: StoredBookState;
 
   if (payload.version === 3) {
-    const v3 = payload as unknown as BookBuddyExport;
+    const v3 = payload as unknown as BookExport;
     state = {
       lastAnalyzedIndex: v3.snapshots?.length ? Math.max(...v3.snapshots.map((s) => s.index)) : -2,
       result: v3.result ?? { characters: [], summary: '' },
@@ -120,7 +120,7 @@ async function importBookBuddy(file: File): Promise<{ title: string; author: str
       container,
     };
   } else {
-    throw new Error('Invalid or unrecognised .bookbuddy file.');
+    throw new Error('This isn’t a Cast Atlas book file.');
   }
 
   await saveBookState(payload.title, payload.author, state);
@@ -339,7 +339,7 @@ export default function Home() {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const bookTypes = useAccept(BOOK_TYPES);
-  const sharedTypes = useAccept('.bookbuddy,.etbook');
+  const sharedTypes = useAccept(BOOK_FILES);
   const [savedNote, setSavedNote] = useState('');
   const [showDoubts, setShowDoubts] = useState<false | 'questions' | 'answers'>(false);
   const [showReport, setShowReport] = useState(false);
@@ -378,7 +378,7 @@ export default function Home() {
   async function handleImport(file: File) {
     setImportError(null);
     try {
-      const { title, author } = await importBookBuddy(file);
+      const { title, author } = await importBookFile(file);
       loadBookFromMeta(title, author);
       setBookmarkModalMode('import');
       setShowBookmarkModal(true);
@@ -448,7 +448,7 @@ export default function Home() {
         books: liveParsed.books,
       }};
     }
-    const payload: BookBuddyExport = withoutBookText({
+    const payload: BookExport = withoutBookText({
       version: 3,
       title,
       author,
@@ -459,7 +459,7 @@ export default function Home() {
     });
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     try {
-      const folder = await saveFile(`${title} — ${author}.bookbuddy`, blob);
+      const folder = await saveFile(`${title} — ${author}.castatlas`, blob);
       if (folder) setSavedNote(`“${title}” was saved to ${folder}.`);
     } catch (err) {
       setSavedNote(err instanceof Error ? err.message : 'The file couldn’t be saved.');
@@ -1270,8 +1270,8 @@ export default function Home() {
   }
 
   const handleFile = useCallback(async (file: File) => {
-    // .bookbuddy / legacy .etbook import shortcut
-    if (file.name.endsWith('.bookbuddy') || file.name.endsWith('.etbook')) {
+    // A shared or exported book, not an ebook
+    if (isBookFile(file.name)) {
       await handleImport(file);
       return;
     }
@@ -1792,13 +1792,13 @@ export default function Home() {
               {/* Import */}
               <div className="mb-5 flex items-center gap-3">
                 <label
-                  htmlFor="bookbuddy-import"
+                  htmlFor="book-file-import"
                   className="flex min-h-11 items-center px-3.5 bg-paper-dark text-ink text-[13px] font-medium rounded-lg cursor-pointer hover:bg-paper-dark/80 transition-colors border border-border"
                 >
-                  Import .bookbuddy
+                  Import .castatlas
                 </label>
                 <input
-                  id="bookbuddy-import"
+                  id="book-file-import"
                   type="file"
                   accept={sharedTypes}
                   className="sr-only"
@@ -2105,7 +2105,7 @@ export default function Home() {
             <p className="max-w-xs text-sm text-ink-soft">
               {isSeriesContinuation
                 ? 'Only new chapters will be read. Everyone you already know carries forward.'
-                : 'BookBuddy reads only up to there, then shows you who is where. No spoilers.'}
+                : 'Cast Atlas reads only up to there, then shows you who is where. No spoilers.'}
             </p>
             <select
               value={currentIndex} onChange={(e) => handleChapterChange(Number(e.target.value))} aria-label="Last chapter you have read"

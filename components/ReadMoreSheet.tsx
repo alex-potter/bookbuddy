@@ -64,7 +64,7 @@ export default function ReadMoreSheet({ onClose, onReady }: Props) {
           <div className="space-y-5 text-sm leading-relaxed text-ink-soft">
             <section className="space-y-3">
               <p>
-                <strong className="text-ink">Free:</strong> {limit === 'free' ? `you can go on at ${freeRequestsReturn()}. Everything read so far is saved.` : 'Google gives you a number of free requests each day. When one model runs out, BookBuddy switches to another by itself.'}
+                <strong className="text-ink">Free:</strong> {limit === 'free' ? `you can go on at ${freeRequestsReturn()}. Everything read so far is saved.` : 'Google gives you a number of free requests each day. When one model runs out, Cast Atlas switches to another by itself.'}
               </p>
               {limit === 'free' && <button onClick={onClose} className={main}>I’ll wait</button>}
             </section>
@@ -77,7 +77,7 @@ export default function ReadMoreSheet({ onClose, onReady }: Props) {
           </div>
         ) : (
           <div className="space-y-4 text-sm leading-relaxed text-ink-soft">
-            <p>You pay Google directly. BookBuddy never sees your card or takes any money.</p>
+            <p>You pay Google directly. Cast Atlas never sees your card or takes any money.</p>
             <ol className="list-decimal space-y-2.5 pl-5 marker:text-ink-dim">
               <li>Open Google AI Studio and find the project your key belongs to.</li>
               <li>{limit === 'credit' ? 'Add credit.' : <>Choose <strong className="text-ink">Set up billing</strong> and add credit.</>} The least is usually ${LEAST}, about {chapters} chapters.</li>

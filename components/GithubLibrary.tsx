@@ -41,7 +41,7 @@ export default function GithubLibrary({ onFile }: Props) {
     try {
       const res = await fetch(entry.downloadUrl);
       if (!res.ok) throw new Error(`“${entry.title}” couldn’t be downloaded. Try again in a moment.`);
-      await onFile(new File([await res.blob()], `${entry.title}.bookbuddy`, { type: 'application/json' }));
+      await onFile(new File([await res.blob()], `${entry.title}.castatlas`, { type: 'application/json' }));
     } catch (e) {
       setSharedError(messageOf(e));
     } finally {

@@ -2,7 +2,7 @@
 
 import { countWords } from './epub-sections';
 
-const REPO = 'https://github.com/alex-potter/bookbuddy/issues/new';
+const REPO = 'https://github.com/alex-potter/cast-atlas/issues/new';
 /** Longer addresses are refused by some browsers. */
 const MOST = 7000;
 

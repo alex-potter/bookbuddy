@@ -1,6 +1,6 @@
 /** Books other readers have finished and shared, kept in this repository's `books` folder. */
 
-const REPO = 'alex-potter/bookbuddy';
+const REPO = 'alex-potter/cast-atlas';
 const BRANCH = 'main';
 
 export interface SharedBook { path: string; title: string; author: string; downloadUrl: string }
@@ -12,7 +12,7 @@ export function sharedBooks(): Promise<SharedBook[]> {
   listing ??= fetch(`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`)
     .then((r) => { if (!r.ok) throw new Error('The library couldn’t be loaded. Try again in a moment.'); return r.json(); })
     .then((data: { tree: Array<{ path: string; type: string }> }) => data.tree
-      .filter((f) => f.type === 'blob' && /^books\/.+\.(bookbuddy|etbook)$/.test(f.path))
+      .filter((f) => f.type === 'blob' && /^books\/.+\.(castatlas|bookbuddy|etbook)$/.test(f.path))
       .map(({ path }) => {
         const parts = path.split('/');
         const author = parts.length > 2 ? parts[parts.length - 2] : 'Unknown';

@@ -41,7 +41,7 @@ function Mount() {
           className="fixed left-1/2 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 -translate-x-1/2 rounded-2xl border border-border bg-paper-raised px-4 py-3 shadow-lg sm:left-auto sm:right-4 sm:translate-x-0"
         >
           <div className="flex items-center gap-3">
-            <span className="text-sm text-ink">A new version of BookBuddy is ready.</span>
+            <span className="text-sm text-ink">A new version of Cast Atlas is ready.</span>
             <button
               onClick={refresh}
               className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90"

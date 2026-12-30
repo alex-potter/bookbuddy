@@ -1,10 +1,10 @@
-import type { BookBuddyExport, LocationInfo } from '@/types';
+import type { BookExport, LocationInfo } from '@/types';
 
 /**
  * A book ready to share: the analysis without the short passages kept with it. They
  * only help while analyzing, and shared files promise to hold none of the book's text.
  */
-export function withoutBookText(book: BookBuddyExport): BookBuddyExport {
+export function withoutBookText(book: BookExport): BookExport {
   // Unchanged entries are one object across chapters, and stay that way.
   const seen = new Map<LocationInfo, LocationInfo>();
   const place = (l: LocationInfo): LocationInfo => {

@@ -309,7 +309,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
           {mode === 'setup' && !!doubts?.length && (
             <div role="note" className="rounded-xl border border-amber/40 bg-amber/10 p-3 text-[13px] leading-relaxed text-ink">
               {doubts.every((d) => d === 'untitled') ? (
-                <p>This file doesn’t name its chapters, so BookBuddy numbered them. The numbers may not match your book.</p>
+                <p>This file doesn’t name its chapters, so Cast Atlas numbered them. The numbers may not match your book.</p>
               ) : (
                 <>
                   <p className="font-semibold">These chapters may not be right.</p>

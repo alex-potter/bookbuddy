@@ -123,7 +123,7 @@ export interface Snapshot {
   result: AnalysisResult;
   events?: ChapterEvent[];
   model?: string;        // model used to analyze this chapter (e.g. "qwen2.5:14b", "claude-haiku-4-5")
-  appVersion?: string;   // BookBuddy version that processed this chapter (e.g. "0.1.0")
+  appVersion?: string;   // Cast Atlas version that processed this chapter (e.g. "0.1.0")
 }
 
 export interface QueueJob {
@@ -181,7 +181,7 @@ export interface SavedBookEntry {
   chapterCount?: number;
 }
 
-export interface BookBuddyExport {
+export interface BookExport {
   version: 3;
   title: string;
   author: string;

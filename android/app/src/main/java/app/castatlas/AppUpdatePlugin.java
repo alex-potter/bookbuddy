@@ -1,4 +1,4 @@
-package com.chaptercompanion.app;
+package app.castatlas;
 
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -30,17 +30,17 @@ import java.util.Set;
  */
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
-    private static final String RELEASES = "https://github.com/alex-potter/bookbuddy/releases/download/";
+    private static final String RELEASES = "https://github.com/alex-potter/cast-atlas/releases/download/";
     private static final long MOST_BYTES = 200L * 1024 * 1024;
     private volatile boolean busy;
 
-    private File file() { return new File(new File(getContext().getCacheDir(), "updates"), "bookbuddy.apk"); }
+    private File file() { return new File(new File(getContext().getCacheDir(), "updates"), "cast-atlas.apk"); }
 
     @PluginMethod
     public void download(PluginCall call) {
         String url = call.getString("url", "");
         String sha256 = call.getString("sha256", "");
-        if (!url.startsWith(RELEASES) || !sha256.matches("[0-9a-f]{64}")) { call.reject("That isn't a BookBuddy update."); return; }
+        if (!url.startsWith(RELEASES) || !sha256.matches("[0-9a-f]{64}")) { call.reject("That isn't a Cast Atlas update."); return; }
         if (busy) { call.reject("The update is already downloading."); return; }
         busy = true;
         new Thread(() -> {
@@ -102,7 +102,7 @@ public class AppUpdatePlugin extends Plugin {
         PackageManager manager = getContext().getPackageManager();
         PackageInfo update = manager.getPackageArchiveInfo(file().getPath(), signatureFlag());
         PackageInfo current = manager.getPackageInfo(getContext().getPackageName(), signatureFlag());
-        if (update == null || !current.packageName.equals(update.packageName)) throw new BadUpdate("The download isn't BookBuddy, so it wasn't installed.");
+        if (update == null || !current.packageName.equals(update.packageName)) throw new BadUpdate("The download isn't Cast Atlas, so it wasn't installed.");
         if (!isFromSameSigner(update, current)) throw new BadUpdate("This update was signed with a different key, so Android can't install it over your app. Don't uninstall: that would delete your books.");
         if (code(update) <= code(current)) throw new BadUpdate("You already have this version.");
     }

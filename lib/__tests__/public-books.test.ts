@@ -44,7 +44,7 @@ describe('public books', () => {
 
 it('knows which books the library has', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ tree: [
-    { type: 'blob', path: 'books/README.md' }, { type: 'blob', path: 'books/J. R. R. Tolkien/The Lord of the Rings — J. R. R. Tolkien.bookbuddy' },
+    { type: 'blob', path: 'books/README.md' }, { type: 'blob', path: 'books/J. R. R. Tolkien/The Lord of the Rings — J. R. R. Tolkien.castatlas' },
   ] }));
   const books = await sharedBooks();
   expect(books).toHaveLength(1);

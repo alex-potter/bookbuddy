@@ -1,12 +1,12 @@
-# Contributing to BookBuddy
+# Contributing to Cast Atlas
 
 Thanks for your interest in contributing!
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/alex-potter/bookbuddy.git
-cd bookbuddy
+git clone https://github.com/alex-potter/cast-atlas.git
+cd cast-atlas
 npm install
 ```
 

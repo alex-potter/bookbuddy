@@ -1,7 +1,7 @@
 {
-  "name": "BookBuddy",
-  "short_name": "BookBuddy",
-  "description": "Track characters as you read your ebook — spoiler-free",
+  "name": "Cast Atlas",
+  "short_name": "Cast Atlas",
+  "description": "Know where everyone is in your book. A map of the characters, without spoilers.",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#1a1612",

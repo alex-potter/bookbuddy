@@ -11,13 +11,13 @@ import { isMobi, readMobi } from './mobi';
 /** For file pickers and dropped files. */
 export const BOOK_TYPES = '.epub,.fb2,.fbz,.zip,.mobi,.azw,.azw3,.prc,.html,.htm,.xhtml,.txt';
 
-const NOT_A_BOOK = 'BookBuddy can’t read that file. It opens EPUB, Kindle (MOBI, AZW3), FB2, HTML and plain text.';
+const NOT_A_BOOK = 'Cast Atlas can’t read that file. It opens EPUB, Kindle (MOBI, AZW3), FB2, HTML and plain text.';
 
 export async function parseBook(file: File): Promise<ParsedEbook> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const starts = String.fromCharCode(...bytes.subarray(0, 8));
   if (starts.startsWith('PK')) return parseZip(file, bytes);
-  if (starts.startsWith('%PDF')) throw new Error('BookBuddy can’t read PDFs, because they don’t say where chapters and paragraphs start. Try an EPUB of this book.');
+  if (starts.startsWith('%PDF')) throw new Error('Cast Atlas can’t read PDFs, because they don’t say where chapters and paragraphs start. Try an EPUB of this book.');
   if (isMobi(bytes)) {
     const { title, author, pages } = readMobi(bytes);
     return fromPages(title || nameOf(file).title, author, pages.map((p, i) => ({ ...p, id: `page${i + 1}`, href: `page${i + 1}` })));

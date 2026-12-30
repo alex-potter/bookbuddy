@@ -2,7 +2,7 @@
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-const LATEST = 'https://api.github.com/repos/alex-potter/bookbuddy/releases/latest';
+const LATEST = 'https://api.github.com/repos/alex-potter/cast-atlas/releases/latest';
 const KEY = 'bookbuddy::update';
 const DAY = 24 * 60 * 60 * 1000;
 

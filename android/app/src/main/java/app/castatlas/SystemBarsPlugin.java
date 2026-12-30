@@ -1,4 +1,4 @@
-package com.chaptercompanion.app;
+package app.castatlas;
 
 import android.graphics.Color;
 import android.view.Window;

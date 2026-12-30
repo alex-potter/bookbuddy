@@ -21,21 +21,25 @@ Unit tests use Vitest: `npm test`. `npm run eval` scores real models against lab
 
 ## Architecture
 
-BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. All AI calls go directly from the browser or app to the provider, with the reader's key from localStorage. The priority is Gemini's free tier (`gemini-3.5-flash-lite`: 15 requests a minute, 500 a day). It runs in three deployment modes:
+Cast Atlas is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. All AI calls go directly from the browser or app to the provider, with the reader's key from localStorage. The priority is Gemini's free tier (`gemini-3.5-flash-lite`: 15 requests a minute, 500 a day). It runs in three deployment modes:
 
 1. **Dev server** (`npm run dev`): there are no API routes; every build is a static site
 2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView
-3. **GitHub Pages PWA** (`npm run deploy:gh-pages`): Static export with `/bookbuddy` base path
+3. **GitHub Pages PWA** (`npm run deploy:gh-pages`): Static export with `/cast-atlas` base path
 
 ### Data flow
 
 Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (`lib/mobi.ts`), FB2, HTML and text by looking at the contents, not the file name, and every format becomes pages that go through the same chapter rules (`pageSections`, `assembleBook` in `lib/epub-parser.ts`). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel.
 
-On Android, a book can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
+On Android, a book can also be opened from another app or shared to Cast Atlas (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
 
 ### The website on iPhones
 
-Most iPhone readers use the website from their home screen. `body` keeps clear of the notch and home bar, so screens inside it are `h-full`, never `h-screen`, and anything `fixed` needs `safe-screen` or `safe-bottom`. Links Next.js doesn't make itself (icons, manifest) need `NEXT_PUBLIC_BASE_PATH`, because the site lives under `/bookbuddy`. Safari and the home screen app don't share books, so `InstallFirst` asks to install before the first one. Save files with `saveFile`, which uses the share menu there, and pick them with `useAccept`.
+Most iPhone readers use the website from their home screen. `body` keeps clear of the notch and home bar, so screens inside it are `h-full`, never `h-screen`, and anything `fixed` needs `safe-screen` or `safe-bottom`. Links Next.js doesn't make itself (icons, manifest) need `NEXT_PUBLIC_BASE_PATH`, because the site lives under `/cast-atlas`. Safari and the home screen app don't share books, so `InstallFirst` asks to install before the first one. Save files with `saveFile`, which uses the share menu there, and pick them with `useAccept`.
+
+### Name and brand
+
+The app was called BookBuddy until v0.0.27. Names in storage (`bookbuddy-state`, `bookbuddy::…`) stay, or readers would lose their books, and `.bookbuddy` files still open (`BOOK_FILES` in `lib/file-types.ts`). The Android app ID is `app.castatlas`. `npm run brand` draws the mark into every icon and splash screen; `components/BrandIcon.tsx` is the same mark in one color.
 
 ### Updates of the Android app
 
@@ -112,6 +116,8 @@ The Library tab also offers public-domain books (`lib/public-books.ts`). They co
 Normal use is one new chapter at a time. `lib/next-chapter.ts` works out what the map offers next, `lib/chapter-range.ts` finds the story and leaves out forewords and appendices, and `analyzeTo` in `app/page.tsx` checks for duplicate people every 5 chapters. Everyone carries over from chapter to chapter, so use `Whereabouts.seen`, not presence in a snapshot, to tell who is in a chapter. Save edits through `lib/apply-edit.ts`: the reader may be looking at an earlier chapter.
 
 ### Entity reconciliation
+
+The model proposes merges every few chapters, and `possibleMerges` in `lib/reconcile.ts` refuses the impossible ones: a room with its building, rooms of two buildings, Mr. with Mrs. New names come from `lib/unproven-names.ts`: people listed together aren't each other's nicknames, and people are called what the chapter mostly calls them.
 
 `lib/reconcile.ts` detects duplicate entities (exact match, substring, Levenshtein distance <= 2) and proposes merges/splits. Accepted edits propagate retroactively across all historical snapshots via `lib/propagate-edit.ts`.
 

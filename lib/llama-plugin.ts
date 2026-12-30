@@ -1,7 +1,7 @@
 /**
  * Capacitor plugin interface for on-device llama.cpp inference.
  * The native implementation lives in the Android project at:
- *   android/app/src/main/java/com/chaptercompanion/app/LlamaPlugin.kt
+ *   android/app/src/main/java/app/castatlas/LlamaPlugin.kt
  */
 
 import { registerPlugin } from '@capacitor/core';

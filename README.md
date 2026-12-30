@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://alex-potter.github.io/bookbuddy/">
-    <img src="docs/brand/banner-light.svg" alt="BookBuddy — a spoiler-safe reader's companion" width="100%" />
+  <a href="https://alex-potter.github.io/cast-atlas/">
+    <img src="docs/brand/banner-light.svg" alt="Cast Atlas — know where everyone is in your book" width="100%" />
   </a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c19024?style=flat&labelColor=2c2319" alt="MIT License"></a>
-  <a href="https://alex-potter.github.io/bookbuddy/"><img src="https://img.shields.io/badge/demo-live-4f7579?style=flat&labelColor=2c2319" alt="Live demo"></a>
+  <a href="https://alex-potter.github.io/cast-atlas/"><img src="https://img.shields.io/badge/demo-live-4f7579?style=flat&labelColor=2c2319" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/PWA-ready-b5542b?style=flat&labelColor=2c2319" alt="PWA ready">
   <img src="https://img.shields.io/badge/Android-APK-c19024?style=flat&labelColor=2c2319&logo=android&logoColor=faf5e8" alt="Android APK">
 </p>
@@ -15,7 +15,7 @@
 
 ## What it does
 
-Drop in an EPUB, tell BookBuddy how far you've read, and it builds a living dashboard around the book — bounded strictly by what you've actually read.
+Drop in an EPUB, tell Cast Atlas how far you've read, and it builds a living dashboard around the book — bounded strictly by what you've actually read.
 
 - **Characters** — relationships, status, current location, recent events
 - **Map** — see where every character is, chapter by chapter, on a zoomable map built from the text
@@ -30,9 +30,9 @@ Anti-spoiler is a first-class concern. The EPUB is parsed in your browser, only 
 
 ## Try it without an EPUB
 
-The fastest way to see BookBuddy in action is to open a book someone else has already analyzed.
+The fastest way to see Cast Atlas in action is to open a book someone else has already analyzed.
 
-**[Open the live app →](https://alex-potter.github.io/bookbuddy/)**
+**[Open the live app →](https://alex-potter.github.io/cast-atlas/)**
 
 On the start screen, switch to the **Library** tab. Pick any title — it loads in seconds with the full analysis baked in. Step through the chapters; the dashboard rewinds and fast-forwards with you, no AI key required.
 
@@ -46,13 +46,13 @@ Five steps. The first three you do once; the fourth runs in the background.
 
 ### 1. Open your book
 
-On the start screen, tap to choose a file. BookBuddy reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
+On the start screen, tap to choose a file. Cast Atlas reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
 
 No book at hand? The **Library** tab finds public-domain classics from [Standard Ebooks](https://standardebooks.org/) and opens them with one tap. Files from [Project Gutenberg](https://www.gutenberg.org/) work too.
 
 ### 2. Define the book's structure
 
-The first time BookBuddy opens an EPUB, it shows you the **Book Structure Editor**. EPUBs are messy — every publisher slices them differently — so you tell BookBuddy:
+The first time Cast Atlas opens an EPUB, it shows you the **Book Structure Editor**. EPUBs are messy — every publisher slices them differently — so you tell Cast Atlas:
 
 - Which entries are real **story** chapters
 - Which are **front-matter** (cover, copyright, table of contents) or **back-matter** (acknowledgements, appendices, ads)
@@ -101,7 +101,7 @@ Finished a book? Share the analysis so other readers can skip steps 1–3.
 3. Download the generated ZIP and drop it onto the GitHub issue that auto-opens
 4. A maintainer turns the issue into a pull request
 
-Behind the scenes, BookBuddy generates a `.bookbuddy` file: pure JSON with only the analysis (characters, locations, arcs, snapshots), written in the model's own words. It contains **none of the book's text**.
+Behind the scenes, Cast Atlas generates a `.castatlas` file: pure JSON with only the analysis (characters, locations, arcs, snapshots), written in the model's own words. It contains **none of the book's text**.
 
 ---
 
@@ -125,17 +125,17 @@ The Android build ships a native llama.cpp module. Pick a model in Settings, it 
 
 ### Web / PWA
 
-The [live site](https://alex-potter.github.io/bookbuddy/) is a full Progressive Web App. Most browsers will offer to install it directly to your home screen / app launcher — works on desktop, Android, and iOS.
+The [live site](https://alex-potter.github.io/cast-atlas/) is a full Progressive Web App. Most browsers will offer to install it directly to your home screen / app launcher — works on desktop, Android, and iOS.
 
 ### Android APK (sideload)
 
-Prebuilt APKs are published on the [**Releases page**](https://github.com/alex-potter/bookbuddy/releases). Each release attaches `app-release.apk` — grab the one from the [latest release](https://github.com/alex-potter/bookbuddy/releases/latest) and install it manually:
+Prebuilt APKs are published on the [**Releases page**](https://github.com/alex-potter/cast-atlas/releases). Each release attaches `app-release.apk` — grab the one from the [latest release](https://github.com/alex-potter/cast-atlas/releases/latest) and install it manually:
 
 1. On your phone, open the release page and download `app-release.apk`
 2. When Android warns about installing from an unknown source, allow it for your browser (**Settings → Apps → *your browser* → Install unknown apps**)
 3. Open the downloaded APK and tap **Install**
 
-From version 0.0.25 the app tells you when there is a new version and installs it when you tap **Update**. The first time, Android asks you to allow BookBuddy to install apps. You can also look yourself under **Settings → Check for updates**.
+From version 0.0.25 the app tells you when there is a new version and installs it when you tap **Update**. The first time, Android asks you to allow Cast Atlas to install apps. You can also look yourself under **Settings → Check for updates**.
 
 The APK ships with the on-device llama.cpp engine bundled, so chat can run fully offline once you download a model in **Settings**. Analyzing chapters needs one of the other providers; Gemini's free tier is the default.
 
@@ -144,8 +144,8 @@ The APK ships with the on-device llama.cpp engine bundled, so chat can run fully
 ## Developer setup
 
 ```bash
-git clone https://github.com/alex-potter/bookbuddy.git
-cd bookbuddy
+git clone https://github.com/alex-potter/cast-atlas.git
+cd cast-atlas
 npm install
 ```
 
@@ -169,7 +169,7 @@ A short architecture tour lives in [CLAUDE.md](CLAUDE.md). The high-level layout
 app/                Next.js App Router (page.tsx is the main UI)
 components/         Dashboard, modals, processing queue, library
 lib/                EPUB parsing, AI clients, snapshot merge logic, IndexedDB storage
-books/              Community-submitted .bookbuddy / .etbook files
+books/              Community-submitted .castatlas files
 android/            Capacitor + native llama.cpp module (git submodule)
 ```
 
@@ -177,7 +177,7 @@ android/            Capacitor + native llama.cpp module (git submodule)
 
 ## Contributing
 
-PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Book submissions go through the in-app flow described above. Bug reports and ideas live in the [issue tracker](https://github.com/alex-potter/bookbuddy/issues).
+PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Book submissions go through the in-app flow described above. Bug reports and ideas live in the [issue tracker](https://github.com/alex-potter/cast-atlas/issues).
 
 ## License
 

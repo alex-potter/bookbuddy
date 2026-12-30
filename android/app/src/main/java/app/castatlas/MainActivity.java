@@ -1,4 +1,4 @@
-package com.chaptercompanion.app;
+package app.castatlas;
 
 import com.getcapacitor.BridgeActivity;
 import android.content.Intent;

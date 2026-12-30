@@ -35,13 +35,13 @@ export default function InstallBanner() {
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 320, damping: 32 }}
           role="dialog"
-          aria-label="Install BookBuddy"
+          aria-label="Install Cast Atlas"
           className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-border bg-paper-raised p-4 shadow-lg"
         >
           {state === 'available' ? (
             <>
               <p className="mb-3 text-sm text-ink">
-                Install BookBuddy — keep your books and reading state on this device.
+                Install Cast Atlas — keep your books and reading state on this device.
               </p>
               <div className="flex gap-2">
                 <button
@@ -61,7 +61,7 @@ export default function InstallBanner() {
           ) : (
             <>
               <p className="mb-3 text-sm text-ink">
-                To install BookBuddy: tap{' '}
+                To install Cast Atlas: tap{' '}
                 <span aria-hidden="true" className="inline-block align-middle">
                   <svg width="16" height="20" viewBox="0 0 16 20" fill="none" className="inline">
                     <path

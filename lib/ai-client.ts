@@ -137,7 +137,7 @@ export async function diagnoseOllamaConnection(baseUrl: string): Promise<OllamaD
   }
 }
 
-/** Look up the context size BookBuddy will use for an Ollama model. Null if the model can't be queried. */
+/** Look up the context size Cast Atlas will use for an Ollama model. Null if the model can't be queried. */
 export async function detectOllamaContextWindow(baseUrl: string, model: string): Promise<number | null> {
   try {
     const res = await fetch(`${ollamaRoot(baseUrl)}/api/show`, {

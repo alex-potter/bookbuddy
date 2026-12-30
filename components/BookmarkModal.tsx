@@ -3,7 +3,7 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { Fragment, useEffect, useRef } from 'react';
 import { normalizeTitle } from '@/lib/normalize-title';
-import BookBuddyIcon from '@/components/BookBuddyIcon';
+import BrandIcon from '@/components/BrandIcon';
 import type { EbookChapter } from '@/types';
 
 interface Props {
@@ -57,7 +57,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
                 : 'text-ink-soft hover:bg-paper-dark'
             }`}
           >
-            <BookBuddyIcon className="w-5 h-5 flex-shrink-0 text-rust" />
+            <BrandIcon className="w-5 h-5 flex-shrink-0 text-rust" />
             I haven&apos;t started yet
           </button>
           {mode === 'import' && onShowAll && (

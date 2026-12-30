@@ -1,6 +1,6 @@
 # Accuracy test
 
-Runs BookBuddy's real analysis on 13 public-domain chapters and scores the result against a hand-labelled answer key.
+Runs Cast Atlas's real analysis on 13 public-domain chapters and scores the result against a hand-labelled answer key.
 
 ```bash
 npm run eval -- --model qwen3.5:4b                       # all books, Ollama

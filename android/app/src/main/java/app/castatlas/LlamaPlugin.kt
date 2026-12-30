@@ -1,4 +1,4 @@
-package com.chaptercompanion.app
+package app.castatlas
 
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin

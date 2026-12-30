@@ -16,7 +16,7 @@ export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
   return (
     <section aria-labelledby="install-first" className="mx-auto mb-6 max-w-sm rounded-2xl border border-rust/40 bg-paper-raised p-4">
       <div className="flex items-start justify-between gap-2">
-        <h2 id="install-first" className="pt-2.5 text-base font-semibold text-ink">Add BookBuddy to your Home Screen first</h2>
+        <h2 id="install-first" className="pt-2.5 text-base font-semibold text-ink">Add Cast Atlas to your Home Screen first</h2>
         <button onClick={() => { localStorage.setItem(KEY, '1'); setShow(false); }} aria-label="Dismiss" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
       </div>
       <ol className="my-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink marker:text-ink-dim">
@@ -26,7 +26,7 @@ export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
           {' '}in Safari. If you don’t see it, tap ••• first.
         </li>
         <li>Choose <strong>Add to Home Screen</strong>.</li>
-        <li>Open BookBuddy from there.</li>
+        <li>Open Cast Atlas from there.</li>
       </ol>
       <p className="text-[13px] leading-relaxed text-ink-soft">
         {hasBooks

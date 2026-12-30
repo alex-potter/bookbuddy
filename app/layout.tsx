@@ -20,10 +20,10 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const IS_CAPACITOR = process.env.NEXT_PUBLIC_CAPACITOR === 'true';
 
 export const metadata: Metadata = {
-  title: 'BookBuddy',
+  title: 'Cast Atlas',
   description: 'Track characters as you read your ebook — spoiler-free.',
   ...(IS_CAPACITOR ? {} : { manifest: `${BASE}/manifest.json` }),
-  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'BookBuddy' },
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'Cast Atlas' },
   icons: {
     icon: [
       { url: BASE + '/icons/favicon.ico', sizes: '48x48' },

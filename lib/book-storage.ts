@@ -10,6 +10,7 @@
 import { shareUnchanged } from './share-unchanged';
 import type { StoredBookState, SavedBookEntry } from '@/types';
 
+// The app was called BookBuddy. Storage keeps that name everywhere, or readers would lose their books.
 const DB_NAME = 'bookbuddy-state';
 const DB_VERSION = 2;
 const STATE_STORE = 'book-state';

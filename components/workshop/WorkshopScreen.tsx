@@ -3,7 +3,7 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import { BOOK_TYPES } from '@/lib/book-parser';
-import { useAccept } from '@/lib/file-types';
+import { BOOK_FILES, useAccept } from '@/lib/file-types';
 import type { AnalysisResult, EbookChapter, ParsedEbook, QueueJob, Snapshot, StoredBookState, BookContainer, BookFilter } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import ChapterSelector from '@/components/ChapterSelector';
@@ -214,7 +214,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
   onDeleteBook: (title: string, author: string) => void;
   onImportFile: (file: File) => void;
 }) {
-  const types = useAccept(`${BOOK_TYPES},.bookbuddy`);
+  const types = useAccept(`${BOOK_TYPES},${BOOK_FILES}`);
   const [search, setSearch] = useState('');
   const filtered = savedBooks.filter((b) =>
     !search || b.title.toLowerCase().includes(search.toLowerCase()) || b.author.toLowerCase().includes(search.toLowerCase())
