@@ -14,6 +14,7 @@ import { askForMissing,
   extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
+import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { checkPlaces, clearStops, finishStops, formatPlaces } from './place-tree';
@@ -22,7 +23,7 @@ import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { formatArcContext, formatCharContext, selectContextForText } from './retrieve-context';
 import { verifyFacts, type Claim } from './claims';
-import { DELTA_JSON, FULL_JSON } from './analysis-schemas';
+import { ARCS_JSON, DELTA_JSON, FULL_JSON } from './analysis-schemas';
 import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
@@ -431,6 +432,7 @@ export async function analyzeChapterClient(
     const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
     grounded.updatedCharacters = updated;
     const characters = updated.filter((c) => !talkedAbout.has(c.name));
+    for (const c of characters) present.add(c.name);
     const locations = grounded.updatedLocations ?? [];
     onEvent?.({
       summary: grounded.summary ?? '',
@@ -444,6 +446,7 @@ export async function analyzeChapterClient(
     });
     return mergeDelta(base, grounded);
   };
+  const present = new Set<string>();
   const updatePrompt = (known: AnalysisResult, chunkText: string, text: string) => {
     const { fullBlock, sketchBlock } = formatCharContext(
       selectContextForText('character', known.characters, chunkText, entityBudget),
@@ -489,6 +492,16 @@ export async function analyzeChapterClient(
       }
     }
     accumulated = merge(known, delta, chunk);
+  }
+  const loose = peopleWithoutArc(accumulated!, present);
+  if (loose.length) {
+    try {
+      const { updatedArcs } = parseAnalysisReply(await callAi(settings, arcPrompt(chapter.title, accumulated!.summary, loose, accumulated!.arcs ?? []), SYSTEM_PROMPT, { maxTokens: 2048, json: ARCS_JSON })) as ChapterDelta;
+      const names = new Set(accumulated!.characters.map((c) => c.name));
+      accumulated = mergeDelta(accumulated!, { updatedArcs: updatedArcs?.map((a) => ({ ...a, characters: (a.characters ?? []).filter((n) => names.has(n)) })).filter((a) => a.name && a.characters.length) });
+    } catch (err) {
+      console.warn('[analyze] No storylines for the new people:', err);
+    }
   }
   if (!settings.verifyFacts) return finishStops(accumulated!);
   return finishStops((await verifyFactsClient(accumulated!, previousResult, chapter.text)).result);

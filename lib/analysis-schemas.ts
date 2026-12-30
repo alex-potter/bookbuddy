@@ -53,6 +53,7 @@ export const groupsJson = (field: string, names: string[]) =>
   obj({ [field]: list(obj({ name: str, children: list(oneOf(...names)), summary: str })) });
 
 export const FULL_JSON = obj({ characters: list(character), locations: list(location), arcs: list(arc), summary: str });
+export const ARCS_JSON = obj({ updatedArcs: list(arc) });
 export const DELTA_JSON = obj({
   updatedCharacters: list(character),
   updatedLocations: list(location),

@@ -108,6 +108,8 @@ export interface Section {
   href: string;
   head?: string;
   continues?: boolean;
+  /** Comes after a cover that the table of contents names, so it starts something new. */
+  opens?: boolean;
 }
 
 const join = (a: Section, b: Section): Section => ({ ...a, text: `${a.text}\n\n${b.text}` });
@@ -131,7 +133,7 @@ export function tidySections(sections: Section[]): Section[] {
   const joined: Section[] = [];
   sections.forEach((s, i) => {
     const last = joined[joined.length - 1];
-    const belongs = last && !s.title && (
+    const belongs = last && !s.title && !s.opens && (
       s.continues
       || (fits(last, s, HUGE) && splitFrom(s) !== undefined && splitFrom(s) === splitFrom(last))
       // In a book that names its chapters, an unnamed file carries on the chapter before it.

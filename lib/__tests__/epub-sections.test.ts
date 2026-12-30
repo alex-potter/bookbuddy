@@ -120,4 +120,17 @@ describe('chapters from an EPUB', () => {
     expect(chapters.find((c) => c.title === '1: Blue')).toMatchObject({ bookIndex: 2 });
     expect(chapters[0].bookIndex).toBeUndefined();
   });
+
+  it('tells apart books in one collection whose files have the same names', async () => {
+    const story = (dir: string) => [
+      { name: `${dir}/cover`, html: '<img src="c.jpg"/>' },
+      ...[1, 2, 3, 4].map((n) => ({ name: `${dir}/part${n}`, html: prose(1500, dir) })),
+    ];
+    const entry = (label: string, dir: string, count: number) => `<navPoint><navLabel><text>${label}</text></navLabel><content src="${dir}/cover.html"/>${
+      Array.from({ length: count }, (_, i) => `<navPoint><navLabel><text>${dir}: ${i + 1}</text></navLabel><content src="${dir}/part${i + 1}.html"/></navPoint>`).join('')}</navPoint>`;
+    const chapters = await book([...story('one'), ...story('two'), ...story('three')], entry('The First', 'one', 4) + entry('A Novella', 'two', 0) + entry('The Last', 'three', 4));
+    expect(chapters.books).toEqual(['The First', 'A Novella', 'The Last']);
+    expect(chapters.filter((c) => c.bookIndex === 2).map((c) => c.title)).toEqual(['three: 1', 'three: 2', 'three: 3', 'three: 4']);
+    expect(chapters.every((c) => c.text.startsWith(['one', 'two', 'three'][c.bookIndex!]))).toBe(true);
+  });
 });

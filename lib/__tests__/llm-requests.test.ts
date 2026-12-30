@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  ContextOverflowError, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ProviderUnavailableError, resolveGeminiModel, withRetry, type MinimalResponse,
+  ContextOverflowError, DEFAULT_GEMINI_MODEL, freeRequestsReturn, geminiChat, ollamaChat, ProviderUnavailableError, resolveGeminiModel, withRetry, type MinimalResponse,
 } from '../llm-requests';
 
 type Sent = { url: string; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -121,5 +121,13 @@ describe('withRetry', () => {
     const { sent, result } = await run([400, {}]);
     expect(sent).toHaveLength(1);
     expect(result).toMatchObject({ status: 400 });
+  });
+});
+
+describe('freeRequestsReturn', () => {
+  it('gives midnight Pacific, in summer and winter', () => {
+    const local = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    expect(freeRequestsReturn(new Date('2026-12-30T20:15:00Z'))).toBe(local('2026-12-31T08:00:00Z'));
+    expect(freeRequestsReturn(new Date('2026-07-01T06:59:00Z'))).toBe(local('2026-07-01T07:00:00Z'));
   });
 });

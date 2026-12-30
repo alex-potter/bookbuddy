@@ -9,6 +9,7 @@ import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
+import { listenForWaits } from '@/lib/llm-requests';
 import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
@@ -375,6 +376,30 @@ export default function Home() {
   const analyzeCancelRef = useRef(false);
 
   const [queue, setQueue] = useState<QueueJob[]>([]);
+  const [waiting, setWaiting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const working = analyzing || rebuilding || queue.some((j) => j.status === 'running');
+  // A phone that locks its screen pauses the app, and the chapter with it.
+  useEffect(() => {
+    if (!working) return;
+    let lock: WakeLockSentinel | undefined;
+    let done = false;
+    const hold = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock?.request('screen').then((l) => { if (done) void l.release(); else lock = l; }, () => { /* low battery, or not supported */ });
+    };
+    hold();
+    document.addEventListener('visibilitychange', hold); // the lock is lost whenever the app is left
+    const quiet = listenForWaits((ms) => setWaiting(ms > 0));
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', hold);
+      void lock?.release();
+      quiet();
+      setWaiting(false);
+      setStopping(false);
+    };
+  }, [working]);
   const queueCancelRef = useRef(false);
   const queueRunningRef = useRef(false);
   // Stable ref to the active book so the queue processor doesn't capture a stale closure
@@ -2040,33 +2065,25 @@ export default function Home() {
           <p className="mb-3 text-[13px] text-ink-soft">Your new book will open when this finishes.</p>
         )}
         {(analyzing || rebuilding) && rebuildProgress && (
-          <div className={`mb-4 rounded-xl border px-4 py-3 ${rebuilding ? 'border-teal/20 bg-teal/5' : 'border-rust/20 bg-rust/5'}`}>
+          <div role="status" className="mb-3 rounded-xl border border-border bg-paper-raised pl-4 pr-1 pt-1">
             <div className="flex items-center gap-3">
-              <div className={`w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin flex-shrink-0 ${rebuilding ? 'border-teal' : 'border-rust'}`} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-ink truncate">
-                    {rebuilding ? 'Rebuilding' : 'Analyzing'} · {rebuildProgress.current}/{rebuildProgress.total}
-                    {rebuildProgress.chapterTitle && (
-                      <span className="ml-2 font-normal text-ink-soft">
-                        {rebuildProgress.chapterTitle}
-                      </span>
-                    )}
-                  </p>
-                  <button
-                    onClick={() => { if (rebuilding) rebuildCancelRef.current = true; else analyzeCancelRef.current = true; }}
-                    className="flex-shrink-0 text-xs text-ink-dim hover:text-danger transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="mt-2 w-full bg-paper-dark rounded-full h-0.5">
-                  <div
-                    className={`h-0.5 rounded-full transition-all duration-300 ${rebuilding ? 'bg-teal' : 'bg-rust'}`}
-                    style={{ width: `${(rebuildProgress.current / rebuildProgress.total) * 100}%` }}
-                  />
-                </div>
+              <span className="h-3.5 w-3.5 flex-shrink-0 animate-spin rounded-full border-2 border-rust border-t-transparent" />
+              <div className="min-w-0 flex-1 py-1.5">
+                <p className="truncate text-sm font-medium text-ink">{rebuildProgress.chapterTitle ? normalizeTitle(rebuildProgress.chapterTitle) : 'Reading…'}</p>
+                <p className="text-xs text-ink-soft">
+                  {waiting ? 'The AI is busy. Trying again in a moment…' : rebuildProgress.total > 1 ? `Reading chapter ${rebuildProgress.current} of ${rebuildProgress.total}. Keep the app open.` : 'Reading this chapter. Keep the app open.'}
+                </p>
               </div>
+              <button
+                onClick={() => { if (rebuilding) rebuildCancelRef.current = true; else analyzeCancelRef.current = true; setStopping(true); }}
+                disabled={stopping}
+                className="min-h-11 flex-shrink-0 px-3 text-[13px] text-ink-soft disabled:opacity-60"
+              >
+                {stopping ? 'Stopping…' : 'Stop'}
+              </button>
+            </div>
+            <div className="-ml-4 -mr-1 mt-1 h-1 overflow-hidden rounded-b-xl bg-paper-dark">
+              <div className="h-full bg-rust transition-all duration-300" style={{ width: `${((rebuildProgress.current - 0.5) / rebuildProgress.total) * 100}%` }} />
             </div>
           </div>
         )}

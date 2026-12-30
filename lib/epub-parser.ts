@@ -51,10 +51,14 @@ async function readEpub(file: File): Promise<ParsedEbook> {
   const spineMatches = [...opfXml.matchAll(/<itemref\s[^>]*idref="([^"]+)"[^>]*\/?>/gi)];
 
   // 3. Build a title map from NCX or EPUB3 nav before processing chapters
-  const toc = await readToc(zip, opfDir, opfXml);
+  const entriesFor = byPath(await readToc(zip, opfDir, opfXml));
 
   // 4. Extract chapter text in spine order
   const sections: Section[] = [];
+  // Covers and other pages without text are skipped. A book's contents entry often points to
+  // its cover, so remember which file came after each one.
+  const after = new Map<string, string>();
+  let blank: string[] = [];
 
   for (const spineMatch of spineMatches) {
     const itemId = spineMatch[1];
@@ -74,7 +78,9 @@ async function readEpub(file: File): Promise<ParsedEbook> {
     }
     if (!html) continue;
 
-    const entries = toc.get(href.split('/').pop()!) ?? [];
+    const path = pathFrom(opfPath, href);
+    const count = sections.length;
+    const entries = entriesFor(path) ?? [];
     splitFile(html, entries).forEach((piece, i, pieces) => {
       const text = extractText(piece.html).trim();
       if (text.length < 100) return; // skip nav/toc/empty files
@@ -88,8 +94,11 @@ async function readEpub(file: File): Promise<ParsedEbook> {
         href: candidates[0],
         head: piece.html.slice(0, 1024),
         continues: piece.continues,
+        opens: i === 0 && blank.some((b) => entriesFor(b)?.length),
       });
     });
+    if (sections.length === count) blank.push(path);
+    else { for (const b of blank) after.set(b, path); blank = []; }
   }
 
   const chapters = tidySections(sections).map((s, order) => {
@@ -109,7 +118,7 @@ async function readEpub(file: File): Promise<ParsedEbook> {
   }
 
   // 5. Detect omnibus structure (NCX hierarchy or title patterns)
-  const bookMap = await detectOmnibusStructure(zip, opfDir, opfXml, chapters);
+  const bookMap = await detectOmnibusStructure(zip, opfDir, opfXml, chapters, after);
   const books: string[] = [];
   if (bookMap.size > 0) {
     for (const ch of chapters) {
@@ -188,7 +197,7 @@ const notProse = (title: string) => (/^\p{Ll}|\w{2}[.,;:]["”’']?$/u.test(tit
 function dropFakeBooks(chapters: EbookChapter[], books: string[]): void {
   if (!books.length) return;
   const sizes = books.map((_, i) => chapters.filter((c) => c.bookIndex === i).reduce((n, c) => n + countWords(c.text), 0));
-  const kept = books.map((_, i) => i).filter((i) => sizes[i] >= 10_000);
+  const kept = books.map((_, i) => i).filter((i) => sizes[i] >= 3_000 && !NOT_STORY.test(books[i])); // a novella counts
   // One book left is just a book.
   const real = kept.length > 1 ? kept : [];
   for (const ch of chapters) {
@@ -226,12 +235,35 @@ function roman(n: number): string {
 
 type ZipLike = { file: (name: string) => ({ async: (type: 'text') => Promise<string> } | null) };
 
-/** Entries of the EPUB3 nav, or else the NCX, by the name of the file they point into. */
+/** Where a link in one file of the EPUB leads, as a path from its top. */
+function pathFrom(file: string, href: string): string {
+  const parts = file.split('/').slice(0, -1);
+  let link = href.split('#')[0];
+  try { link = decodeURIComponent(link); } catch { /* a stray % */ }
+  for (const part of link.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  }
+  return parts.join('/');
+}
+
+/**
+ * Look things up by path. Some files link to the wrong folder, so the bare name
+ * will do too, unless several files share it, as in a collection of several books.
+ */
+function byPath<T>(items: Map<string, T>): (path: string) => T | undefined {
+  const nameOf = (path: string) => path.split('/').pop()!;
+  const byName = new Map<string, T | undefined>();
+  for (const [path, item] of items) byName.set(nameOf(path), byName.has(nameOf(path)) ? undefined : item);
+  return (path) => items.get(path) ?? byName.get(nameOf(path));
+}
+
+/** Entries of the EPUB3 nav, or else the NCX, by the path of the file they point into. */
 async function readToc(zip: ZipLike, opfDir: string, opfXml: string): Promise<Map<string, TocEntry[]>> {
   const result = new Map<string, TocEntry[]>();
-  const add = (label: string, src: string) => {
+  const add = (from: string, label: string, src: string) => {
     const [path, fragment] = src.trim().split('#');
-    const file = path.split('/').pop()!;
+    const file = path && pathFrom(from, path);
     if (label && file) result.set(file, [...(result.get(file) ?? []), { label, fragment: fragment || undefined }]);
   };
 
@@ -239,11 +271,12 @@ async function readToc(zip: ZipLike, opfDir: string, opfXml: string): Promise<Ma
     opfXml.match(/<item[^>]+properties="[^"]*nav[^"]*"[^>]+href="([^"]+)"/i) ||
     opfXml.match(/<item[^>]+href="([^"]+)"[^>]+properties="[^"]*nav[^"]*"/i);
   if (navMatch) {
-    const navHtml = await zip.file(opfDir + navMatch[1])?.async('text');
+    const navPath = opfDir + navMatch[1];
+    const navHtml = await zip.file(navPath)?.async('text');
     if (navHtml) {
       // Parse <nav epub:type="toc"> … <a href="…">Title</a> …
       const tocSection = navHtml.match(/<nav[^>]*epub:type="toc"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] ?? navHtml;
-      for (const m of tocSection.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) add(extractText(m[2]).trim(), m[1]);
+      for (const m of tocSection.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) add(navPath, extractText(m[2]).trim(), m[1]);
       if (result.size > 0) return result;
     }
   }
@@ -252,7 +285,7 @@ async function readToc(zip: ZipLike, opfDir: string, opfXml: string): Promise<Ma
     opfXml.match(/<item[^>]+media-type="application\/x-dtbncx\+xml"[^>]+href="([^"]+)"/i) ||
     opfXml.match(/<item[^>]+href="([^"]+)"[^>]+media-type="application\/x-dtbncx\+xml"/i);
   const ncxXml = ncxMatch && await zip.file(opfDir + ncxMatch[1])?.async('text');
-  if (ncxXml) for (const item of parseNcxItems(ncxXml)) add(item.label.trim(), item.fragment ? `${item.src}#${item.fragment}` : item.src);
+  if (ncxXml) for (const item of parseNcxItems(ncxXml)) add(opfDir + ncxMatch![1], item.label.trim(), item.fragment ? `${item.src}#${item.fragment}` : item.src);
   return result;
 }
 
@@ -284,9 +317,10 @@ async function detectOmnibusStructure(
   opfDir: string,
   opfXml: string,
   chapters: Array<EbookChapter & { _href: string }>,
+  after: Map<string, string>,
 ): Promise<Map<string, { bookIndex: number; bookTitle: string }>> {
   // Try NCX first (EPUB2)
-  const ncxResult = await tryNcxDetection(zip, opfDir, opfXml, chapters);
+  const ncxResult = await tryNcxDetection(zip, opfDir, opfXml, chapters, after);
   if (ncxResult.size > 0) return ncxResult;
 
   // Fall back to chapter title pattern matching
@@ -356,6 +390,7 @@ async function tryNcxDetection(
   opfDir: string,
   opfXml: string,
   chapters: Array<EbookChapter & { _href: string }>,
+  after: Map<string, string>,
 ): Promise<Map<string, { bookIndex: number; bookTitle: string }>> {
   const empty = new Map<string, { bookIndex: number; bookTitle: string }>();
 
@@ -377,15 +412,11 @@ async function tryNcxDetection(
   // Require at least 2 top-level groups, each containing at least 2 children
   if (depth1Items.length < 2 || depth2Items.length < depth1Items.length * 2) return empty;
 
-  // Build a lookup: basename of src → chapter id
-  const hrefToId = new Map<string, string>();
-  for (const ch of chapters) {
-    const basename = ch._href.split('/').pop()!;
-    // A file cut into several chapters is known by its first.
-    if (hrefToId.has(basename)) continue;
-    hrefToId.set(basename, ch.id);
-    hrefToId.set(ch._href, ch.id);
-  }
+  // A file cut into several chapters is known by its first.
+  const ids = new Map<string, string>();
+  for (const ch of chapters) if (!ids.has(pathFrom('', ch._href))) ids.set(pathFrom('', ch._href), ch.id);
+  for (const [blank, next] of after) if (!ids.has(blank) && ids.has(next)) ids.set(blank, ids.get(next)!);
+  const chapterFor = byPath(ids);
 
   const result = new Map<string, { bookIndex: number; bookTitle: string }>();
   let bookIndex = 0;
@@ -397,10 +428,10 @@ async function tryNcxDetection(
       currentBookTitle = item.label;
       currentBookIndex = bookIndex++;
       // Map the depth-1 entry's own content file (title page) to this book
-      const id = hrefToId.get(item.src) ?? hrefToId.get(item.src.split('/').pop()!);
+      const id = chapterFor(pathFrom(ncxPath, item.src));
       if (id) result.set(id, { bookIndex: currentBookIndex, bookTitle: currentBookTitle });
     } else if (item.depth === 2) {
-      const id = hrefToId.get(item.src) ?? hrefToId.get(item.src.split('/').pop()!);
+      const id = chapterFor(pathFrom(ncxPath, item.src));
       if (id) result.set(id, { bookIndex: currentBookIndex, bookTitle: currentBookTitle });
     }
   }

@@ -39,6 +39,21 @@ export type PostJson = (url: string, body: unknown) => Promise<MinimalResponse>;
 /** The provider stayed overloaded, or its quota ran out. Already retried, so callers shouldn't retry again. */
 export class ProviderUnavailableError extends Error {}
 
+/** Told how long a retry is waiting, and 0 when it goes ahead, so the screen doesn't look frozen. */
+let onWait: ((ms: number) => void) | undefined;
+export function listenForWaits(listener: (ms: number) => void): () => void {
+  onWait = listener;
+  return () => { if (onWait === listener) onWait = undefined; };
+}
+
+/** Gemini's daily limits reset at midnight Pacific time. This gives that moment on the reader's clock. */
+export function freeRequestsReturn(now = new Date()): string {
+  const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(now).filter((p) => p.type !== 'literal').map((p) => Number(p.value));
+  const reset = new Date(now.getTime() + (24 * 60 - h * 60 - m) * 60_000);
+  return reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
 const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000]; // outlasts a per-minute limit
 const MAX_WAIT_MS = 120_000;
 const MAX_LOST_REQUESTS = 2; // resends after a hang or dropped connection
@@ -79,6 +94,9 @@ export function withRetry(post: PostJson, wait = (ms: number) => new Promise<voi
       const asked = requestedWaitMs(res, detail);
       console.warn(`[llm] Provider returned ${res.status}: ${detail.slice(0, 1000)}`);
       if (res.status === 429 && (/PerDay|per day|daily|quota_exceeded/i.test(detail) || asked > MAX_WAIT_MS)) {
+        if (/free_?tier/i.test(detail)) {
+          throw new ProviderUnavailableError(`You’ve used today’s free Gemini requests. You get new ones at ${freeRequestsReturn()}. Everything read so far is saved.`);
+        }
         throw new ProviderUnavailableError(`The AI provider's quota is used up for now. Try again later, or switch model or provider in Settings. (error ${res.status})`);
       }
       // A 500 can be a permanent fault, so give up on it sooner.
@@ -87,7 +105,9 @@ export function withRetry(post: PostJson, wait = (ms: number) => new Promise<voi
       }
       const ms = Math.max(asked, RETRY_DELAYS_MS[attempt]) + Math.random() * 1000;
       console.warn(`[llm] Retrying in ${Math.round(ms / 1000)}s`);
+      onWait?.(ms);
       await wait(ms);
+      onWait?.(0);
     }
   };
 }
