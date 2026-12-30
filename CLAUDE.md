@@ -55,7 +55,7 @@ Each location has a `size` (cosmos, world, region, settlement, district, site, r
 
 ### Character map
 
-The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into circles inside circles plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one circle per position. `useMapCamera.ts` has the gestures and animation loop. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
+The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. `useMapCamera.ts` has the gestures and animation loop. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
 
 ### Entity reconciliation
 

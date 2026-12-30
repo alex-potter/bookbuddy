@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { Circle } from '@/lib/place-layout';
+import type { Box } from '@/lib/place-layout';
 
-/** Map point at the middle of the screen, and pixels per map unit. */
-export interface Camera { x: number; y: number; k: number }
+/**
+ * Map point at the middle of the screen, and pixels per map unit across. Down the
+ * screen it is `k * tall`: boxes aren't real geography, so the view may stretch
+ * them to fill the screen with whatever it is showing.
+ */
+export interface Camera { x: number; y: number; k: number; tall: number }
 
 const FLY_MS = 650;
+/** Height of the buttons over the top of the map. */
+export const TOP_BAR = 50;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,8 +19,9 @@ function flight(from: Camera, to: Camera, view: number): (t: number) => Camera {
   const w0 = view / from.k, w1 = view / to.k;
   const dx = to.x - from.x, dy = to.y - from.y;
   const d = Math.hypot(dx, dy);
+  const tall = (t: number) => from.tall * (to.tall / from.tall) ** t;
   const rho = 1.3, rho2 = rho * rho;
-  if (d < 1e-6 * w0 || d < 0.01) return (t) => ({ x: from.x + dx * t, y: from.y + dy * t, k: from.k * (to.k / from.k) ** t });
+  if (d < 1e-6 * w0 || d < 0.01) return (t) => ({ x: from.x + dx * t, y: from.y + dy * t, k: from.k * (to.k / from.k) ** t, tall: tall(t) });
   const b0 = (w1 * w1 - w0 * w0 + rho2 * rho2 * d * d) / (2 * w0 * rho2 * d);
   const b1 = (w1 * w1 - w0 * w0 - rho2 * rho2 * d * d) / (2 * w1 * rho2 * d);
   const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
@@ -23,7 +30,7 @@ function flight(from: Camera, to: Camera, view: number): (t: number) => Camera {
     if (t >= 1) return to;
     const s = t * S;
     const u = (w0 / (rho2 * d)) * (Math.cosh(r0) * Math.tanh(rho * s + r0) - Math.sinh(r0));
-    return { x: from.x + u * dx, y: from.y + u * dy, k: (view * Math.cosh(rho * s + r0)) / (w0 * Math.cosh(r0)) };
+    return { x: from.x + u * dx, y: from.y + u * dy, k: (view * Math.cosh(rho * s + r0)) / (w0 * Math.cosh(r0)), tall: tall(t) };
   };
 }
 
@@ -41,7 +48,7 @@ export function useMapCamera(
 ) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [, redraw] = useState(0);
-  const camera = useRef<Camera>({ x: 0, y: 0, k: 1 });
+  const camera = useRef<Camera>({ x: 0, y: 0, k: 1, tall: 1 });
   const fly = useRef<{ at: (t: number) => Camera; start: number } | null>(null);
   const raf = useRef(0);
   const last = useRef(0);
@@ -76,10 +83,14 @@ export function useMapCamera(
     wake();
   }, [wake]);
 
-  /** Fit a circle; `fill` is the share of the shorter side it should take up. */
-  const flyToCircle = useCallback((c: Circle, fill = 0.94, instant = false) => {
+  /** Fill the space under the top buttons with a box. `fill` is the share to use, and `shape` a box whose stretch to copy. */
+  const flyToBox = useCallback((b: Box, { fill = 1, instant = false, shape = b }: { fill?: number; instant?: boolean; shape?: Box } = {}) => {
     const { w, h } = live.current.size;
-    if (w) flyTo({ x: c.x, y: c.y, k: (Math.min(w, h) * fill) / (2 * c.r) }, instant);
+    if (!w) return;
+    const across = w - 12, down = h - TOP_BAR - 8;
+    const tall = Math.max(0.4, Math.min(2.5, (down / shape.h) / (across / shape.w)));
+    const k = fill * Math.min(across / b.w, down / (b.h * tall));
+    flyTo({ x: b.x, y: b.y - (TOP_BAR - 6) / 2 / (k * tall), k, tall }, instant);
   }, [flyTo]);
 
   useLayoutEffect(() => {
@@ -107,7 +118,7 @@ export function useMapCamera(
       const c = camera.current;
       const k = Math.max(min, Math.min(max, c.k * factor));
       const ox = px - w / 2, oy = py - h / 2;
-      camera.current = { x: c.x + ox / c.k - ox / k, y: c.y + oy / c.k - oy / k, k };
+      camera.current = { ...c, x: c.x + ox / c.k - ox / k, y: c.y + (oy / c.k - oy / k) / c.tall, k };
     };
     const down = (e: PointerEvent) => {
       if ((e.target as HTMLElement).closest('[data-map-control]')) return;
@@ -129,7 +140,7 @@ export function useMapCamera(
       }
       // With two fingers down, each one's movement shifts the middle by half as much.
       const share = (other ? 0.5 : 1) / camera.current.k;
-      camera.current = { ...camera.current, x: camera.current.x - (now.x - was.x) * share, y: camera.current.y - (now.y - was.y) * share };
+      camera.current = { ...camera.current, x: camera.current.x - (now.x - was.x) * share, y: camera.current.y - ((now.y - was.y) * share) / camera.current.tall };
       fingers.set(e.pointerId, now);
       wake();
     };
@@ -159,5 +170,5 @@ export function useMapCamera(
     };
   }, [ref, wake]);
 
-  return { camera, size, wake, flyTo, flyToCircle };
+  return { camera, size, wake, flyTo, flyToBox };
 }

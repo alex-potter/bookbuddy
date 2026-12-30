@@ -1,5 +1,5 @@
 /**
- * Turns a book's snapshots into a map: circles inside circles, and who is where
+ * Turns a book's snapshots into a map: boxes inside boxes, and who is where
  * in each chapter. Positions are worked out once for all the chapters given, so
  * places stay put while the reader moves between chapters.
  *
@@ -16,13 +16,14 @@ export interface MapNode {
   parent: MapNode | null;
   children: MapNode[];
   /** Where people who are here, but not in any smaller place inside it, stand. */
-  seats: Circle;
+  seats: Box;
   /** Most people here at once, in any chapter. */
   crowd: number;
+  weight: number;
   x: number;
   y: number;
-  r: number;
-  depth: number;
+  w: number;
+  h: number;
 }
 
 export interface Whereabouts {
@@ -47,98 +48,101 @@ export interface CharacterMapData {
   cast: Character[];                  // most important first
 }
 
-export interface Circle { x: number; y: number; r: number }
+/** `x` and `y` are the middle. */
+export interface Box { x: number; y: number; w: number; h: number }
+
+/** Width / height of the map area on a phone. */
+export const PORTRAIT = 0.76;
 
 const UNPLACED = 'Not placed yet';
-const LEAF = 15;
 const key = (s: string) => s.toLowerCase().trim();
 
-// ─── Packing ─────────────────────────────────────────────────────────────────
+// ─── Floor plan ──────────────────────────────────────────────────────────────
 
-/** Smallest circle around the others, near enough. */
-export function enclose(circles: Circle[]): Circle {
-  if (circles.length === 1) return { ...circles[0] };
-  let x = circles.reduce((s, c) => s + c.x, 0) / circles.length;
-  let y = circles.reduce((s, c) => s + c.y, 0) / circles.length;
-  const reach = (c: Circle) => Math.hypot(c.x - x, c.y - y) + c.r;
-  // Keep stepping toward whichever circle sticks out most, a little less each time.
-  for (let i = 1; i <= 200; i++) {
-    const far = circles.reduce((a, b) => (reach(b) > reach(a) ? b : a));
-    x += (far.x - x) / (i + 1);
-    y += (far.y - y) / (i + 1);
-  }
-  return { x, y, r: Math.max(...circles.map(reach)) };
-}
+/** Share of a place's height kept for its name. */
+const HEADER = 0.1;
+const PADDING = 0.02;
 
-/** Place circles close together without overlap, biggest in the middle. `tall` > 1 favours a portrait shape. */
-export function pack(radii: number[], gap: number, tall = 1): Circle[] {
-  const order = radii.map((_, i) => i).sort((a, b) => radii[b] - radii[a] || a - b);
-  const placed: Circle[] = [];
-  const result: Circle[] = [];
-  for (const i of order) {
-    const r = radii[i];
-    let best: Circle | undefined;
-    if (placed.length === 0) best = { x: 0, y: 0, r };
-    else {
-      const candidates: Circle[] = [];
-      for (let a = 0; a < placed.length; a++) {
-        const da = placed[a].r + r + gap;
-        candidates.push({ x: placed[a].x, y: placed[a].y + da, r }, { x: placed[a].x, y: placed[a].y - da, r });
-        for (let b = a + 1; b < placed.length; b++) {
-          // The two spots touching both neighbours.
-          const db = placed[b].r + r + gap;
-          const dx = placed[b].x - placed[a].x, dy = placed[b].y - placed[a].y;
-          const d = Math.hypot(dx, dy);
-          if (d > da + db || d === 0) continue;
-          const along = (da * da - db * db + d * d) / (2 * d);
-          const off = Math.sqrt(Math.max(0, da * da - along * along));
-          for (const s of [1, -1]) {
-            candidates.push({ x: placed[a].x + (dx * along - s * dy * off) / d, y: placed[a].y + (dy * along + s * dx * off) / d, r });
-          }
-        }
-      }
-      const cost = (c: Circle) => Math.hypot(c.x * tall, c.y);
-      candidates.sort((p, q) => cost(p) - cost(q));
-      best = candidates.find((c) => placed.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= p.r + r + gap - 1e-6))!;
+/**
+ * Divide a box between items by weight, filling it completely. Rows are built one
+ * at a time, adding items while that brings them closer to the wanted shape
+ * (a squarified treemap, Bruls et al., but aiming for `aspect` = width / height).
+ */
+export function divide(weights: number[], box: Box, aspect: number): Box[] {
+  const order = weights.map((_, i) => i).sort((a, b) => weights[b] - weights[a] || a - b);
+  const result: Box[] = [];
+  let left = box.x - box.w / 2, top = box.y - box.h / 2, { w, h } = box;
+  let remaining = weights.reduce((a, b) => a + b, 0);
+
+  for (let start = 0; start < order.length;) {
+    const across = w / h > aspect; // cut a column off a wide space, a row off a tall one
+    const plan = (count: number) => {
+      const row = order.slice(start, start + count);
+      const sum = row.reduce((t, i) => t + weights[i], 0);
+      const depth = (across ? w : h) * (sum / remaining);
+      const boxes = row.map((i) => {
+        const length = (across ? h : w) * (weights[i] / sum);
+        return across ? { w: depth, h: length } : { w: length, h: depth };
+      });
+      const worst = Math.max(...boxes.map((b) => Math.max(b.w / b.h / aspect, (b.h / b.w) * aspect)));
+      return { row, sum, depth, boxes, worst };
+    };
+    let best = plan(1);
+    for (let n = 2; start + n <= order.length; n++) {
+      const next = plan(n);
+      if (next.worst > best.worst) break;
+      best = next;
     }
-    placed.push(best);
-    result[i] = best;
+    let along = across ? top : left;
+    best.row.forEach((item, n) => {
+      const b = best.boxes[n];
+      result[item] = { ...b, x: (across ? left : along) + b.w / 2, y: (across ? along : top) + b.h / 2 };
+      along += across ? b.h : b.w;
+    });
+    if (across) { left += best.depth; w -= best.depth; } else { top += best.depth; h -= best.depth; }
+    remaining -= best.sum;
+    start += best.row.length;
   }
   return result;
 }
 
-const seatRadius = (crowd: number) => 9 + 7 * Math.sqrt(crowd);
+const seatWeight = (crowd: number) => (crowd ? 0.6 + 0.4 * crowd : 0);
 
-function layOut(node: MapNode): void {
-  node.children.forEach(layOut);
-  const inner = node.children.map((c) => c.r);
-  if (node.children.length === 0) {
-    node.r = LEAF + (node.crowd ? 7 * Math.sqrt(node.crowd) : 0);
-    node.seats = { x: 0, y: 0, r: node.r };
-    return;
-  }
-  if (node.crowd) inner.push(seatRadius(node.crowd));
-  const circles = pack(inner, 5, node.parent ? 1 : 1.5);
-  const around = enclose(circles);
-  node.children.forEach((c, i) => { c.x = circles[i].x - around.x; c.y = circles[i].y - around.y; });
-  const seat = node.crowd ? circles[circles.length - 1] : { x: around.x, y: around.y, r: LEAF };
-  node.seats = { x: seat.x - around.x, y: seat.y - around.y, r: seat.r };
-  node.r = around.r + 7;
+function weigh(node: MapNode): number {
+  node.weight = node.children.length
+    ? 0.4 + 1.1 * (seatWeight(node.crowd) + node.children.reduce((sum, c) => sum + weigh(c), 0))
+    : 1 + 0.4 * node.crowd;
+  return node.weight;
 }
 
-/** Positions were relative to the parent; make them absolute. */
-function settle(node: MapNode, x: number, y: number): void {
-  node.x += x;
-  node.y += y;
-  node.seats = { ...node.seats, x: node.seats.x + node.x, y: node.seats.y + node.y };
-  node.children.forEach((c) => settle(c, node.x, node.y));
+function layOut(node: MapNode, box: Box, aspect: number): void {
+  Object.assign(node, box);
+  node.seats = box;
+  if (!node.children.length) return;
+  const pad = node.parent ? PADDING * Math.min(box.w, box.h) : 0;
+  const header = node.parent ? HEADER * box.h : 0;
+  let top = box.y - box.h / 2 + header;
+  let h = box.h - header - pad;
+  const w = box.w - 2 * pad;
+  if (node.crowd) {
+    // People here but in no smaller place stand in an open strip under the name.
+    const seat = seatWeight(node.crowd);
+    const strip = h * Math.min(0.5, Math.max(0.16, seat / (seat + node.children.reduce((sum, c) => sum + c.weight, 0))));
+    node.seats = { x: box.x, y: top + strip / 2, w, h: strip };
+    top += strip;
+    h -= strip;
+  }
+  const gap = 0.012 * Math.min(w, h);
+  divide(node.children.map((c) => c.weight), { x: box.x, y: top + h / 2, w, h }, aspect)
+    .forEach((b, i) => layOut(node.children[i], { ...b, w: b.w - 2 * gap, h: b.h - 2 * gap }, aspect));
 }
 
 // ─── Building ────────────────────────────────────────────────────────────────
 
 const IMPORTANCE = { main: 0, secondary: 1, minor: 2 };
 
-export function buildCharacterMap(snapshots: Snapshot[]): CharacterMapData {
+/** `aspect` is the shape of the screen, which every place's box stays as close to as it can. */
+export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): CharacterMapData {
   const sorted = [...snapshots].sort((a, b) => a.index - b.index);
   const latest = sorted[sorted.length - 1]?.result;
   const places = latest?.locations ?? [];
@@ -173,7 +177,7 @@ export function buildCharacterMap(snapshots: Snapshot[]): CharacterMapData {
   };
 
   const blank = (id: string, name: string, place: LocationInfo, parent: MapNode | null): MapNode => ({
-    id, name, place, parent, children: [], crowd: 0, x: 0, y: 0, r: 0, depth: parent ? parent.depth + 1 : 0, seats: { x: 0, y: 0, r: 0 },
+    id, name, place, parent, children: [], crowd: 0, weight: 0, x: 0, y: 0, w: 0, h: 0, seats: { x: 0, y: 0, w: 0, h: 0 },
   });
   const root = blank('', 'Everywhere', { name: 'Everywhere', description: '' }, null);
   const nodes = new Map<string, MapNode>([['', root]]);
@@ -183,7 +187,7 @@ export function buildCharacterMap(snapshots: Snapshot[]): CharacterMapData {
   const isBig = (p: LocationInfo) => isParent.has(key(p.name)) || ['cosmos', 'world', 'region', 'settlement'].includes(p.size ?? '');
   const anyBig = places.some(isBig);
 
-  // A ship gets one circle for each place it has been, and only the current one is shown.
+  // A ship gets one box for each place it has been, and only the current one is shown.
   const nodeFor = (place: LocationInfo, then: LocationInfo[]): MapNode => {
     const path = chain(place, then).reverse();
     if (anyBig && !isBig(path[0])) path.unshift({ name: UNPLACED, description: 'The book hasn’t said where these are.' });
@@ -236,8 +240,8 @@ export function buildCharacterMap(snapshots: Snapshot[]): CharacterMapData {
     before = where;
   }
 
-  layOut(root);
-  settle(root, 0, 0);
+  weigh(root);
+  layOut(root, { x: 0, y: 0, w: 1000 * aspect, h: 1000 }, aspect);
   return { root, nodes, frames, cast };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { buildCharacterMap, enclose, pack, pathTo, type MapNode } from '../place-layout';
+import { buildCharacterMap, divide, pathTo, type Box, type MapNode } from '../place-layout';
 import { sampleSnapshots } from '../sample-story';
 
 const map = buildCharacterMap(sampleSnapshots);
@@ -9,22 +9,38 @@ const at = (who: string, chapter: number) => {
   return pathTo(w.node).map((n) => n.name).join(' > ');
 };
 
-describe('pack', () => {
-  it('never overlaps, and stays compact', () => {
-    const radii = Array.from({ length: 60 }, (_, i) => 10 + (i * 7) % 23);
-    const circles = pack(radii, 4);
-    circles.forEach((a, i) => circles.slice(i + 1).forEach((b) =>
-      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r + 4 - 0.001)));
-    const area = radii.reduce((s, r) => s + r * r, 0);
-    expect(enclose(circles).r ** 2).toBeLessThan(area * 2.2);
+const edges = (b: Box) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - b.h / 2, b: b.y + b.h / 2 });
+const overlap = (p: Box, q: Box) => {
+  const [a, b] = [edges(p), edges(q)];
+  return Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1e-6 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1e-6;
+};
+const within = (p: Box, q: Box) => {
+  const [a, b] = [edges(p), edges(q)];
+  return a.l >= b.l - 1e-6 && a.r <= b.r + 1e-6 && a.t >= b.t - 1e-6 && a.b <= b.b + 1e-6;
+};
+
+describe('divide', () => {
+  it('fills the box by weight, without overlaps or slivers', () => {
+    const weights = Array.from({ length: 40 }, (_, i) => 1 + (i * 7) % 9);
+    const whole = { x: 0, y: 0, w: 390, h: 520 };
+    const boxes = divide(weights, whole, 0.75);
+    const total = weights.reduce((a, b) => a + b, 0);
+    boxes.forEach((b, i) => {
+      expect(within(b, whole)).toBe(true);
+      expect(b.w * b.h).toBeCloseTo((whole.w * whole.h * weights[i]) / total, 3);
+      expect(b.w / b.h).toBeGreaterThan(0.25);
+      expect(b.w / b.h).toBeLessThan(2.5);
+      boxes.slice(i + 1).forEach((c) => expect(overlap(b, c)).toBe(false));
+    });
   });
 });
 
 describe('buildCharacterMap', () => {
   it('nests every place inside its parent without overlapping its neighbours', () => {
     const check = (n: MapNode) => n.children.forEach((c, i) => {
-      expect(Math.hypot(c.x - n.x, c.y - n.y) + c.r).toBeLessThanOrEqual(n.r + 0.01);
-      n.children.slice(i + 1).forEach((d) => expect(Math.hypot(c.x - d.x, c.y - d.y)).toBeGreaterThanOrEqual(c.r + d.r));
+      expect(within(c, n)).toBe(true);
+      if (n.crowd) expect(overlap(c, n.seats)).toBe(false);
+      n.children.slice(i + 1).forEach((d) => expect(overlap(c, d)).toBe(false));
       check(c);
     });
     check(map.root);

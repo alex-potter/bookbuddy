@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
-import { buildCharacterMap, isPlaced, pathTo, type Circle, type MapFrame, type MapNode } from '@/lib/place-layout';
+import { buildCharacterMap, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
-import { useMapCamera, type Camera } from './useMapCamera';
+import { TOP_BAR, useMapCamera, type Camera } from './useMapCamera';
 
 interface Props {
   characters: Character[];
@@ -25,11 +25,12 @@ interface Props {
 type Selection = { type: 'character'; name: string } | { type: 'place'; id: string } | null;
 type Details = { type: 'character' | 'location' | 'arc'; name: string } | null;
 
-/** Below this radius in pixels, a place shows as one circle and its people gather in the middle. */
-const OPEN_AT = 72;
+/** A place smaller than this on screen shows as one box with everyone in it. */
+const OPEN_W = 120;
+const OPEN_H = 150;
 const FACE = 36;
-/** How far people shift up to leave space for the name under them. */
-const LABEL_ROOM = 11;
+/** Corners in pixels: soft for whole worlds, square for rooms. */
+const CORNER: Record<PlaceSize, number> = { cosmos: 34, world: 30, region: 24, settlement: 16, district: 11, site: 7, room: 3 };
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
 const TRAIL_STOPS = 7;
 
@@ -46,22 +47,24 @@ const TINT: Record<PlaceSize, [color: string, percent: number]> = {
 const initials = (name: string) => name.replace(/^(the|dr\.?|mr\.?|mrs\.?|miss)\s+/i, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 const faceColor = (i: number) => `hsl(${(i * 137.5 + 14) % 360} 42% ${i % 2 ? 38 : 46}%)`;
 
-/** Offsets for people standing together, middle first. */
-const HUDDLE = (() => {
-  const spots: Array<{ x: number; y: number; d: number }> = [];
-  for (let q = -5; q <= 5; q++) for (let r = -5; r <= 5; r++) {
-    const x = q + r / 2, y = (r * Math.sqrt(3)) / 2;
-    spots.push({ x, y, d: Math.hypot(x, y) });
-  }
-  return spots.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-})();
+/** Rows of people, centred in a box `w` by `h` pixels. Returns fewer spots than `n` if they don't all fit. */
+function seat(n: number, w: number, h: number, gap: number): Array<{ x: number; y: number }> {
+  const maxCols = Math.max(1, Math.floor(w / gap)), maxRows = Math.max(1, Math.floor(h / gap));
+  const count = Math.min(n, maxCols * maxRows);
+  // Side by side before stacking.
+  const cols = Math.min(maxCols, Math.max(Math.ceil(count / maxRows), Math.ceil(Math.sqrt(count * 1.6))));
+  const rows = Math.ceil(count / cols);
+  return Array.from({ length: count }, (_, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = row === rows - 1 ? count - row * cols : cols;
+    return { x: ((i % cols) - (inRow - 1) / 2) * gap, y: (row - (rows - 1) / 2) * gap };
+  });
+}
 
-/** The spots to use for `n` people in a circle of radius `r` pixels: centred for small groups. */
-function huddle(n: number, r: number, gap: number): Array<{ x: number; y: number }> {
-  if (n === 2 && r >= gap) return [{ x: -gap / 2, y: 0 }, { x: gap / 2, y: 0 }];
-  if (n === 3 && r >= gap * 1.1) return [{ x: -gap / 2, y: gap * 0.29 }, { x: gap / 2, y: gap * 0.29 }, { x: 0, y: -gap * 0.58 }];
-  const fits = HUDDLE.filter((s) => s.d * gap + gap / 2 <= r);
-  return (fits.length ? fits : HUDDLE.slice(0, 1)).slice(0, n).map((s) => ({ x: s.x * gap, y: s.y * gap }));
+/** Space the name takes at the top of a box, in pixels. 0 = too small for a name. */
+function titleRoom(name: string, w: number, h: number): number {
+  if (w < 46 || h < 30) return 0;
+  return name.length * 6.4 > w - 14 && h > 74 ? 34 : 20;
 }
 
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
@@ -88,7 +91,8 @@ export default function CharacterMap({
   characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch,
 }: Props) {
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
-  const map = useMemo(() => buildCharacterMap(allowed), [allowed]);
+  const [aspect, setAspect] = useState(PORTRAIT);
+  const map = useMemo(() => buildCharacterMap(allowed, aspect), [allowed, aspect]);
   const { frames, root, nodes, cast } = map;
   const colors = useMemo(() => new Map([...cast].sort((a, b) => a.name.localeCompare(b.name)).map((c, i) => [c.name, faceColor(i)])), [cast]);
 
@@ -117,32 +121,33 @@ export default function CharacterMap({
 
   // ── What to draw ───────────────────────────────────────────────────────────
   const kids = useCallback((n: MapNode) => n.children.filter((c) => frame?.visible.has(c.id)), [frame]);
-  const isOpen = useCallback((n: MapNode, k: number): boolean =>
-    n === root || (n.r * k > OPEN_AT && kids(n).length > 0 && isOpen(n.parent!, k)), [root, kids]);
+  const isOpen = useCallback((n: MapNode, cam: Camera): boolean =>
+    n === root || (n.w * cam.k > OPEN_W && n.h * cam.k * cam.tall > OPEN_H && kids(n).length > 0 && isOpen(n.parent!, cam)), [root, kids]);
 
   /** Everyone's place on screen, given how far in we are zoomed. */
-  const arrange = useCallback((k: number) => {
+  const arrange = useCallback((cam: Camera) => {
+    const { k } = cam, ky = k * cam.tall;
     const groups = new Map<MapNode, string[]>();
     const order = selected?.type === 'character' ? [selected.name, ...cast.map((c) => c.name).filter((n) => n !== selected.name)] : cast.map((c) => c.name);
     for (const name of order) {
       const at = frame?.where.get(name);
       if (!at) continue;
-      const shown = pathTo(at.node).find((n) => !isOpen(n, k)) ?? at.node;
+      const shown = pathTo(at.node).find((n) => !isOpen(n, cam)) ?? at.node;
       groups.set(shown, [...(groups.get(shown) ?? []), name]);
     }
     const spots = new Map<string, Spot & { extra?: number }>();
     for (const [node, names] of groups) {
-      const open = isOpen(node, k);
-      const area: Circle = open ? node.seats : node;
-      const r = area.r * k;
-      const named = !open && r > 30;
-      const size = r < 20 ? 22 : r < 34 ? 28 : FACE;
-      const places = huddle(names.length, named ? r - LABEL_ROOM : r, size + 5);
+      const open = isOpen(node, cam);
+      const area: Box = open ? node.seats : node;
+      const w = area.w * k, title = open ? 0 : titleRoom(node.name, w, area.h * ky), h = area.h * ky - title;
+      const room = Math.min(w, h);
+      const size = room < 26 ? 20 : room < 42 ? 26 : FACE;
+      const places = seat(names.length, w - 6, h - 4, size + 5);
       names.forEach((name, i) => {
         const p = places[Math.min(i, places.length - 1)];
         const over = names.length - places.length;
         spots.set(name, {
-          ax: area.x, ay: area.y, ox: p.x, oy: p.y - (named ? LABEL_ROOM : 0), size,
+          ax: area.x, ay: area.y, ox: p.x, oy: p.y + title / 2, size,
           alpha: i < places.length ? 1 : 0, extra: i === places.length - 1 && over > 0 ? over : undefined,
         });
       });
@@ -152,16 +157,16 @@ export default function CharacterMap({
 
   // ── Movement ───────────────────────────────────────────────────────────────
   const faces = useRef(new Map<string, Spot>());
-  const onFrame = useCallback((dt: number, { k }: Camera) => {
+  const onFrame = useCallback((dt: number, cam: Camera) => {
     const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const targets = arrange(k);
+    const targets = arrange(cam);
     const pull = still ? 1 : 1 - Math.exp(-dt / 130);
     let moving = false;
     for (const name of [...faces.current.keys()]) if (!targets.has(name)) faces.current.delete(name);
     for (const [name, to] of targets) {
       const at = faces.current.get(name);
       if (!at) { faces.current.set(name, { ...to, alpha: still ? to.alpha : 0 }); moving = true; continue; }
-      if (Math.hypot(to.ax - at.ax, to.ay - at.ay) * k + Math.hypot(to.ox - at.ox, to.oy - at.oy) + Math.abs(to.size - at.size) + Math.abs(to.alpha - at.alpha) * 20 < 0.4) {
+      if (Math.hypot(to.ax - at.ax, to.ay - at.ay) * cam.k + Math.hypot(to.ox - at.ox, to.oy - at.oy) + Math.abs(to.size - at.size) + Math.abs(to.alpha - at.alpha) * 20 < 0.4) {
         faces.current.set(name, { ...to });
         continue;
       }
@@ -173,24 +178,24 @@ export default function CharacterMap({
   }, [arrange]);
 
   const holder = useRef<HTMLDivElement>(null);
-  const range = useMemo(() => ({ min: root.r ? 100 / root.r : 0.1, max: 14 }), [root]);
+  const range = useMemo(() => ({ min: 0.15, max: 40 }), []);
 
   const tap = (px: number, py: number) => {
-    const { x, y, k } = camera.current;
+    const { x, y, k, tall } = camera.current;
     const hit = [...faces.current].filter(([, s]) => s.alpha > 0.5)
-      .map(([name, s]) => ({ name, d: Math.hypot((s.ax - x) * k + size.w / 2 + s.ox - px, (s.ay - y) * k + size.h / 2 + s.oy - py) }))
+      .map(([name, s]) => ({ name, d: Math.hypot((s.ax - x) * k + size.w / 2 + s.ox - px, (s.ay - y) * k * tall + size.h / 2 + s.oy - py) }))
       .sort((a, b) => a.d - b.d)[0];
     if (hit && hit.d < 24) return setSelected({ type: 'character', name: hit.name });
 
-    const wx = x + (px - size.w / 2) / k, wy = y + (py - size.h / 2) / k;
+    const wx = x + (px - size.w / 2) / k, wy = y + (py - size.h / 2) / (k * tall);
     let node = root;
-    for (let next: MapNode | undefined = root; next; next = isOpen(node, k) ? kids(node).find((c) => Math.hypot(c.x - wx, c.y - wy) <= c.r) : undefined) node = next;
+    for (let next: MapNode | undefined = root; next; next = isOpen(node, camera.current) ? kids(node).find((c) => Math.abs(c.x - wx) <= c.w / 2 && Math.abs(c.y - wy) <= c.h / 2) : undefined) node = next;
     // Tapping the place already filling the screen steps back out of it.
     if (node === centre) node = node.parent ?? root;
     showPlace(node);
   };
 
-  const { camera, size, wake, flyTo, flyToCircle } = useMapCamera(holder, { onTap: tap, onFrame, range });
+  const { camera, size, wake, flyToBox } = useMapCamera(holder, { onTap: tap, onFrame, range });
 
   /** Frame the smallest place that has everyone in it, to start where the story is. */
   const overview = useCallback((instant = false) => {
@@ -199,19 +204,20 @@ export default function CharacterMap({
     let top = root;
     for (let i = 0; paths.length && paths.every((path) => path[i] && path[i] === paths[0][i]); i++) top = paths[0][i];
     if (top !== root && !kids(top).length && top.parent) top = top.parent;
-    if (top !== root) return flyToCircle(top, 0.92, instant);
+    if (top !== root) return flyToBox(top, { instant });
     const shown = kids(root);
     if (!shown.length) return;
-    const [x0, x1] = [Math.min(...shown.map((c) => c.x - c.r)), Math.max(...shown.map((c) => c.x + c.r))];
-    const [y0, y1] = [Math.min(...shown.map((c) => c.y - c.r)), Math.max(...shown.map((c) => c.y + c.r))];
-    flyTo({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: 0.94 * Math.min(size.w / (x1 - x0), (size.h - 40) / (y1 - y0)) }, instant);
-  }, [frame, size, root, kids, flyTo, flyToCircle]);
+    const [x0, x1] = [Math.min(...shown.map((c) => c.x - c.w / 2)), Math.max(...shown.map((c) => c.x + c.w / 2))];
+    const [y0, y1] = [Math.min(...shown.map((c) => c.y - c.h / 2)), Math.max(...shown.map((c) => c.y + c.h / 2))];
+    flyToBox({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }, { instant });
+  }, [frame, size, root, kids, flyToBox]);
 
   /** A place with others inside fills the screen; a single room leaves its surroundings in view. */
   const lookAt = useCallback((node: MapNode, instant = false) => {
     if (node === root) overview(instant);
-    else flyToCircle(node, kids(node).length ? 0.94 : 0.42, instant);
-  }, [root, kids, overview, flyToCircle]);
+    else if (kids(node).length) flyToBox(node, { instant });
+    else flyToBox(node, { fill: 0.6, instant, shape: node.parent && node.parent !== root ? node.parent : node });
+  }, [root, kids, overview, flyToBox]);
 
   function showPlace(node: MapNode) {
     setSelected(node === root ? null : { type: 'place', id: node.id });
@@ -222,6 +228,8 @@ export default function CharacterMap({
     const at = frame?.where.get(name);
     if (at) lookAt(at.node);
   };
+
+  useLayoutEffect(() => { if (size.w) setAspect(size.w > size.h ? 1.5 : PORTRAIT); }, [size]);
 
   // Stay with whoever is selected as chapters change; otherwise keep the whole story in view.
   const started = useRef<{ map: typeof map; w: number; h: number } | null>(null);
@@ -243,31 +251,23 @@ export default function CharacterMap({
   // ── Drawing ────────────────────────────────────────────────────────────────
   const cam = camera.current;
   const sx = (x: number) => (x - cam.x) * cam.k + size.w / 2;
-  const sy = (y: number) => (y - cam.y) * cam.k + size.h / 2;
+  const ky = cam.k * cam.tall;
+  const sy = (y: number) => (y - cam.y) * ky + size.h / 2;
 
   const drawn: MapNode[] = [];
   const collect = (n: MapNode) => {
     for (const c of kids(n)) {
-      const r = c.r * cam.k, x = sx(c.x), y = sy(c.y);
-      if (r < 2 || x + r < 0 || x - r > size.w || y + r < 0 || y - r > size.h) continue;
+      const w = (c.w * cam.k) / 2, h = (c.h * ky) / 2, x = sx(c.x), y = sy(c.y);
+      if (Math.min(w, h) < 2 || x + w < 0 || x - w > size.w || y + h < 0 || y - h > size.h) continue;
       drawn.push(c);
-      if (isOpen(c, cam.k)) collect(c);
+      if (isOpen(c, cam)) collect(c);
     }
   };
   if (size.w) collect(root);
 
-  // Where a place sits just inside another, their names would overlap. The inner one wins; the path above has the rest.
-  const tops: Array<{ x: number; y: number; half: number }> = [];
-  const labelled = [...drawn].reverse().filter((n) => {
-    if (!isOpen(n, cam.k)) return true;
-    const spot = { x: sx(n.x), y: sy(n.y) - n.r * cam.k, half: Math.min(n.r * cam.k * 0.7, n.name.length * 3.2 + 10) };
-    if (tops.some((t) => Math.abs(t.y - spot.y) < 22 && Math.abs(t.x - spot.x) < t.half + spot.half)) return false;
-    tops.push(spot);
-    return true;
-  });
-
   // The smallest place that takes up most of the view: where the reader is "looking".
-  const centre = [...drawn].reverse().find((n) => n.r * cam.k > Math.min(size.w, size.h) * 0.4 && Math.hypot(n.x - cam.x, n.y - cam.y) < n.r) ?? root;
+  const centre = [...drawn].reverse().find((n) =>
+    Math.min((n.w * cam.k) / size.w, (n.h * ky) / size.h) > 0.7 && Math.abs(n.x - cam.x) < n.w / 2 && Math.abs(n.y - cam.y) < n.h / 2) ?? root;
   const crumbs = pathTo(centre);
 
   const person = selected?.type === 'character' ? cast.find((c) => c.name === selected.name) : undefined;
@@ -285,7 +285,7 @@ export default function CharacterMap({
     return stops.slice(-TRAIL_STOPS);
   }, [person, frames, frameIndex]);
 
-  const spots = arrange(cam.k);
+  const spots = arrange(cam);
   const chapterName = (i: number) => chapterTitles[i] ?? `Chapter ${i + 1}`;
   const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
 
@@ -304,8 +304,9 @@ export default function CharacterMap({
               const [color, percent] = TINT[n.place.size ?? 'site'];
               const chosen = place === n || whereabouts?.node === n;
               return (
-                <circle
-                  key={n.id} cx={sx(n.x)} cy={sy(n.y)} r={n.r * cam.k}
+                <rect
+                  key={n.id} x={sx(n.x - n.w / 2)} y={sy(n.y - n.h / 2)} width={n.w * cam.k} height={n.h * ky}
+                  rx={Math.min(CORNER[n.place.size ?? 'site'], Math.min(n.w * cam.k, n.h * ky) * 0.22)}
                   fill={`color-mix(in srgb, var(${color}) ${percent}%, var(--paper))`}
                   stroke={chosen ? 'var(--rust)' : `color-mix(in srgb, var(${color}) 45%, var(--border))`}
                   strokeWidth={chosen ? 2.5 : 1.25}
@@ -326,17 +327,20 @@ export default function CharacterMap({
             })}
           </svg>
 
-          {labelled.map((n) => {
-            const r = n.r * cam.k;
-            const open = isOpen(n, cam.k);
-            const feet = Math.max(-Infinity, ...[...spots.values()].filter((s) => s.ax === n.x && s.ay === n.y).map((s) => s.oy + s.size / 2));
-            const y = open ? sy(n.y) - r : sy(n.y) + (feet > -Infinity ? Math.min(r - 9, feet + 13) : 0);
-            if (r < 30 || y < -8) return null;
+          {drawn.map((n) => {
+            const w = n.w * cam.k, h = n.h * ky;
+            const room = titleRoom(n.name, w, h);
+            if (!room) return null;
+            const open = isOpen(n, cam);
+            // Centred on the part of the box that is on screen.
+            const left = Math.max(sx(n.x) - w / 2, 0), right = Math.min(sx(n.x) + w / 2, size.w);
+            const top = sy(n.y) - h / 2;
+            if (right - left < 40 || top < (open ? TOP_BAR - 14 : -10) || top > size.h) return null;
             return (
               <div
                 key={n.id}
-                className={`pointer-events-none absolute left-0 top-0 text-center font-serif leading-[1.1] ${open ? 'truncate rounded-full border border-border bg-paper-raised px-2 py-0.5 text-xs text-ink-soft' : 'line-clamp-2 text-ink'}`}
-                style={{ maxWidth: open ? r * 1.4 : r * 1.65, fontSize: open ? undefined : Math.max(10, Math.min(15, r * 0.25)), transform: `translate(${sx(n.x)}px, ${y}px) translate(-50%, -50%)` }}
+                className={`pointer-events-none absolute left-0 top-0 text-center font-serif leading-[1.15] ${open ? 'truncate text-ink-soft' : 'line-clamp-2 text-ink'}`}
+                style={{ width: right - left, padding: '3px 7px 0', fontSize: open ? Math.max(12, Math.min(15, h * 0.035)) : 13, transform: `translate(${left}px, ${top}px)` }}
               >
                 {n.name}
               </div>
