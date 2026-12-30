@@ -418,14 +418,43 @@ export function renameWhereabouts(c: Character, rename: (name: string) => string
   };
 }
 
-/** Known places for the prompt, one a line: those the text names (and what they are inside) first. */
-export function formatPlaces(places: NonNullable<AnalysisResult['locations']>, text: string, charBudget: number): string {
-  const haystack = key(text);
-  const named = places.filter((p) => namesOf(p).some((n) => key(n).length > 2 && haystack.includes(key(n))));
-  const ordered = new Set([...named, ...named.flatMap((p) => placesAround(p, places)), ...[...places].reverse()]);
+/** The biggest building a place is in: the ship of a cabin, or the place itself. */
+const buildingOf = (p: LocationInfo, places: LocationInfo[]) => [p, ...placesAround(p, places)].filter((o) => o.size === 'room' || o.size === 'site').pop() ?? p;
+
+/**
+ * The places a chapter can be about: those it names, and those its people were in when it began, with
+ * what they are inside and the rooms of those buildings. Someone not seen in the `recent` chapters may
+ * be anywhere by now, so their last place doesn't count.
+ */
+function relevantPlaces(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string, recent?: string[]): Set<LocationInfo> {
+  const places = r.locations ?? [];
+  const haystack = ` ${key(text).replace(/[^\p{L}\p{N}']+/gu, ' ')} `;
+const inText = capitalizedWords(text);
+  const says = (name: string) => {
+    const n = key(name).replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
+    if (n.length > 2 && haystack.includes(` ${n}`)) return true;
+    // By part of its name, or its initials: "the Hague" and "the UN" for the "United Nations complex in the Hague".
+    const initials = (name.match(/\p{Lu}[\p{L}'’]*(?:\s+\p{Lu}[\p{L}'’]*)+/gu) ?? []).map((run) => run.split(/\s+/).map((w) => w[0]).join('').toLowerCase());
+    return nameParts(name).some((w) => inText.has(w)) || initials.some((w) => inText.has(w));
+  };
+  const isHere = (c: Character) => [c.name, ...(c.aliases ?? [])].some((n) => nameParts(n).some((w) => inText.has(w)));
+  const start = [
+    ...places.filter((p) => namesOf(p).some(says)),
+    ...r.characters.filter((c) => isHere(c) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => findPlace(places, c.currentLocation) ?? []),
+  ];
+  const buildings = new Set(start.map((p) => buildingOf(p, places)).filter((b) => b.size === 'site' || b.size === 'room'));
+  const rooms = places.filter((p) => p.size === 'room' && buildings.has(buildingOf(p, places)));
+  return new Set([...start, ...start.flatMap((p) => placesAround(p, places)), ...rooms]);
+}
+
+/**
+ * Known places for the prompt, one a line. Only those the chapter can be about: offered every place of a
+ * series, a model puts "a chamber" in a cave from the book before.
+ */
+export function formatPlaces(known: Pick<AnalysisResult, 'characters' | 'locations'>, text: string, charBudget: number, recent?: string[]): string {
   const lines: string[] = [];
   let used = 0;
-  for (const p of ordered) {
+  for (const p of relevantPlaces(known, text, recent)) {
     const about = [p.kind, p.size, p.moves && 'moves'].filter(Boolean).join(', ');
     const line = `- ${p.name}${about ? ` (${about})` : ''}${p.parentLocation ? `, in ${p.parentLocation}` : ', not placed'}`;
     if (used + line.length + 1 > charBudget) break;

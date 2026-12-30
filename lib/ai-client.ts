@@ -446,10 +446,13 @@ function extractTextAnchor(text: string, maxLen = 100): string {
   return (lastSpace > 0 ? trimmed.slice(0, lastSpace) : trimmed).trim();
 }
 
+/** How many chapters back someone's place still says where they may be. */
+export const RECENT = 12;
+
 /**
  * Analyze one chapter. Chapters too long for one call are split,
  * and each part is merged into the running result before the next is sent.
- * `onEvent` receives what each part mentioned.
+ * `onEvent` receives what each part mentioned. `recent` has the titles of the chapters just before (`RECENT`).
  */
 export async function analyzeChapterClient(
   bookTitle: string,
@@ -457,6 +460,7 @@ export async function analyzeChapterClient(
   chapter: { title: string; text: string },
   previousResult: AnalysisResult | null,
   onEvent?: (event: ChapterEvent) => void,
+  recent?: string[],
 ): Promise<AnalysisResult> {
   const settings = loadAiSettings();
   const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
@@ -503,7 +507,7 @@ export async function analyzeChapterClient(
     const { fullBlock: arcBlock } = formatArcContext(
       selectContextForText('arc', known.arcs ?? [], chunkText, entityBudget),
     );
-    const placeBlock = formatPlaces(known.locations ?? [], chunkText, entityBudget - arcBlock.length);
+    const placeBlock = formatPlaces(known, chunkText, entityBudget - arcBlock.length, recent);
     return buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);
   };
   const askForDelta = async (prompt: string) =>

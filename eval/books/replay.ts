@@ -22,7 +22,7 @@ async function main() {
   for (const [n, s] of read.entries()) {
     const chapter = book.chapters[s.index], events: unknown[] = [];
     nextChapter(replies[n]);
-    result = await analyzeChapterClient(book.title, book.author, chapter, result, (e) => events.push(e));
+    result = await analyzeChapterClient(book.title, book.author, chapter, result, (e) => events.push(e), done.slice(-12).map((d) => d.title));
     if (replies[n].some((r) => r.kind === 'tidy')) result = await reconcileResultClient(book.title, book.author, result, chapter.text);
     done.push({ ...s, result, events });
   }

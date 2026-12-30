@@ -157,10 +157,11 @@ async function analyzeChapter(
   chapter: { title: string; text: string },
   previousResult: AnalysisResult | null,
   chapterOrder: number,
+  chapters: Array<{ title: string }>,
 ): Promise<{ result: AnalysisResult; model: string; events?: ChapterEvent[] }> {
-  const { analyzeChapterClient, modelInUse } = await import('@/lib/ai-client');
+  const { analyzeChapterClient, modelInUse, RECENT } = await import('@/lib/ai-client');
   const events: ChapterEvent[] = [];
-  const result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev));
+  const result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev), chapters.slice(Math.max(0, chapterOrder - RECENT), chapterOrder).map((c) => c.title));
   const model = modelInUse() || 'unknown';
 
   // Update the entity graph so future chapters see who was last mentioned when
@@ -1030,7 +1031,7 @@ export default function Home() {
             continue;
           }
 
-          const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i);
+          const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i, chapters);
           accumulated = chResult;
           recentText += `\n=== ${ch.title} ===\n${ch.text}`;
           if (recentText.length > MAX_RECENT_TEXT) recentText = recentText.slice(-MAX_RECENT_TEXT);
@@ -1423,7 +1424,7 @@ export default function Home() {
         const i = toAnalyze[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chapterResult, model: chapterModel, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
+        const { result: chapterResult, model: chapterModel, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
         accumulated = chapterResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, chapterModel, APP_VERSION, chapterEvents);
         const partial: StoredBookState = { ...analyzeBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
@@ -1489,7 +1490,7 @@ export default function Home() {
         const i = toRebuild[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total: rebuildTotal, chapterTitle: ch.title, chapterIndex: i });
-        const { result: rebuildResult, model: rebuildModel, events: rebuildEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
+        const { result: rebuildResult, model: rebuildModel, events: rebuildEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
         accumulated = rebuildResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, rebuildModel, APP_VERSION, rebuildEvents);
         const partial: StoredBookState = { ...rebuildBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
@@ -1536,7 +1537,7 @@ export default function Home() {
         const i = toProcess[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
+        const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
         accumulated = chResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
         const partial: StoredBookState = { ...processBase, lastAnalyzedIndex: i, result: accumulated, snapshots };

@@ -208,11 +208,28 @@ describe('character locations', () => {
 });
 
 describe('formatPlaces', () => {
-  it('puts places the text names first, with what they are inside, and stops at the budget', () => {
+  const list = (places: LocationInfo[], text: string, budget = 1000, characters: Character[] = []) => formatPlaces({ locations: places, characters }, text, budget).split('\n').map((l) => l.replace(/^- | \(.*$|, (in|not) .*$/g, ''));
+
+  it('lists places the text names, with what they are inside, and stops at the budget', () => {
     const places = [place('Kansas', 'region'), place('Oz', 'region'), place('Munchkin Country', 'region', 'Oz', { kind: 'country' })];
-    const lines = formatPlaces(places, 'She reached Munchkin Country.', 1000).split('\n');
-    expect(lines).toEqual(['- Munchkin Country (country, region), in Oz', '- Oz (region), not placed', '- Kansas (region), not placed']);
-    expect(formatPlaces(places, 'She reached Munchkin Country.', 50).split('\n')).toHaveLength(1);
+    expect(formatPlaces({ locations: places, characters: [] }, 'She reached Munchkin Country.', 1000).split('\n')).toEqual(['- Munchkin Country (country, region), in Oz', '- Oz (region), not placed']);
+    expect(list(places, 'She reached Munchkin Country.', 50)).toHaveLength(1);
+  });
+
+  it('leaves out a cave from the book before, so that "a chamber" is not taken for it', () => {
+    const places = [place('Cave of the Ridges', 'site'), place('Cave of the Ridges chamber', 'room', 'Cave of the Ridges'), place('Keep', 'site'), place('Keep bedroom', 'room', 'Keep'), place('Keep hall', 'room', 'Keep')];
+    expect(list(places, 'Paul sat in a chamber.', 1000, [person('Paul', 'Keep bedroom'), person('Otheym', 'Cave of the Ridges chamber')])).toEqual(['Keep bedroom', 'Keep', 'Keep hall']);
+  });
+
+  it('forgets where someone was who has not been seen for long', () => {
+    const known = { locations: [place('Cave', 'site')], characters: [{ ...person('Harah', 'Cave'), lastSeen: 'Chapter 41' }] };
+    expect(formatPlaces(known, 'Harah spoke.', 1000, ['Chapter 40', 'Chapter 41'])).toContain('Cave');
+    expect(formatPlaces(known, 'Harah spoke.', 1000, ['Chapter 7'])).toBe('');
+  });
+
+  it('knows a place by part of its name or its initials', () => {
+    const places = [place('United Nations complex in the Hague', 'site'), place('Io', 'world')];
+    expect(list(places, 'Bobbie left the UN complex.')).toEqual(['United Nations complex in the Hague']);
   });
 });
 

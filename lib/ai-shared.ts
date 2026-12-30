@@ -227,7 +227,7 @@ export function buildUpdatePromptTiered(
     : '';
   return `I am reading "${bookTitle}" by ${bookAuthor}. I have just finished the chapter titled "${currentChapterTitle}".
 
-${knownSection}${rosterSection}${placeList ? `\nKNOWN PLACES (use these exact names):\n${placeList}\n` : ''}${arcList ? `\nEXISTING NARRATIVE ARCS (carry forward unchanged arcs; only include in "updatedArcs" if this chapter changes them):\n${arcList}\n` : ''}
+${knownSection}${rosterSection}${placeList ? `\nKNOWN PLACES (use the exact name if this chapter means one of them; a place that is only like one of them is new, and gets its own name):\n${placeList}\n` : ''}${arcList ? `\nEXISTING NARRATIVE ARCS (carry forward unchanged arcs; only include in "updatedArcs" if this chapter changes them):\n${arcList}\n` : ''}
 NEW CHAPTER TEXT TO PROCESS:
 ${newChaptersText}
 
