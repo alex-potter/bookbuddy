@@ -15,9 +15,9 @@ export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlemen
 /** How places that aren't inside one another can be related. */
 export const PLACE_LINKS = ['next to', 'route to', 'visible from', 'north of', 'south of', 'east of', 'west of', 'above', 'below'];
 
-/** What navies put before a ship's name: "MCRN Donnager" is the Donnager. */
-const SHIP_PREFIX = /^(mcrn|unn|opas|uss|hms|rms|ss) (?=\S)/;
-const key = (name: string) => name.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '').replace(SHIP_PREFIX, '');
+/** Capitals a navy puts before a ship's name: "HMS Victory" is the Victory. The word after them has small letters, so "UN HQ" stays whole. */
+const SHIP_PREFIX = /^(?:the )?(?![IVX]+ )[A-Z]{2,5} (?=\p{Lu}[\p{L}’']*\p{Ll})/u;
+const key = (name: string) => name.trim().replace(SHIP_PREFIX, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
 export { key as placeKey };
 const namesOf = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])];
 

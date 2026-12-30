@@ -241,6 +241,9 @@ describe('names of ships and stations', () => {
 
   it('knows a ship by its short name and without its navy', () => {
     expect(same(place('MCRN Donnager', ship), place('Donnager', ship))).toBe(true);
+    expect(same(place('HMS Victory', ship), place('Victory', ship))).toBe(true);
+    expect(same(place('UN Headquarters'), place('Headquarters'))).toBe(true);
+    expect(same(place('II Corps HQ'), place('IV Corps HQ'))).toBe(false);
     expect(same(place('Agatha King', ship), place('the King', ship))).toBe(true);
     expect(same(place('Weeping Somnambulist', ship), place('Somnambulist', { size: 'site' }))).toBe(true);
     expect(same(place('Agatha King', ship), place('Agatha King bridge', { size: 'room' }))).toBe(false);
