@@ -31,6 +31,26 @@ Don't adjust prompts or code to fix mistakes seen in *The Secret Garden*. Tune o
 
 The gain didn't carry over to the held-out book, so fact checking stays off by default. In full runs, some characters ended up with someone else's name as an alias, and in Treasure Island the captain was folded into Jim's father. Many quotes are real but don't support the answer.
 
+### Gemini free tier
+
+`gemini-3.5-flash-lite`, no fact check, 2026-12-29. Precision / recall:
+
+| Book | Server path (one run) | Browser path, two runs, after the merge fix |
+|---|---|---|
+| Wizard of Oz (tuned on) | 100 / 92 | 96 / 95, 100 / 92 |
+| Treasure Island (tuned on) | 100 / 82 | 100 / 78, 100 / 78 |
+| The Secret Garden (held out) | 86 / 84 | 94 / 84, 94 / 87 |
+
+Before the merge fix, the browser path combined different people who shared a word in their names. Over two runs of the held-out book the fix went from 103 right, 14 wrong, 36 missed to 128, 8, 20.
+
+Tried and dropped:
+
+- **More thinking** (`medium` or `high`; the default is `minimal`): more than twice as many wrong answers on the tuning books.
+- **Prompt rules asking for unnamed people:** better on the tuning books, no better on the held-out one.
+- **`gemini-3.8-flash`:** only 20 free requests a day, and it answered nothing but 503s and timeouts.
+
+The free limits for Flash-Lite are 15 requests a minute and 500 a day. The browser path makes one request per chapter unless the chapter is very long; the server path makes 5 or 6.
+
 ## Reading the score
 
 - **Precision:** of the claims it made, how many were right. Falls with invented characters, duplicates, wrong merges, and wrong statuses or locations.

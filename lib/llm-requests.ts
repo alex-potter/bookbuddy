@@ -115,7 +115,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const GEMINI_MODELS = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (recommended, highest free quota)' },
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (smarter, small free quota)' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (20 free requests a day, often busy)' },
 ];
 
 /** Replace shut-down models, and names left over from another provider, which saved settings may still hold. */
