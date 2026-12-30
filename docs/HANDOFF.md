@@ -56,3 +56,5 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 - A static build deletes `.next`, which breaks a running dev server. Build in a copy with `NEXT_PUBLIC_CAPACITOR=true NEXT_PUBLIC_MOBILE=true npx next build --webpack`, copy `out/` back, then `npx cap sync android`. The web part built without errors this way on 2026-12-30.
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
+- **Two signing keys.** Releases up to v0.0.21 used the user's own release key, which isn't on this computer. The phone's build and v0.0.23 use this computer's debug key (`~/.android/debug.keystore`), so that one installs over the other. A build signed with the other key won't install without uninstalling first. Before there are real users, settle on one key and back it up.
+- A release: bump `package.json`, build the web part as above, `gradlew :app:assembleRelease`, then `zipalign` and `apksigner` with that key, and attach it as `app-release.apk`.
