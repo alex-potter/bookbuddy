@@ -6,7 +6,7 @@ import * as rateLimiter from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { getContextWindow } from './context-window';
 import {
-  geminiChat, ollamaChat, openAICompatibleChat, ProviderUnavailableError, resolveGeminiModel, withRetry,
+  cloudTimeoutMs, geminiChat, ollamaChat, openAICompatibleChat, ProviderUnavailableError, resolveGeminiModel, withRetry,
   type ChatTurn, type LLMReply, type LLMRequest, type PostJson,
 } from './llm-requests';
 
@@ -46,7 +46,6 @@ export interface ResolveConfigOverrides {
 // ─── Shared infrastructure ───────────────────────────────────────────────────
 
 const ollamaAgent = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
-const TIMEOUT_MS = 300_000; // 5 minutes for cloud providers
 
 // Anthropic client cache — keyed by API key to avoid creating new clients per call
 const anthropicClients = new Map<string, Anthropic>();
@@ -139,7 +138,7 @@ const postCloud = (apiKey?: string): PostJson => withRetry((url, body) => fetch(
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
   body: JSON.stringify(body),
-  signal: AbortSignal.timeout(TIMEOUT_MS),
+  signal: AbortSignal.timeout(cloudTimeoutMs(url)),
 }));
 
 // Local models can take many minutes, so these requests have no timeout.

@@ -104,6 +104,19 @@ describe('withRetry', () => {
     expect((await run(...times(3, [500, {}]))).sent).toHaveLength(3);
   });
 
+  it('resends after a dropped connection, a limited number of times', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let calls = 0;
+    const failing = (failures: number) => {
+      calls = 0;
+      const ok: MinimalResponse = { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+      return withRetry(async () => { if (++calls <= failures) throw new TypeError('fetch failed'); return ok; }, async () => {})('u', {});
+    };
+    expect(await failing(1)).toMatchObject({ status: 200 });
+    await expect(failing(99)).rejects.toBeInstanceOf(ProviderUnavailableError);
+    expect(calls).toBe(3);
+  });
+
   it('leaves other errors to the caller', async () => {
     const { sent, result } = await run([400, {}]);
     expect(sent).toHaveLength(1);

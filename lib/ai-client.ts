@@ -24,7 +24,7 @@ import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
 import {
-  DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel, withRetry,
+  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel, withRetry,
   type ChatTurn, type JsonFormat, type LLMReply, type PostJson,
 } from './llm-requests';
 
@@ -214,6 +214,7 @@ const postJson = (apiKey?: string): PostJson => withRetry((url, body) => fetch(u
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
   body: JSON.stringify(body),
+  signal: AbortSignal.timeout(cloudTimeoutMs(url)),
 }));
 
 const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {

@@ -43,6 +43,10 @@ export class ProviderUnavailableError extends Error {}
 
 const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000]; // outlasts a per-minute limit
 const MAX_WAIT_MS = 120_000;
+const MAX_LOST_REQUESTS = 2; // resends after a hang or dropped connection
+
+/** Overloaded hosted models can hang without answering. Self-hosted servers may just be slow, so they get longer. */
+export const cloudTimeoutMs = (url: string) => (url.includes('generativelanguage.googleapis.com') ? 120_000 : 300_000);
 
 /** The wait a provider asked for, from the Retry-After header or the error body. */
 function requestedWaitMs(res: MinimalResponse, body: string): number {
@@ -58,8 +62,19 @@ function requestedWaitMs(res: MinimalResponse, body: string): number {
  */
 export function withRetry(post: PostJson, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): PostJson {
   return async (url, body) => {
+    let lost = 0;
     for (let attempt = 0; ; attempt++) {
-      const res = await post(url, body);
+      let res: MinimalResponse;
+      try {
+        res = await post(url, body);
+      } catch (err) {
+        if (lost++ >= MAX_LOST_REQUESTS) {
+          throw new ProviderUnavailableError(`The AI provider isn't responding. Check your connection, or try again in a few minutes. (${err instanceof Error ? err.message : err})`);
+        }
+        console.warn('[llm] No response from provider, resending:', err);
+        await wait(RETRY_DELAYS_MS[lost - 1]);
+        continue;
+      }
       if (![429, 500, 502, 503, 504].includes(res.status)) return res;
 
       const detail = await res.text();
