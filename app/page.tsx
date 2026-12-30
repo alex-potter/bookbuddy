@@ -2173,6 +2173,13 @@ export default function Home() {
           onSearch={() => setShowSearch(true)}
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
+          followed={stored?.followed}
+          onFollow={(names) => {
+            if (!storedRef.current) return;
+            storedRef.current = { ...storedRef.current, followed: names.length ? names : undefined };
+            persistState(book.title, book.author, storedRef.current);
+            setContainerRev((r) => r + 1); // stored state lives in a ref, so ask for a redraw
+          }}
           busy={busy}
         />
       )}

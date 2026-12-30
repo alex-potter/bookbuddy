@@ -6,7 +6,8 @@ import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit';
 import { placesAround } from '@/lib/place-tree';
 import EntityPicker from '@/components/EntityPicker';
-import { buildCharacterMap, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
+import GroupPicker from './GroupPicker';
+import { buildCharacterMap, castOf, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
@@ -28,6 +29,9 @@ interface Props {
   next?: { title: string; count: number; needsText?: boolean } | null;
   onNext?: () => void;
   busy?: boolean;
+  /** Names of the people to limit the map to. Empty = everyone. */
+  followed?: string[];
+  onFollow?: (names: string[]) => void;
 }
 
 type Selection = { type: 'character'; name: string } | { type: 'place'; id: string } | null;
@@ -42,6 +46,7 @@ const NOWHERE = 'Not inside anything';
 const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, settlement: 12, district: 9, site: 6, room: 3 };
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
 const TRAIL_STOPS = 7;
+const GROUP_STOPS = 3;
 
 /** Color belongs to people. Places are neutral and get lighter further in. `level` is 0 for the place filling the screen. */
 const surface = (level: number) => `color-mix(in srgb, var(--map-inner) ${Math.max(0, Math.min(100, 30 + level * 25))}%, var(--map-outer))`;
@@ -69,13 +74,20 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, next, onNext, busy,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, next, onNext, busy, followed, onFollow,
 }: Props) {
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const [aspect, setAspect] = useState(PORTRAIT);
-  const map = useMemo(() => buildCharacterMap(allowed, aspect), [allowed, aspect]);
+  const everyone = useMemo(() => castOf(allowed), [allowed]);
+  // Names can change as the book goes on, so a remembered one may now be an alias.
+  const group = useMemo(() => {
+    const names = new Set(followed?.map((n) => n.toLowerCase()));
+    const members = everyone.filter((c) => [c.name, ...(c.aliases ?? [])].some((n) => names.has(n.toLowerCase())));
+    return members.length ? members : undefined;
+  }, [everyone, followed]);
+  const map = useMemo(() => buildCharacterMap(allowed, aspect, group), [allowed, aspect, group]);
   const { frames, root, nodes, cast } = map;
-  const colors = useMemo(() => faceColors(cast), [cast]);
+  const colors = useMemo(() => faceColors(everyone), [everyone]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
   const frameFor = useCallback((chapter: number) => {
@@ -99,6 +111,7 @@ export default function CharacterMap({
 
   const [selected, setSelected] = useState<Selection>(null);
   const [details, setDetails] = useState<Details>(null);
+  const [choosing, setChoosing] = useState(false);
   const [moving, setMoving] = useState<MapNode | null>(null);
   const atEnd = frameIndex >= frames.length - 1;
 
@@ -186,7 +199,7 @@ export default function CharacterMap({
     // People in this chapter come first; a scattered cast would otherwise always mean the whole world.
     const placed = [...frame.where.values()].filter((w) => isPlaced(pathTo(w.node)[0]));
     const here = placed.filter((w) => w.seen === frame.index);
-    const paths = (here.length ? here : placed).map((w) => pathTo(w.node));
+    const paths = (here.length && !group ? here : placed).map((w) => pathTo(w.node));
     let top = root;
     for (let i = 0; paths.length && paths.every((path) => path[i] && path[i] === paths[0][i]); i++) top = paths[0][i];
     if (top !== root && !kids(top).length && top.parent) top = top.parent;
@@ -196,7 +209,7 @@ export default function CharacterMap({
     const [x0, x1] = [Math.min(...shown.map((c) => c.x - c.w / 2)), Math.max(...shown.map((c) => c.x + c.w / 2))];
     const [y0, y1] = [Math.min(...shown.map((c) => c.y - c.h / 2)), Math.max(...shown.map((c) => c.y + c.h / 2))];
     flyToBox({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }, { instant });
-  }, [frame, size, root, kids, flyToBox]);
+  }, [frame, size, root, kids, flyToBox, group]);
 
   /** A place with others inside fills the screen; a single room leaves its surroundings in view. */
   const lookAt = useCallback((node: MapNode, instant = false) => {
@@ -265,15 +278,18 @@ export default function CharacterMap({
   const place = selected?.type === 'place' ? nodes.get(selected.id) : undefined;
   const peopleIn = (n: MapNode) => cast.filter((c) => { const at = frame?.where.get(c.name)?.node; return at && (at === n || at.id.startsWith(`${n.id}/`)); });
 
-  const trail = useMemo(() => {
-    if (!person) return [];
-    const stops: MapNode[] = [];
-    for (const f of frames.slice(0, frameIndex + 1)) {
-      const n = f.where.get(person.name)?.node;
-      if (n && stops[stops.length - 1] !== n) stops.push(n);
-    }
-    return stops.slice(-TRAIL_STOPS);
-  }, [person, frames, frameIndex]);
+  /** Recent moves of whoever is selected, or of everyone in a small group. */
+  const trails = useMemo(() => {
+    const people = person ? [person] : group && group.length <= 12 ? group : [];
+    return people.map((c) => {
+      const stops: MapNode[] = [];
+      for (const f of frames.slice(0, frameIndex + 1)) {
+        const n = f.where.get(c.name)?.node;
+        if (n && stops[stops.length - 1] !== n) stops.push(n);
+      }
+      return { name: c.name, color: person ? 'var(--rust)' : colors.get(c.name)!, stops: stops.slice(person ? -TRAIL_STOPS : -GROUP_STOPS) };
+    });
+  }, [person, group, colors, frames, frameIndex]);
 
   const spots = arrange(cam);
   const chapterName = (i: number) => normalizeTitle(chapterTitles[i] ?? `Chapter ${i + 1}`);
@@ -311,17 +327,20 @@ export default function CharacterMap({
                 />
               );
             })}
-            {trail.slice(1).map((to, i) => {
-              const from = trail[i];
-              const [x0, y0, x1, y1] = [sx(from.seats.x), sy(from.seats.y), sx(to.seats.x), sy(to.seats.y)];
-              const bend = 0.18;
+            {trails.flatMap(({ name, color, stops }, t) => stops.slice(1).map((to, i) => {
+              const from = stops[i];
+              // The newest line ends at the person, who may be standing with others in a closed-up place.
+              const face = i === stops.length - 2 ? faces.current.get(name) : undefined;
+              const [x0, y0] = [sx(from.seats.x), sy(from.seats.y)];
+              const [x1, y1] = face ? [sx(face.ax) + face.ox, sy(face.ay) + face.oy] : [sx(to.seats.x), sy(to.seats.y)];
+              const bend = 0.14 + (t % 5) * 0.05; // so people travelling together don't hide each other's line
               return (
-                <g key={i} opacity={0.3 + (0.6 * (i + 1)) / trail.length}>
-                  <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke="var(--rust)" strokeWidth={2} strokeLinecap="round" />
-                  <circle cx={x0} cy={y0} r={4} fill="var(--rust)" />
+                <g key={`${name}/${i}`} opacity={0.3 + (0.6 * (i + 1)) / stops.length}>
+                  <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" />
+                  <circle cx={x0} cy={y0} r={4} fill={color} />
                 </g>
               );
-            })}
+            }))}
           </svg>
 
           {drawn.map((n) => {
@@ -428,6 +447,17 @@ export default function CharacterMap({
         </div>
 
         <ul className="flex gap-1 overflow-x-auto px-2 pb-1.5" style={{ scrollbarWidth: 'none' }}>
+          {onFollow && everyone.length > 2 && (
+            <li className="flex-shrink-0">
+              <button onClick={() => setChoosing(true)} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${group ? 'bg-rust/10' : ''}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-full border ${group ? 'border-rust text-rust' : 'border-border text-ink-soft'}`}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><circle cx="9" cy="8" r="3.25" /><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.25 3.25 0 0 1 0 5.6M18 14.2c1.9.8 3 2.5 3 4.8" /></svg>
+                </span>
+                <span className="mt-1.5 text-xs font-medium leading-tight text-ink">{group ? `${group.length} followed` : 'Everyone'}</span>
+                <span className="text-[11px] leading-tight text-ink-soft">{group ? 'Change' : 'Choose'}</span>
+              </button>
+            </li>
+          )}
           {railOrder.map((c) => {
             const at = frame.where.get(c.name);
             return (
@@ -461,6 +491,13 @@ export default function CharacterMap({
         </div>
       </div>
 
+      {choosing && onFollow && (
+        <GroupPicker
+          cast={everyone} arcs={currentResult?.arcs ?? []} chosen={group?.map((c) => c.name) ?? []}
+          onClose={() => setChoosing(false)}
+          onDone={(names) => { onFollow(names); setChoosing(false); setSelected(null); }}
+        />
+      )}
       {moving && currentResult && onResultEdit && (
         <EntityPicker
           label={`Where is ${moving.name}?`}

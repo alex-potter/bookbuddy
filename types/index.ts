@@ -151,6 +151,7 @@ export interface StoredBookState {
   snapshots: Snapshot[];
   bookMeta?: BookMeta;
   readingBookmark?: number;
+  followed?: string[];        // characters the map is limited to; absent = everyone
   readingPosition?: ReadingPosition;
   chapterRange?: { start: number; end: number };
   container: BookContainer;

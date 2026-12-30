@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { buildCharacterMap, divide, pathTo, type Box, type MapNode } from '../place-layout';
+import { buildCharacterMap, castOf, divide, pathTo, type Box, type MapNode } from '../place-layout';
 import { sampleSnapshots } from '../sample-story';
 
 const map = buildCharacterMap(sampleSnapshots);
@@ -68,6 +68,18 @@ describe('buildCharacterMap', () => {
 
   it('sets aside places the book has not located', () => {
     expect(at('Old Orrin', 3)).toBe("Not placed yet > Orrin's cottage");
+  });
+
+  it('can follow a few people, with only the places they have been', () => {
+    const cast = castOf(sampleSnapshots);
+    const small = buildCharacterMap(sampleSnapshots, undefined, cast.filter((c) => ['Tobin Vale', 'Sister Agnes'].includes(c.name)));
+    const shown = (chapter: number) => [...small.frames[chapter].visible].map((id) => small.nodes.get(id)!.name);
+    expect([...small.frames[7].where.keys()].sort()).toEqual(['Sister Agnes', 'Tobin Vale']);
+    expect(shown(0)).toContain('The Blue Heron');
+    expect(shown(7)).toEqual(expect.arrayContaining(['Crypt', 'Shaft Nine', 'Kestrel bridge']));
+    expect(shown(7)).not.toContain('Infirmary');
+    expect(shown(7).filter((n) => n === 'Kestrel')).toHaveLength(1);
+    expect(small.nodes.size).toBeLessThan(map.nodes.size);
   });
 
   it('copes with a book analyzed before places had parents', () => {

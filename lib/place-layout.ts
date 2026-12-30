@@ -154,12 +154,14 @@ export function castOf(snapshots: Snapshot[]): Character[] {
   return [...(latest?.characters ?? [])].sort((a, b) => (IMPORTANCE[a.importance] ?? 2) - (IMPORTANCE[b.importance] ?? 2) || chapters(b) - chapters(a));
 }
 
-/** `aspect` is the shape of the screen, which every place's box stays as close to as it can. */
-export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): CharacterMapData {
+/** `aspect` is the shape of the screen, which every place's box stays as close to as it can.
+ * With a `group`, only those people are shown, and only places one of them has been. */
+export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, group?: Character[]): CharacterMapData {
   const sorted = [...snapshots].sort((a, b) => a.index - b.index);
   const latest = sorted[sorted.length - 1]?.result;
   const places = latest?.locations ?? [];
-  const cast = castOf(sorted);
+  const cast = group ?? castOf(sorted);
+  const visited = new Set<string>();
 
   /** The latest entry for a place, however an earlier chapter named it. */
   const current = (name: string, then: LocationInfo[]): LocationInfo => {
@@ -223,7 +225,8 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): Cha
     const seenNow = new Map<string, string>();
     const visible = new Set<string>(['']);
     const show = (n: MapNode | null) => { for (; n; n = n.parent) visible.add(n.id); };
-    for (const p of then) if (isRealPlace(p.name)) show(nodeFor(current(p.name, then), then));
+    if (group) visited.forEach((id) => visible.add(id));
+    else for (const p of then) if (isRealPlace(p.name)) show(nodeFor(current(p.name, then), then));
 
     const where = new Map<string, Whereabouts>();
     const status = new Map<string, Character['status']>();
@@ -252,6 +255,12 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): Cha
     for (const { node } of where.values()) {
       show(node);
       counts.set(node, (counts.get(node) ?? 0) + 1);
+    }
+    // Places the group has left stay on the map, except positions of things that move on, like a ship.
+    if (group) for (const node of counts.keys()) {
+      const path = pathTo(node);
+      const moving = path.findIndex((n) => n.place.moves);
+      for (const n of moving < 0 ? path : path.slice(0, moving)) visited.add(n.id);
     }
     for (const [node, n] of counts) node.crowd = Math.max(node.crowd, n);
     frames.push({ index, visible, where, status });
