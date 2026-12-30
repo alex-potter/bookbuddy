@@ -15,9 +15,9 @@ Written 2026-12-30. Delete this file once the work below is done.
 |---|---|---|
 | The Lord of the Rings | all 62 chapters | The Fellowship is followed correctly through Moria, the split, both wars and the Grey Havens. Strider became Aragorn without a duplicate. |
 | Gardens of the Moon | first 7 chapters | Paran, the Bridgeburners and the Darujhistan cast are each followed. The city's districts nest correctly. |
-| Leviathan Wakes | prologue to chapter 13, twice | Holden's crew and Miller are followed separately. Rooms on the Canterbury, Scopuli, Knight and Donnager stay apart. |
-| The Eye of the World | first 32 chapters | Rand's route is right, and all three groups are followed after they split at Shadar Logoth. No duplicate people; "Alys" and "Andra" are known to be Moiraine and Lan. |
-| A Game of Thrones | first 26 chapters | 60 people without duplicates, across Winterfell, the Wall, King's Landing and the Dothraki. |
+| Leviathan Wakes | all 57 chapters | Holden's crew and Miller are followed separately, stop by stop. Rooms on different ships stay apart. |
+| The Eye of the World | all 54 chapters | All groups are followed after they split at Shadar Logoth, to the Blight and Fal Dara. |
+| A Game of Thrones | all 73 chapters | About 200 people, across Winterfell, the Wall, King's Landing, the Vale, Riverrun and the Dothraki. |
 
 These were judged by reading the results, not against an answer key. `eval/README.md` has the scores.
 
@@ -29,7 +29,7 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. Nobody has tried it inside the Android app, where the download may not work. A maintainer then merges the pull request.
-4. **More finished books for the library.** It has only The Lord of the Rings. Reading a public book from start to end is a good test and adds one.
+4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes and A Game of Thrones. Each needed a few corrections by hand after reading it through: people merged by the "tidy up" step, rooms in the wrong castle, an inn mistaken for another. Look for those first.
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
 
@@ -37,6 +37,7 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 
 ## Known mistakes
 
+- **The model's own knowledge of a series** can slip in as an alias. `lib/unproven-names.ts` stops the cases code can prove. A true name used only in a later chapter can be listed as a second person (Gríma and Wormtongue).
 - **An early wrong parent sticks.** "house of Elrond" went inside Hobbiton and stayed there, because a fixed place only gets more exact parents. Letting later chapters outvote it wouldn't help: in three saved readings they almost never named another parent. The reader can move it by hand.
 - **Two unnamed places with the same name** ("castle", "inn") in different chapters are one place. So is a bare "bridge" with no ship named.
 - **Father and son with one surname.** "Sandyman" and "Ted Sandyman" can be joined.

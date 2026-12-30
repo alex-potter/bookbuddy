@@ -47,7 +47,7 @@ On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.k
 
 ### Anti-spoiler design
 
-System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text; any distinctive part of a name counts (`lib/names.ts`), since a chapter may only say "Frodo".
+System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text; any distinctive part of a name counts (`lib/names.ts`), since a chapter may only say "Frodo". `lib/unproven-names.ts` rejects a secret identity or a borrowed nickname that the chapter doesn't support, and `areNamesakes` in `lib/ai-shared.ts` keeps King Robert and Robert Arryn apart.
 
 The reader's bookmark is the spoiler ceiling. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
 
