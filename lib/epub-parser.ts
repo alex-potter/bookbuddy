@@ -1,4 +1,5 @@
 import type { EbookChapter, ParsedEbook } from '@/types';
+import { splitFile, tidySections, type Section, type TocEntry } from './epub-sections';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
@@ -50,11 +51,10 @@ async function readEpub(file: File): Promise<ParsedEbook> {
   const spineMatches = [...opfXml.matchAll(/<itemref\s[^>]*idref="([^"]+)"[^>]*\/?>/gi)];
 
   // 3. Build a title map from NCX or EPUB3 nav before processing chapters
-  const ncxTitleMap = await buildNcxTitleMap(zip, opfDir, opfXml);
+  const toc = await readToc(zip, opfDir, opfXml);
 
   // 4. Extract chapter text in spine order
-  const chapters: EbookChapter[] = [];
-  let order = 0;
+  const sections: Section[] = [];
 
   for (const spineMatch of spineMatches) {
     const itemId = spineMatch[1];
@@ -74,53 +74,41 @@ async function readEpub(file: File): Promise<ParsedEbook> {
     }
     if (!html) continue;
 
-    const text = extractText(html);
-    if (text.trim().length < 100) continue; // skip nav/toc/empty files
-
-    // Title resolution priority:
-    // 1. NCX/nav label (most reliable — editor-provided)
-    // 2. First h1-h3 heading in the HTML
-    // 3. Extended heading scan (h4-h6, bold paragraphs, title-classed elements)
-    // 4. "Section N" fallback. Not "Part N", which looks like the start of a new book.
-    const basename = href.split('/').pop()!;
-    const ncxTitle = ncxTitleMap.get(basename) ?? ncxTitleMap.get(href);
-    let chapterTitle: string;
-    if (ncxTitle) {
-      chapterTitle = ncxTitle;
-    } else {
-      const headingMatch = html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i);
-      const rawTitle = headingMatch?.[1] ? extractText(headingMatch[1]) : '';
-      if (rawTitle.trim()) {
-        chapterTitle = rawTitle.trim();
-      } else {
-        const extended = extractExtendedHeading(html);
-        chapterTitle = extended || `Section ${order + 1}`;
-      }
-    }
-
-    const preview = extractPreview(text);
-
-    // Store the resolved href so we can map it during omnibus detection
-    const contentType = detectContentType(chapterTitle, text.trim().length);
-
-    chapters.push({
-      id: itemId,
-      title: chapterTitle,
-      text: text.trim(),
-      order: order++,
-      preview,
-      contentType,
-      _href: candidates[0],
-      _htmlHead: html.slice(0, 1024),
-    } as EbookChapter & { _href: string; _htmlHead: string });
+    const entries = toc.get(href.split('/').pop()!) ?? [];
+    splitFile(html, entries).forEach((piece, i, pieces) => {
+      const text = extractText(piece.html).trim();
+      if (text.length < 100) return; // skip nav/toc/empty files
+      // The table of contents is the most reliable name, then a heading.
+      const label = pieces.length > 1 ? piece.title : entries.filter((e) => !isGenericTitle(e.label)).pop()?.label;
+      const heading = piece.html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1];
+      sections.push({
+        id: i === 0 ? itemId : `${itemId}~${i + 1}`,
+        title: label || (heading && extractText(heading).trim()) || extractExtendedHeading(piece.html) || undefined,
+        text,
+        href: candidates[0],
+        head: piece.html.slice(0, 1024),
+      });
+    });
   }
+
+  const chapters = tidySections(sections).map((s, order) => {
+    // Not "Part N", which looks like the start of a new book.
+    const title = s.title ?? `Section ${order + 1}`;
+    return {
+      id: s.id, title, text: s.text, order,
+      preview: extractPreview(s.text),
+      contentType: detectContentType(title, s.text.length),
+      _href: s.href,
+      _htmlHead: s.head,
+    } as EbookChapter & { _href: string; _htmlHead?: string };
+  });
 
   if (chapters.length === 0) {
     throw new Error('Could not extract any chapters from this EPUB. The file may be DRM-protected or use an unsupported format.');
   }
 
   // 5. Detect omnibus structure (NCX hierarchy or title patterns)
-  const bookMap = await detectOmnibusStructure(zip, opfDir, opfXml, chapters as Array<EbookChapter & { _href: string }>);
+  const bookMap = await detectOmnibusStructure(zip, opfDir, opfXml, chapters);
   const books: string[] = [];
   if (bookMap.size > 0) {
     for (const ch of chapters) {
@@ -155,50 +143,33 @@ async function readEpub(file: File): Promise<ParsedEbook> {
 
 type ZipLike = { file: (name: string) => ({ async: (type: 'text') => Promise<string> } | null) };
 
-/** Build a map of (href basename → label) from the NCX or EPUB3 nav document.
- *  Returns empty map if neither is present. */
-async function buildNcxTitleMap(
-  zip: ZipLike,
-  opfDir: string,
-  opfXml: string,
-): Promise<Map<string, string>> {
-  const result = new Map<string, string>();
+/** Entries of the EPUB3 nav, or else the NCX, by the name of the file they point into. */
+async function readToc(zip: ZipLike, opfDir: string, opfXml: string): Promise<Map<string, TocEntry[]>> {
+  const result = new Map<string, TocEntry[]>();
+  const add = (label: string, src: string) => {
+    const [path, fragment] = src.trim().split('#');
+    const file = path.split('/').pop()!;
+    if (label && file) result.set(file, [...(result.get(file) ?? []), { label, fragment: fragment || undefined }]);
+  };
 
-  // --- Try EPUB3 nav.xhtml first ---
   const navMatch =
     opfXml.match(/<item[^>]+properties="[^"]*nav[^"]*"[^>]+href="([^"]+)"/i) ||
     opfXml.match(/<item[^>]+href="([^"]+)"[^>]+properties="[^"]*nav[^"]*"/i);
   if (navMatch) {
-    const navPath = opfDir + navMatch[1];
-    const navHtml = await zip.file(navPath)?.async('text');
+    const navHtml = await zip.file(opfDir + navMatch[1])?.async('text');
     if (navHtml) {
       // Parse <nav epub:type="toc"> … <a href="…">Title</a> …
       const tocSection = navHtml.match(/<nav[^>]*epub:type="toc"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] ?? navHtml;
-      for (const m of tocSection.matchAll(/<a[^>]+href="([^"#]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)) {
-        const label = extractText(m[2]).trim();
-        const src = m[1].trim().split('/').pop()!;
-        if (label && src && !isGenericTitle(label)) result.set(src, label);
-      }
+      for (const m of tocSection.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) add(extractText(m[2]).trim(), m[1]);
       if (result.size > 0) return result;
     }
   }
 
-  // --- Fall back to NCX ---
   const ncxMatch =
     opfXml.match(/<item[^>]+media-type="application\/x-dtbncx\+xml"[^>]+href="([^"]+)"/i) ||
     opfXml.match(/<item[^>]+href="([^"]+)"[^>]+media-type="application\/x-dtbncx\+xml"/i);
-  if (!ncxMatch) return result;
-
-  const ncxPath = opfDir + ncxMatch[1];
-  const ncxXml = await zip.file(ncxPath)?.async('text');
-  if (!ncxXml) return result;
-
-  for (const item of parseNcxItems(ncxXml)) {
-    if (item.label && !isGenericTitle(item.label)) {
-      const basename = item.src.split('/').pop()!;
-      result.set(basename, item.label);
-    }
-  }
+  const ncxXml = ncxMatch && await zip.file(opfDir + ncxMatch[1])?.async('text');
+  if (ncxXml) for (const item of parseNcxItems(ncxXml)) add(item.label.trim(), item.fragment ? `${item.src}#${item.fragment}` : item.src);
   return result;
 }
 
@@ -239,7 +210,7 @@ async function detectOmnibusStructure(
   return titlePatternDetection(chapters);
 }
 
-interface NcxNavItem { depth: number; label: string; src: string; }
+interface NcxNavItem { depth: number; label: string; src: string; fragment?: string }
 
 /** Parse NCX navPoints into a flat list with depth information. */
 function parseNcxItems(ncxXml: string): NcxNavItem[] {
@@ -283,9 +254,9 @@ function parseNcxItems(ncxXml: string): NcxNavItem[] {
       const tagEnd = ncxXml.indexOf('>', next.pos);
       if (tagEnd > 0) {
         const tag = ncxXml.slice(next.pos, tagEnd + 1);
-        const srcMatch = tag.match(/src="([^"#]+)/);
+        const srcMatch = tag.match(/src="([^"#]+)(?:#([^"]*))?/);
         if (srcMatch) {
-          items.push({ depth, label: pendingLabel, src: srcMatch[1].trim() });
+          items.push({ depth, label: pendingLabel, src: srcMatch[1].trim(), fragment: srcMatch[2] });
           pendingLabel = '';
         }
         pos = tagEnd + 1;
@@ -327,6 +298,8 @@ async function tryNcxDetection(
   const hrefToId = new Map<string, string>();
   for (const ch of chapters) {
     const basename = ch._href.split('/').pop()!;
+    // A file cut into several chapters is known by its first.
+    if (hrefToId.has(basename)) continue;
     hrefToId.set(basename, ch.id);
     hrefToId.set(ch._href, ch.id);
   }
