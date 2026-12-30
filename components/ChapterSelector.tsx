@@ -87,93 +87,91 @@ function ChapterItem({
 
   const isBeyondBookmark = readingBookmark != null && globalIndex > readingBookmark;
 
-  const marker = isExcluded ? '✗'
-    : isRangeStart && isRangeEnd ? '⊡'
-    : isRangeStart ? '⌞'
-    : isRangeEnd ? '⌟'
-    : isRebuildingThis ? '↻'
-    : isLastAnalyzed ? '★'
-    : hasSnapshot ? '◆'
-    : isAnalyzed ? '✓'
-    : isCurrent ? '▸'
-    : globalIndex < currentIndex ? '·'
-    : '○';
-
-  const color = isExcluded ? 'text-ink-dim cursor-default'
-    : isRebuildingThis ? 'bg-teal/10 text-teal'
-    : isCurrent ? 'bg-paper-dark text-ink font-semibold'
-    : hasSnapshot ? 'text-rust hover:bg-rust/10 hover:text-rust'
-    : isAnalyzed || isLastAnalyzed ? 'text-ink-soft hover:bg-paper'
-    : globalIndex <= frontier ? 'text-ink-dim hover:bg-paper'
-    : 'text-ink-dim cursor-default';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const isBookmark = globalIndex === readingBookmark;
+  const analyzed = hasSnapshot || isAnalyzed || isLastAnalyzed;
+  const act = (fn: () => void) => () => { fn(); setMenuOpen(false); };
+  const note = [
+    isRebuildingThis && 'Analyzing…',
+    isBookmark && 'Bookmark',
+    isRangeStart && 'Range starts',
+    isRangeEnd && 'Range ends',
+    mode === 'location' && `~${chapterIndexToLocation(globalIndex, chapters).toLocaleString()}`,
+  ].filter(Boolean).join(' · ');
+  const action = 'min-h-11 rounded-lg border border-border bg-paper-raised px-3 text-[13px] text-ink';
 
   return (
-    <div className="flex items-center group">
-      <button
-        onClick={() => {
-          onChange(globalIndex);
-          if (mode === 'location') setLocationInput(String(chapterIndexToLocation(globalIndex, chapters)));
-        }}
-        disabled={globalIndex > frontier || isExcluded}
-        title={hasSnapshot ? 'Snapshot saved' : undefined}
-        className={`flex-1 text-left px-2.5 py-1.5 rounded-md text-xs transition-colors ${color}${isBeyondBookmark ? ' opacity-50' : ''}`}
-      >
-        <span className="mr-1.5 text-[11px]">{marker}</span>
-        {normalizeTitle(ch.title)}
-        {mode === 'location' && (
-          <span className="ml-1 text-ink-dim">~{chapterIndexToLocation(globalIndex, chapters).toLocaleString()}</span>
-        )}
-      </button>
-      {onSetBookmark && (
+    <li className={`rounded-lg ${isCurrent ? 'bg-paper-dark' : ''}`}>
+      <div className="flex items-center">
         <button
-          onClick={(e) => { e.stopPropagation(); onSetBookmark(globalIndex === readingBookmark ? null : globalIndex); }}
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
-            globalIndex === readingBookmark
-              ? 'text-rust opacity-100'
-              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
-          }`}
-          title={globalIndex === readingBookmark ? 'Clear bookmark' : 'Bookmark here'}
+          onClick={() => {
+            onChange(globalIndex);
+            if (mode === 'location') setLocationInput(String(chapterIndexToLocation(globalIndex, chapters)));
+          }}
+          disabled={globalIndex > frontier || isExcluded}
+          className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left ${isBeyondBookmark ? 'opacity-60' : ''}`}
         >
-          <svg width="8" height="11" viewBox="0 0 10 14" fill="currentColor">
-            <path d="M0 0h10v14L5 10.5 0 14V0z"/>
-          </svg>
+          <span
+            className={`h-2 w-2 flex-shrink-0 rounded-full ${isRebuildingThis ? 'animate-pulse bg-teal' : analyzed ? 'bg-ok' : 'border border-ink-dim'}`}
+            role="img" aria-label={analyzed ? 'Analyzed' : 'Not analyzed'}
+          />
+          <span className="min-w-0">
+            <span className={`block truncate text-sm ${isCurrent ? 'font-semibold text-ink' : globalIndex <= frontier ? 'text-ink' : 'text-ink-soft'}`}>{normalizeTitle(ch.title)}</span>
+            {note && <span className="block truncate text-xs text-ink-soft">{note}</span>}
+          </span>
         </button>
-      )}
-      {onSetRangeStart && (
         <button
-          onClick={(e) => { e.stopPropagation(); onSetRangeStart(globalIndex); }}
-          title="Set as analysis start"
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
-            isRangeStart
-              ? 'text-rust opacity-100'
-              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
-          }`}
+          onClick={() => { setMenuOpen(!menuOpen); setConfirmDelete(false); }}
+          aria-label={`Options for ${normalizeTitle(ch.title)}`} aria-expanded={menuOpen}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-ink-soft"
         >
-          ⌞
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2.5" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13.5" cy="8" r="1.5" /></svg>
         </button>
+      </div>
+      {menuOpen && (
+        <div className="grid grid-cols-2 gap-2 px-2.5 pb-2.5">
+          {onSetBookmark && <button className={action} onClick={act(() => onSetBookmark(isBookmark ? null : globalIndex))}>{isBookmark ? 'Clear bookmark' : 'Bookmark here'}</button>}
+          {onSetRangeStart && <button className={action} onClick={act(() => onSetRangeStart(globalIndex))}>Start range here</button>}
+          {onSetRangeEnd && <button className={action} onClick={act(() => onSetRangeEnd(globalIndex))}>End range here</button>}
+          {onDeleteSnapshot && hasSnapshot && (
+            <button
+              className={`min-h-11 rounded-lg border border-danger/50 px-3 text-[13px] ${confirmDelete ? 'col-span-2 bg-danger text-white' : 'text-danger'}`}
+              onClick={() => { if (confirmDelete) act(() => onDeleteSnapshot(globalIndex))(); else setConfirmDelete(true); }}
+            >
+              {confirmDelete ? 'Tap again to delete this and all later analysis' : 'Delete analysis'}
+            </button>
+          )}
+        </div>
       )}
-      {onSetRangeEnd && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onSetRangeEnd(globalIndex); }}
-          title="Set as analysis end"
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
-            isRangeEnd
-              ? 'text-rust opacity-100'
-              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
-          }`}
-        >
-          ⌟
-        </button>
-      )}
-      {onDeleteSnapshot && hasSnapshot && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onDeleteSnapshot(globalIndex); }}
-          title="Delete this snapshot (and all later ones)"
-          className="flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] opacity-0 group-hover:opacity-100 transition-opacity text-ink-dim hover:text-danger"
-        >
-          🗑
-        </button>
-      )}
+    </li>
+  );
+}
+
+interface RangePickerProps {
+  chapters: EbookChapter[];
+  visible?: Set<number> | null;
+  start: number;
+  end: number;
+  onStart: (index: number) => void;
+  onEnd: (index: number) => void;
+}
+
+/** Uses the phone's own picker, which handles long lists better than anything custom. */
+function RangePicker({ chapters, visible, start, end, onStart, onEnd }: RangePickerProps) {
+  const options = chapters.flatMap((ch, i) => visible && !visible.has(i) && i !== start && i !== end ? [] : [
+    <option key={ch.id} value={i}>{`${i + 1}. ${normalizeTitle(ch.title)}`}</option>,
+  ]);
+  return (
+    <div className="space-y-2">
+      {([['From', start, onStart], ['To', end, onEnd]] as const).map(([label, value, onPick]) => (
+        <label key={label} className="flex items-center gap-3 text-[13px] text-ink-soft">
+          <span className="w-10 flex-shrink-0">{label}</span>
+          <select value={value} onChange={(e) => onPick(Number(e.target.value))} className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-paper-raised px-3 text-sm text-ink">
+            {options}
+          </select>
+        </label>
+      ))}
     </div>
   );
 }
@@ -293,18 +291,17 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
 
       {/* Dropdown */}
       {open && (
-        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-paper-raised border border-border rounded-lg shadow-xl flex flex-col max-h-72 overflow-hidden">
+        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-paper-raised border border-border rounded-lg shadow-xl flex flex-col max-h-[60vh] overflow-hidden">
           {/* Search input */}
           <div className="px-2 pt-2 pb-1.5 border-b border-border">
             <input
               ref={inputRef}
-              autoFocus
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKey}
               placeholder="Search chapters…"
-              className="w-full bg-paper border border-border rounded-md px-2.5 py-1.5 text-xs text-ink placeholder-ink-dim focus:outline-none focus:border-rust "
+              className="w-full bg-paper border border-border rounded-md px-3 h-11 text-base text-ink placeholder-ink-dim focus:outline-none focus:border-rust "
             />
           </div>
           {/* List */}
@@ -325,7 +322,7 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
                         key={it.globalIndex}
                         data-active={isActive}
                         onClick={() => select(it.globalIndex)}
-                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
+                        className={`w-full min-h-11 text-left px-3 py-1.5 text-sm transition-colors ${
                           isActive
                             ? 'bg-rust/10 text-rust font-medium'
                             : analyzed
@@ -333,7 +330,7 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
                             : 'text-ink hover:bg-paper'
                         }`}
                       >
-                        <span className="text-ink-dim mr-1.5 tabular-nums tabular-nums">
+                        <span className="text-ink-dim mr-1.5 tabular-nums">
                           {it.chapterNum !== undefined ? `${it.chapterNum}.` : `${it.globalIndex + 1}.`}
                         </span>
                         {it.label}
@@ -460,74 +457,27 @@ export default function ChapterSelector({
           Choose which chapters to analyze. Front &amp; back matter have been auto-detected — adjust if needed.
         </p>
 
-        {/* Range summary */}
-        <div className="p-2.5 rounded-lg border border-rust/30 bg-rust/5 space-y-1.5 mb-4">
-          <p className="text-[11px] font-semibold text-rust">Analysis range</p>
-          <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-rust font-bold">Start:</span>
-            <span className="truncate flex-1 min-w-0">
-              {normalizeTitle(chapters[setupStart]?.title ?? '') || `Ch. ${setupStart + 1}`}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-rust font-bold">End:</span>
-            <span className="truncate flex-1 min-w-0">
-              {normalizeTitle(chapters[setupEnd]?.title ?? '') || `Ch. ${setupEnd + 1}`}
-            </span>
-          </div>
+        <div className="mb-4">
+          <RangePicker chapters={chapters} start={setupStart} end={setupEnd} onStart={handleSetRangeStart} onEnd={handleSetRangeEnd} />
         </div>
 
-        {/* Chapter list */}
-        <div className="flex-1 overflow-y-auto mb-4">
-          <ul className="space-y-0.5">
-            {chapters.map((ch, i) => {
-              const inRange = i >= setupStart && i <= setupEnd;
-              const isStart = i === setupStart;
-              const isEnd = i === setupEnd;
-              return (
-                <li key={ch.id} className={`flex items-center gap-1 rounded-md transition-colors ${
-                  isStart || isEnd ? 'bg-rust/10' : ''
-                }`}>
-                  <span className={`flex-1 text-xs px-2 py-1.5 truncate ${
-                    isStart || isEnd
-                      ? 'text-rust font-semibold'
-                      : inRange
-                      ? 'text-ink'
-                      : 'text-ink-dim'
-                  }`}>
-                    <span className="text-ink-dim mr-1.5 tabular-nums text-[11px] tabular-nums">{i + 1}.</span>
-                    {normalizeTitle(ch.title)}
-                  </span>
-                  <button
-                    onClick={() => handleSetRangeStart(i)}
-                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
-                      isStart
-                        ? 'text-rust bg-rust/20'
-                        : 'text-ink-dim hover:text-rust hover:bg-rust/10'
-                    }`}
-                  >
-                    Start
-                  </button>
-                  <button
-                    onClick={() => handleSetRangeEnd(i)}
-                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
-                      isEnd
-                        ? 'text-rust bg-rust/20'
-                        : 'text-ink-dim hover:text-rust hover:bg-rust/10'
-                    }`}
-                  >
-                    End
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        {/* What will be read */}
+        <ul className="mb-4">
+          {chapters.map((ch, i) => {
+            const inRange = i >= setupStart && i <= setupEnd;
+            return (
+              <li key={ch.id} className={`flex items-baseline gap-2 py-1.5 text-sm ${inRange ? 'text-ink' : 'text-ink-dim line-through'}`}>
+                <span className="w-7 flex-shrink-0 text-right text-xs tabular-nums text-ink-dim">{i + 1}</span>
+                <span className="truncate">{normalizeTitle(ch.title)}</span>
+              </li>
+            );
+          })}
+        </ul>
 
         {/* Confirm button */}
         <button
           onClick={() => onCompleteSetup({ start: setupStart, end: setupEnd })}
-          className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust/90 transition-colors"
+          className="sticky bottom-3 min-h-12 w-full rounded-lg bg-rust text-sm font-semibold text-white shadow-lg"
         >
           Confirm &amp; Continue
         </button>
@@ -543,7 +493,7 @@ export default function ChapterSelector({
           <button
             key={m}
             onClick={() => handleModeSwitch(m)}
-            className={`flex-1 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex-1 min-h-11 text-[13px] font-medium transition-colors ${
               mode === m ? 'bg-paper-dark text-ink' : 'bg-transparent text-ink-dim hover:text-ink'
             }`}
           >
@@ -582,7 +532,7 @@ export default function ChapterSelector({
 
       {/* Analyze */}
       {analyzing ? (
-        <button onClick={onCancelAnalyze} className="w-full py-2.5 rounded-lg text-sm font-semibold border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
+        <button onClick={onCancelAnalyze} className="w-full min-h-12 rounded-lg text-sm font-semibold border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
           Cancel
           {rebuildProgress && <span className="ml-1.5 text-danger text-xs">({rebuildProgress.current}/{rebuildProgress.total})</span>}
         </button>
@@ -590,11 +540,11 @@ export default function ChapterSelector({
         <button
           onClick={onAnalyze} disabled={busy}
           title={metaOnly ? 'Re-upload EPUB to analyze' : undefined}
-          className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+          className={`w-full min-h-12 rounded-lg text-sm font-semibold transition-colors ${
             busy ? 'bg-paper-dark text-ink-dim cursor-not-allowed' : 'bg-rust text-white hover:bg-rust/90'
           }`}
         >
-          ⌖ Analyze Chapters
+          Analyze up to here
         </button>
       )}
       {metaOnly && (
@@ -607,7 +557,7 @@ export default function ChapterSelector({
       {/* Rebuild */}
       <div className="mt-2">
         {rebuilding ? (
-          <button onClick={onCancelRebuild} className="w-full py-2 rounded-lg text-xs font-medium border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
+          <button onClick={onCancelRebuild} className="w-full min-h-11 rounded-lg text-[13px] font-medium border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
             Cancel rebuild
             {rebuildProgress && <span className="ml-1 text-danger">({rebuildProgress.current}/{rebuildProgress.total})</span>}
           </button>
@@ -615,7 +565,7 @@ export default function ChapterSelector({
           <button
             onClick={onRebuild} disabled={busy}
             title="Re-analyze from chapter 1, overwriting existing data"
-            className={`w-full py-2 rounded-lg text-xs font-medium border transition-colors ${
+            className={`w-full min-h-11 rounded-lg text-[13px] font-medium border transition-colors ${
               busy ? 'border-border/50 text-ink-dim cursor-not-allowed' : 'border-border text-ink-dim hover:text-ink hover:border-ink-dim'
             }`}
           >
@@ -627,54 +577,41 @@ export default function ChapterSelector({
 
       {/* Analysis range */}
       {onSetRange && (
-        <div className="mt-3 p-2.5 rounded-lg border border-border bg-paper space-y-1.5">
+        <div className="mt-4 rounded-xl border border-border bg-paper-raised p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-ink-dim">Analysis range</p>
+            <p className="text-[13px] font-semibold text-ink">Chapters to analyze</p>
             {chapterRange && (
               <button
                 onClick={() => onSetRange(null)}
-                className="text-[11px] text-ink-dim hover:text-danger transition-colors"
-                title="Clear range"
+                className="-my-2 -mr-2 min-h-11 px-3 text-[13px] text-ink-soft"
               >
-                Clear
+                Use all
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-rust">⌞</span>
-            <span className="truncate flex-1 min-w-0">
-              {rangeStart !== undefined
-                ? (normalizeTitle(chapters[rangeStart]?.title ?? '') || `Ch. ${rangeStart + 1}`)
-                : <span className="text-ink-dim italic">First chapter</span>}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-rust">⌟</span>
-            <span className="truncate flex-1 min-w-0">
-              {rangeEnd !== undefined
-                ? (normalizeTitle(chapters[rangeEnd]?.title ?? '') || `Ch. ${rangeEnd + 1}`)
-                : <span className="text-ink-dim italic">Last chapter</span>}
-            </span>
-          </div>
-          <p className="text-[11px] text-ink-dim">Hover a chapter below to set ⌞ start or ⌟ end</p>
+          <RangePicker
+            chapters={chapters} visible={effectiveVisible}
+            start={rangeStart ?? 0} end={rangeEnd ?? chapters.length - 1}
+            onStart={handleSetRangeStart} onEnd={handleSetRangeEnd}
+          />
           {onProcessBook && chapterRange && (
             <button
               onClick={onProcessBook}
               disabled={busy}
-              className={`w-full mt-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              className={`w-full min-h-11 rounded-lg text-sm font-semibold transition-colors ${
                 busy
                   ? 'bg-paper-dark text-ink-dim cursor-not-allowed'
                   : 'bg-rust/15 text-rust hover:bg-rust/25 border border-rust/30'
               }`}
             >
-              ⌖ Process entire book
+              Analyze this whole range
             </button>
           )}
         </div>
       )}
 
       {/* Chapter list */}
-      <div className="mt-5 flex-1 overflow-y-auto">
+      <div className="mt-5">
         <p className="text-xs font-medium text-ink-dim mb-2">Chapters</p>
 
         {isOmnibus ? (
@@ -727,12 +664,12 @@ export default function ChapterSelector({
                   }`}>
                     <button
                       onClick={() => toggleExpand(bookIdx)}
-                      className="flex-1 flex items-center gap-2 px-2.5 py-2 text-left min-w-0"
+                      className="flex-1 flex min-h-11 items-center gap-2 px-2.5 text-left min-w-0"
                     >
                       <span className={`flex-shrink-0 text-[11px] ${isExpanded ? 'text-ink-soft' : 'text-ink-dim'}`}>
                         {isExpanded ? '▾' : '▸'}
                       </span>
-                      <span className={`text-xs font-semibold truncate ${isCurrent ? 'text-rust' : 'text-ink-soft'}`}>
+                      <span className={`text-sm font-semibold truncate ${isCurrent ? 'text-ink' : 'text-ink-soft'}`}>
                         {bookTitle}
                       </span>
                     </button>
@@ -745,7 +682,7 @@ export default function ChapterSelector({
 
                   {/* Chapters (expanded) */}
                   {isExpanded && (
-                    <ul className="mt-0.5 ml-2 space-y-0.5 border-l border-border pl-2">
+                    <ul className="mt-0.5 space-y-0.5">
                       {rangeFilteredItems.map(({ ch, globalIndex }) => (
                         <ChapterItem key={ch.id} ch={ch} globalIndex={globalIndex} isExcluded={false} isRangeStart={rangeStart === globalIndex} isRangeEnd={rangeEnd === globalIndex} {...itemProps} />
                       ))}

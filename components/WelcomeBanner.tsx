@@ -21,7 +21,7 @@ export default function WelcomeBanner() {
   };
 
   const steps = [
-    { label: 'Upload an EPUB', detail: 'Drag and drop or tap to browse' },
+    { label: 'Upload an EPUB', detail: 'Tap to choose a file' },
     { label: 'Pick your chapter', detail: 'Select how far you\u2019ve read' },
     { label: 'Hit Analyze', detail: 'AI reads only what you\u2019ve read' },
     { label: 'Explore your dashboard', detail: 'Characters, locations, arcs, and more' },
@@ -31,7 +31,7 @@ export default function WelcomeBanner() {
     <div className="relative max-w-sm mx-auto mb-6 p-5 rounded-2xl border border-border bg-paper-raised">
       <button
         onClick={dismiss}
-        className="absolute top-3 right-3 text-ink-soft hover:text-ink transition-colors text-lg leading-none"
+        className="flex h-11 w-11 items-center justify-center absolute top-3 right-3 text-ink-soft hover:text-ink transition-colors text-lg "
         aria-label="Dismiss"
       >
         &#10005;

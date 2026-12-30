@@ -55,7 +55,7 @@ export default function SeriesPicker({
                       <p className="font-medium text-ink text-sm truncate">{book.title}</p>
                       <p className="text-xs text-ink-soft truncate">{book.author}</p>
                     </div>
-                    <span className="flex-shrink-0 text-xs text-rust font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="flex-shrink-0 text-xs text-rust font-medium">
                       Append &rarr;
                     </span>
                   </div>
@@ -80,7 +80,7 @@ export default function SeriesPicker({
                   <p className="font-medium text-ink text-sm truncate">{book.title}</p>
                   <p className="text-xs text-ink-soft truncate">{book.author}</p>
                 </div>
-                <span className="flex-shrink-0 text-xs text-rust font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="flex-shrink-0 text-xs text-rust font-medium">
                   Continue →
                 </span>
               </div>

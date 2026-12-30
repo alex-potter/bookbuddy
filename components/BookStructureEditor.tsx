@@ -273,7 +273,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
           </div>
           <button
             onClick={onClose}
-            className="text-ink-soft hover:text-ink transition-colors text-lg leading-none"
+            className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors text-lg "
           >
             ✕
           </button>
@@ -338,7 +338,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setEditingTitle(book.index); }}
-                            className="flex-shrink-0 p-1 -m-1 text-ink-soft hover:text-rust transition-colors"
+                            className="flex h-11 w-11 items-center justify-center flex-shrink-0 text-ink-soft hover:text-rust transition-colors"
                             title="Rename book"
                             aria-label="Rename book"
                           >

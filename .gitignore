@@ -22,5 +22,8 @@ graphify-out/
 
 /coverage/
 
+# Books for trying things out; never publish these
+/test_books/
+
 # Accuracy test output
 /eval/results/

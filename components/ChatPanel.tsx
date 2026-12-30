@@ -137,7 +137,7 @@ export default function ChatPanel({
             )}
             <button
               onClick={onClose}
-              className="text-ink-dim hover:text-ink transition-colors text-lg leading-none"
+              className="flex h-11 w-11 items-center justify-center text-ink-dim hover:text-ink transition-colors text-lg "
             >
               ✕
             </button>
@@ -222,7 +222,6 @@ export default function ChatPanel({
               ↑
             </button>
           </div>
-          <p className="text-[11px] text-ink-dim mt-1.5 text-center">Enter to send · Shift+Enter for new line</p>
         </div>
       </div>
     </div>

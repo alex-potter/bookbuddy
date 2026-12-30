@@ -4,6 +4,8 @@ const tint = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 1
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
+  // Phones keep a tapped element "hovered" until the next tap, so only real pointers get hover styles.
+  future: { hoverOnlyWhenSupported: true },
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseEpub } from '@/lib/epub-parser';
 import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
-import CalibreLibrary from '@/components/CalibreLibrary';
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
@@ -121,7 +120,6 @@ function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisRe
   return [...without, { index, result, ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }];
 }
 
-const IS_MOBILE = process.env.NEXT_PUBLIC_MOBILE === 'true';
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
 
@@ -339,7 +337,7 @@ export default function Home() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
-  const [uploadTab, setUploadTab] = useState<'file' | 'calibre' | 'mybooks' | 'library'>('file');
+  const [uploadTab, setUploadTab] = useState<'file' | 'mybooks' | 'library'>('file');
   const [importError, setImportError] = useState<string | null>(null);
   const [myBooksRev, setMyBooksRev] = useState(0);
   const [parentArcsRev, setParentArcsRev] = useState(0);
@@ -1605,7 +1603,6 @@ export default function Home() {
         <div className="flex items-end border-b border-border px-2 sm:px-6 pt-4 sm:pt-6 overflow-x-auto scrollbar-none">
           {([
             { key: 'file', label: 'Upload EPUB' },
-            ...(!IS_MOBILE ? [{ key: 'calibre' as const, label: 'Calibre' }] : []),
             { key: 'mybooks', label: `My Books${savedBooks.length > 0 ? ` (${savedBooks.length})` : ''}` },
             { key: 'library', label: 'Library' },
           ] as const).map(({ key, label }) => (
@@ -1622,7 +1619,7 @@ export default function Home() {
               {label}
             </button>
           ))}
-          <div className="flex-shrink-0 ml-auto pb-2 pl-2 flex items-center gap-2">
+          <div className="flex-shrink-0 ml-auto px-2 flex items-center gap-2">
             <ProcessingQueue
               jobs={queue}
               onRemove={(id) => setQueue((q) => q.filter((j) => j.id !== id))}
@@ -1645,8 +1642,6 @@ export default function Home() {
               <UploadZone onFile={handleFile} parsing={parsing} />
               {parseError && <p className="mt-4 text-center text-danger text-sm">{parseError}</p>}
             </>
-          ) : uploadTab === 'calibre' ? (
-            <CalibreLibrary onFile={handleFile} />
           ) : uploadTab === 'library' ? (
             <GithubLibrary onFile={handleFile} />
           ) : (
@@ -1789,7 +1784,7 @@ export default function Home() {
                             <button
                               onClick={() => setPendingDelete(`${entry.title}::${entry.author}`)}
                               title="Delete saved data"
-                              className="flex-shrink-0 p-2 text-ink-dim hover:text-danger transition-colors"
+                              className="flex h-11 w-11 items-center justify-center flex-shrink-0 text-ink-dim hover:text-danger transition-colors"
                             >
                               ✕
                             </button>

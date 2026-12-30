@@ -76,6 +76,22 @@ body {
   html { overscroll-behavior-y: none; }
 }
 
+/* Everything you tap is big enough for a finger. Utilities like min-h-8 can opt out for inline tags. */
+@layer base {
+  button,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']) {
+    min-height: 44px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    accent-color: var(--rust);
+  }
+}
+
 /* Remove 300ms tap delay on mobile */
 button, a, label, [role="button"] {
   touch-action: manipulation;

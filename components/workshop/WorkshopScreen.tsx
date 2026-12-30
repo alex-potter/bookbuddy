@@ -92,7 +92,7 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
       <header className="bg-paper-raised border-b border-border px-4 py-3 flex items-center gap-3 flex-shrink-0">
         <button
           onClick={props.onClose}
-          className="w-8 h-8 flex items-center justify-center text-ink-soft hover:text-ink transition-colors rounded-lg"
+          className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors rounded-lg"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 4l8 8M12 4l-8 8"/>
@@ -252,7 +252,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
               {!isCurrent && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onDeleteBook(book.title, book.author); }}
-                  className="text-ink-dim hover:text-danger transition-colors p-1"
+                  className="flex h-11 w-11 items-center justify-center text-ink-dim hover:text-danger transition-colors "
                   title="Delete"
                 >
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">

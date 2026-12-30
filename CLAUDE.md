@@ -6,14 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 npm run dev              # Next.js dev server (localhost:3000)
-npm run build            # Standard Next.js build (server mode)
-npm run build:capacitor  # Static export for Capacitor APK (strips API routes)
+npm run build            # Standard Next.js build
+npm run build:capacitor  # Static export for Capacitor APK
 npm run cap:sync         # Build mobile + sync to Capacitor
 npm run cap:android      # Build mobile + open Android Studio
 npm run deploy:gh-pages  # Static export + deploy to GitHub Pages
 ```
 
-The mobile build (`scripts/mobile-build.js`) temporarily removes `app/api/` before building, then restores it. This is because Capacitor needs a fully static export with no server routes.
+The mobile build (`scripts/mobile-build.js`) is a static export. For Android it leaves out the PWA files.
 
 Android builds need JDK 21 and Android SDK 35 (Capacitor 7).
 
@@ -23,7 +23,7 @@ Unit tests use Vitest: `npm test`. `npm run eval` scores real models against lab
 
 BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. All AI calls go directly from the browser or app to the provider, with the reader's key from localStorage. The priority is Gemini's free tier (`gemini-3.5-flash-lite`: 15 requests a minute, 500 a day). It runs in three deployment modes:
 
-1. **Web server** (`npm run dev`): the few API routes only proxy Calibre past CORS
+1. **Dev server** (`npm run dev`): there are no API routes; every build is a static site
 2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView
 3. **GitHub Pages PWA** (`npm run deploy:gh-pages`): Static export with `/bookbuddy` base path
 
@@ -83,4 +83,5 @@ Ollama is called through its native `/api/chat` so `num_ctx` is really applied; 
 - Use only the theme colors in `tailwind.config.js` (`paper`, `ink`, `rust`, `teal`, `ok`, `amber`, `danger`, `border`). They come from CSS variables that switch with dark mode, so never add `dark:` colors or Tailwind's own palette.
 - Color means something: `rust` for the current choice and main actions, `ok`/`amber`/`danger` for status, and character colors. Places and surfaces stay neutral.
 - Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen.
+- The app is for touch, in portrait. Never hide something behind hover or a tooltip, and give buttons at least 44px to tap.
 - Serif is for book titles only. No text under 11px, no all-caps labels.

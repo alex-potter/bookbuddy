@@ -202,7 +202,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
               <input
                 ref={inputRef}
                 type="search"
-                placeholder="Search characters, locations, arcs\u2026"
+                placeholder="Search characters, locations, arcs…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full text-sm px-3 py-2 rounded-lg border bg-paper outline-none transition-colors border-border text-ink placeholder-ink-dim focus:border-rust"
@@ -215,7 +215,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                 <p className="text-sm text-ink-dim text-center py-8">No entities to search yet</p>
               )}
               {allItems.length > 0 && !query && (
-                <p className="text-sm text-ink-dim text-center py-8">Type to search\u2026</p>
+                <p className="text-sm text-ink-dim text-center py-8">Type to search…</p>
               )}
               {allItems.length > 0 && query && filtered.length === 0 && (
                 <p className="text-sm text-ink-dim text-center py-8">No matches found</p>

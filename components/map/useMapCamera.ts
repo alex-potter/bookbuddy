@@ -10,7 +10,7 @@ export interface Camera { x: number; y: number; k: number; tall: number }
 
 const FLY_MS = 650;
 /** Height of the buttons over the top of the map. */
-export const TOP_BAR = 50;
+export const TOP_BAR = 58;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

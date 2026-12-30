@@ -143,7 +143,7 @@ export default function SettingsModal({ onClose }: Props) {
       >
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-ink text-base">AI Settings</h2>
-          <button onClick={onClose} className="text-ink-dim hover:text-ink transition-colors text-lg leading-none">✕</button>
+          <button onClick={onClose} className="flex h-11 w-11 items-center justify-center text-ink-dim hover:text-ink transition-colors text-lg ">✕</button>
         </div>
 
         <InstallButton />

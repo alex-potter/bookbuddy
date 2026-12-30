@@ -28,7 +28,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
           </h2>
           <button
             onClick={onClose}
-            className="text-ink-dim hover:text-ink transition-colors text-lg leading-none"
+            className="flex h-11 w-11 items-center justify-center text-ink-dim hover:text-ink transition-colors text-lg "
           >
             ✕
           </button>

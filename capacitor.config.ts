@@ -7,7 +7,7 @@ const config = {
     androidScheme: 'https', // serve bundled assets over https:// in WebView
   },
   android: {
-    allowMixedContent: true, // allow HTTP calls to local Ollama/Calibre over WiFi
+    allowMixedContent: true, // allow HTTP calls to local Ollama over WiFi
   },
 };
 

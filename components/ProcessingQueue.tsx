@@ -135,7 +135,7 @@ export default function ProcessingQueue({ jobs, onRemove, onCancelCurrent, onCle
                   ) : (
                     <button
                       onClick={() => onRemove(job.id)}
-                      className="flex-shrink-0 text-ink-soft hover:text-danger transition-colors text-xs leading-none mt-0.5"
+                      className="flex h-11 w-11 items-center justify-center flex-shrink-0 text-ink-soft hover:text-danger transition-colors text-xs mt-0.5"
                     >
                       ✕
                     </button>

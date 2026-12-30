@@ -43,14 +43,14 @@ export default function ExploreHeader({
   }, [menuOpen]);
 
   return (
-    <header className="bg-paper-raised border-b border-border px-4 py-2 flex items-center justify-between gap-2 flex-shrink-0 lg:pl-20">
+    <header className="bg-paper-raised border-b border-border pl-4 pr-1 py-1 flex items-center justify-between gap-2 flex-shrink-0 lg:pl-20">
       <h1 className="font-serif italic text-ink text-sm truncate min-w-0 flex-1">
         {bookTitle}
       </h1>
 
       <button
         onClick={onChapterPillTap}
-        className="flex-shrink-0 px-3 py-1 rounded-full bg-paper-dark text-ink-soft tabular-nums text-xs font-medium transition-colors hover:bg-border"
+        className="min-h-10 flex-shrink-0 px-3.5 rounded-full bg-paper-dark text-ink-soft tabular-nums text-xs font-medium transition-colors hover:bg-border"
       >
         Ch {currentChapterIndex + 1}
         <span className="text-ink-dim">/{totalChapters}</span>
@@ -59,7 +59,7 @@ export default function ExploreHeader({
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button
           onClick={() => setMenuOpen(!menuOpen)}
-          className="w-8 h-8 flex items-center justify-center text-ink-soft hover:text-ink transition-colors rounded-lg"
+          className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors rounded-lg"
           aria-label="More actions"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">

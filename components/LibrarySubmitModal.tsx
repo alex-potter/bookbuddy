@@ -98,7 +98,7 @@ or click **Attach files** below.
       >
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-ink text-base">Share to Library</h2>
-          <button onClick={onClose} className="text-ink-soft hover:text-ink transition-colors text-lg leading-none">✕</button>
+          <button onClick={onClose} className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors text-lg ">✕</button>
         </div>
 
         {!submitted ? (

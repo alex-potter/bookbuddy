@@ -46,7 +46,7 @@ Five steps. The first three you do once; the fourth runs in the background.
 
 ### 1. Drop in an EPUB
 
-Open the **Upload EPUB** tab and drag a `.epub` onto the drop zone (or tap to browse). The file is unzipped and parsed entirely in your browser — nothing leaves your machine. On desktop, the **Calibre** tab can pull books straight from a local Calibre library.
+Open the **Upload EPUB** tab and tap to choose a `.epub`. The file is unzipped and parsed entirely in your browser — nothing leaves your machine.
 
 Public-domain books from [Project Gutenberg](https://www.gutenberg.org/) and [Standard Ebooks](https://standardebooks.org/) are great places to start.
 

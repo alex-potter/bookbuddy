@@ -341,16 +341,16 @@ export default function CharacterMap({
 
         <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
           <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
-            <button onClick={() => showPlace(root)} className="min-h-9 flex-shrink-0 px-2.5 text-ink-soft">All</button>
+            <button onClick={() => showPlace(root)} className="flex-shrink-0 px-2.5 text-ink-soft">All</button>
             {crumbs.slice(-2).map((n, i) => (
               <span key={n.id} className="flex min-w-0 items-center">
                 <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
-                <button onClick={() => showPlace(n)} className={`min-h-9 max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.name}</button>
+                <button onClick={() => showPlace(n)} className={`max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.name}</button>
               </span>
             ))}
           </nav>
           {onSearch && (
-            <button data-map-control onClick={onSearch} aria-label="Search" className="pointer-events-auto flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
+            <button data-map-control onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center pointer-events-auto flex-shrink-0 rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
             </button>
           )}

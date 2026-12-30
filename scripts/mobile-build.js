@@ -3,8 +3,6 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const apiDir = path.join(root, 'app', 'api');
-const apiBak = path.join(root, '_api_bak');
 
 const isCapacitor = process.env.NEXT_PUBLIC_CAPACITOR === 'true';
 
@@ -50,17 +48,9 @@ if (isCapacitor) {
   }
 }
 
-// Stash app/api (both static-export modes need this — no server routes in `output: export`)
-fs.cpSync(apiDir, apiBak, { recursive: true });
-fs.rmSync(apiDir, { recursive: true, force: true });
-
 try {
   execSync('npx cross-env NEXT_PUBLIC_MOBILE=true next build --webpack', { stdio: 'inherit', cwd: root });
 } finally {
-  // Restore app/api
-  fs.cpSync(apiBak, apiDir, { recursive: true });
-  fs.rmSync(apiBak, { recursive: true, force: true });
-
   // Restore PWA artifacts (if we stashed any)
   if (isCapacitor) {
     for (const src of stashed) {
