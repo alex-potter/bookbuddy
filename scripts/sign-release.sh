@@ -13,4 +13,4 @@ ALIGNED=$(mktemp --suffix=.apk); trap 'rm -f "$ALIGNED"' EXIT
 "$TOOLS/apksigner" sign --ks "$KEYS/bookbuddy-release.p12" --ks-pass "file:$KEYS/password.txt" --out "$OUT" "$ALIGNED"
 rm -f "$OUT.idsig"
 "$TOOLS/apksigner" verify --print-certs "$OUT" | grep -E "DN|SHA-256"
-"$TOOLS/aapt2" dump badging "$OUT" | head -1 | cut -c1-90
+"$TOOLS/aapt2" dump badging "$OUT" | sed -n "1s/ platformBuild.*//p"
