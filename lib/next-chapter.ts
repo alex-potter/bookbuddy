@@ -28,6 +28,13 @@ export function nextStep({ lastAnalyzed, bookmark, chapters, readable }: {
   return { target, toAnalyze: missing.length, ...(missing.every(readable) ? {} : { needsText: true }) };
 }
 
+/** Whether the reader has reached the end and nearly every chapter was analyzed, so the book is worth sharing. */
+export function isFinished({ lastAnalyzed, bookmark, chapters, analyzed }: { lastAnalyzed: number; bookmark?: number; chapters: number[]; analyzed: number[] }): boolean {
+  if (chapters.length < 2 || nextStep({ lastAnalyzed, bookmark, chapters, readable: () => true })) return false;
+  const done = new Set(analyzed);
+  return chapters.filter((i) => done.has(i)).length >= 0.9 * chapters.length;
+}
+
 /**
  * Whether an EPUB is the one a saved analysis came from. Chapters are matched by
  * position, so the wrong edition would put people in the wrong chapters.

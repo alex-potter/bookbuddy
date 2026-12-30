@@ -44,3 +44,11 @@ describe('shortTitle', () => {
       .toEqual(['Strider', 'A Long-Expected Party', 'Rejoining', 'Prologue', 'Chapter 4', 'The Hunt', '1984']);
   });
 });
+
+it('leaves out the pages Standard Ebooks and Project Gutenberg add', () => {
+  const text = 'word '.repeat(900);
+  const range = (...titles: string[]) => { const { start, end } = detectChapterRange(titles.map((title) => ({ title, text }))); return titles.slice(start, end + 1); };
+  expect(range('Imprint', 'The Red House', 'The Well', 'Endnotes', 'Colophon', 'Uncopyright')).toEqual(['The Red House', 'The Well']);
+  expect(range('The Project Gutenberg eBook of Tides', 'The Red House', 'The Well', 'THE FULL PROJECT GUTENBERG™ LICENSE')).toEqual(['The Red House', 'The Well']);
+  expect(range('Section 1', 'Section 2', 'Section 3')).toEqual(['Section 1', 'Section 2', 'Section 3']);
+});

@@ -28,6 +28,11 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 1. **On the phone.** The Galaxy has the build from 07:15 on 2026-12-30, without the fixes above. Its Downloads folder has three readings (Lord of the Rings, Malazan, The Expanse) as `.bookbuddy` files, to open with "Open a book"; ask the user what they thought of them. Check that Back closes sheets in the Android app, that the screen stays on while analyzing, and how smooth the map is with a long book.
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
+3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. Nobody has tried it inside the Android app, where the download may not work. A maintainer then merges the pull request.
+4. **More finished books for the library.** It has only The Lord of the Rings. Reading a public book from start to end is a good test and adds one.
+
+Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
+
 ## Known mistakes
 
 - **An early wrong parent sticks.** "house of Elrond" went inside Hobbiton and stayed there, because a fixed place only gets more exact parents. Letting later chapters outvote it wouldn't help: in three saved readings they almost never named another parent. The reader can move it by hand.

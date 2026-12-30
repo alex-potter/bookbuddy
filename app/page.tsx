@@ -14,7 +14,7 @@ import { listenForWaits } from '@/lib/llm-requests';
 import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
-import { isSameBook, nextStep } from '@/lib/next-chapter';
+import { isFinished, isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
 import CharacterMap from '@/components/map/CharacterMap';
@@ -1829,10 +1829,14 @@ export default function Home() {
 
   // The map fills the screen and has its own chapter control.
   const showMap = tab === 'map' && !!result && hasStoredState;
+  const storyChapters = book.chapters.flatMap((_, i) => (!visibleChapterOrders || visibleChapterOrders.has(i)) && (!chapterRange || (i >= chapterRange.start && i <= chapterRange.end)) ? [i] : []);
+  const finished = !!stored && hasStoredState && !needsSetup && isFinished({
+    lastAnalyzed: stored.lastAnalyzedIndex, bookmark: stored.readingBookmark, chapters: storyChapters, analyzed: stored.snapshots.map((s) => s.index),
+  });
   const next = stored && hasStoredState && !needsSetup ? nextStep({
     lastAnalyzed: stored.lastAnalyzedIndex,
     bookmark: stored.readingBookmark,
-    chapters: book.chapters.flatMap((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i)) && (!chapterRange || (i >= chapterRange.start && i <= chapterRange.end)) ? [i] : []),
+    chapters: storyChapters,
     readable: (i) => !!book.chapters[i].text,
   }) : null;
   // For the first screen: chapters grouped by book, and the book the chosen chapter is in, unless that's the first.
@@ -1856,6 +1860,7 @@ export default function Home() {
     <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
+      {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}
       {showSetupPrompt && (
         <SetupPrompt
@@ -2166,6 +2171,8 @@ export default function Home() {
           onRecap={setRecapChapter}
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
+          onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
+          bookTitle={book.title}
           followed={stored?.followed}
           onFollow={(names) => {
             if (!storedRef.current) return;

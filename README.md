@@ -48,7 +48,7 @@ Five steps. The first three you do once; the fourth runs in the background.
 
 On the start screen, tap to choose a file. BookBuddy reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
 
-Public-domain books from [Project Gutenberg](https://www.gutenberg.org/) and [Standard Ebooks](https://standardebooks.org/) are great places to start.
+No book at hand? The **Library** tab finds public-domain classics from [Standard Ebooks](https://standardebooks.org/) and opens them with one tap. Files from [Project Gutenberg](https://www.gutenberg.org/) work too.
 
 ### 2. Define the book's structure
 
@@ -96,8 +96,8 @@ As you advance the chapter selector, characters move across the map, new places 
 
 Finished a book? Share the analysis so other readers can skip steps 1–3.
 
-1. Open **My Books**
-2. Click the **↑** button next to the book
+1. When you reach the end, tap **Share** on the map (or open **My Books** and tap **Share**)
+2. Confirm in the dialog
 3. Download the generated ZIP and drop it onto the GitHub issue that auto-opens
 4. A maintainer turns the issue into a pull request
 

@@ -13,7 +13,6 @@ interface Props {
 }
 
 interface Stats {
-  chapterCount: number;
   chaptersAnalyzed: number;
   characters: number;
   locations: number;
@@ -22,8 +21,7 @@ interface Stats {
 
 function extractStats(state: StoredBookState): Stats {
   return {
-    chapterCount: state.bookMeta?.chapters?.length ?? 0,
-    chaptersAnalyzed: state.lastAnalyzedIndex >= 0 ? state.lastAnalyzedIndex + 1 : 0,
+    chaptersAnalyzed: state.snapshots.length,
     characters: state.result?.characters?.length ?? 0,
     locations: state.result?.locations?.length ?? 0,
     arcs: state.result?.arcs?.length ?? 0,
@@ -100,7 +98,7 @@ or click **Attach files** below.
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-ink text-base">Share to Library</h2>
+          <h2 className="font-bold text-ink text-base">Share with other readers</h2>
           <button onClick={onClose} className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors text-lg ">✕</button>
         </div>
 
@@ -115,7 +113,7 @@ or click **Attach files** below.
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-paper-raised rounded-lg px-3 py-2">
                   <p className="text-xs text-ink-soft">Chapters analyzed</p>
-                  <p className="text-sm font-medium text-ink">{stats.chaptersAnalyzed}{stats.chapterCount > 0 ? ` / ${stats.chapterCount}` : ''}</p>
+                  <p className="text-sm font-medium text-ink">{stats.chaptersAnalyzed}</p>
                 </div>
                 <div className="bg-paper-raised rounded-lg px-3 py-2">
                   <p className="text-xs text-ink-soft">Characters</p>
@@ -132,13 +130,13 @@ or click **Attach files** below.
               </div>
             )}
 
-            <p className="text-xs text-ink-soft">Only analysis data is shared — none of the book’s text and no personal data.</p>
+            <p className="text-xs text-ink-soft">Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included. You need a free GitHub account, and your name there will be visible.</p>
 
             <button
               onClick={handleSubmit}
               className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
             >
-              Prepare Submission
+              Make the file and open GitHub
             </button>
           </>
         ) : (
@@ -155,7 +153,7 @@ or click **Attach files** below.
               </li>
               <li className="flex gap-2">
                 <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">2</span>
-                <span>A GitHub issue opened in a new tab — attach the zip file there</span>
+                <span>A GitHub page opened in a new tab. Attach the zip file there and submit it</span>
               </li>
             </ol>
 

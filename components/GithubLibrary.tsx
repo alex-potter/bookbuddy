@@ -1,109 +1,117 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { downloadPublicBook, searchPublicBooks, STARTERS, type PublicBook } from '@/lib/public-books';
 import { installPrompt } from '@/lib/pwa/install-prompt';
-
-const REPO = 'alex-potter/bookbuddy';
-const BRANCH = 'main';
-
-interface BookBuddyEntry {
-  path: string;
-  label: string;
-  author: string;
-  downloadUrl: string;
-}
+import { isShared, sharedBooks, type SharedBook } from '@/lib/shared-library';
 
 interface Props {
-  onFile: (file: File) => void;
+  onFile: (file: File) => void | Promise<void>;
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'That didn’t work. Try again in a moment.');
+
+function BookRow({ title, author, note, disabled, onClick }: { title: string; author: string; note?: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button onClick={onClick} disabled={disabled} className="block min-h-14 w-full rounded-xl border border-border bg-paper-raised px-4 py-2.5 text-left disabled:opacity-50">
+        <span className="block font-serif text-base leading-snug text-ink">{title}</span>
+        <span className="block text-[13px] text-ink-soft" aria-live="polite">{note ?? author}</span>
+      </button>
+    </li>
+  );
 }
 
 export default function GithubLibrary({ onFile }: Props) {
-  const [entries, setEntries] = useState<BookBuddyEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedBook[] | null>(null);
+  const [sharedError, setSharedError] = useState('');
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<PublicBook[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [publicError, setPublicError] = useState('');
+  /** What is downloading, and what to say about it. */
+  const [busy, setBusy] = useState<{ id: string; note: string } | null>(null);
 
-  useEffect(() => {
-    fetch(`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`)
-      .then((r) => { if (!r.ok) throw new Error(`GitHub API ${r.status}`); return r.json(); })
-      .then((data) => {
-        const books: BookBuddyEntry[] = (data.tree as { path: string; type: string }[])
-          .filter((item) => item.path.startsWith('books/') && (item.path.endsWith('.bookbuddy') || item.path.endsWith('.etbook')) && item.type === 'blob')
-          .map((item) => {
-            const parts = item.path.split('/');
-            const filename = parts[parts.length - 1];
-            const author = parts.length > 2 ? parts[parts.length - 2] : 'Unknown';
-            return {
-              path: item.path,
-              label: filename.replace(/\.(bookbuddy|etbook)$/, ''),
-              author,
-              downloadUrl: `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${item.path}`,
-            };
-          });
-        setEntries(books);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load library'))
-      .finally(() => setLoading(false));
-  }, []);
+  useEffect(() => { sharedBooks().then(setShared, (e) => { setShared([]); setSharedError(messageOf(e)); }); }, []);
 
-  async function handleSelect(entry: BookBuddyEntry) {
+  async function openShared(entry: SharedBook) {
     installPrompt.maybeShow('book-tap');
-    setDownloading(entry.path);
-    setError(null);
+    setBusy({ id: entry.path, note: 'Downloading…' });
+    setSharedError('');
     try {
       const res = await fetch(entry.downloadUrl);
-      if (!res.ok) throw new Error('Download failed');
-      const blob = await res.blob();
-      const file = new File([blob], entry.label + '.bookbuddy', { type: 'application/json' });
-      onFile(file);
+      if (!res.ok) throw new Error(`“${entry.title}” couldn’t be downloaded. Try again in a moment.`);
+      await onFile(new File([await res.blob()], `${entry.title}.bookbuddy`, { type: 'application/json' }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Download failed');
+      setSharedError(messageOf(e));
     } finally {
-      setDownloading(null);
+      setBusy(null);
     }
   }
 
-  const byAuthor = entries.reduce<Record<string, BookBuddyEntry[]>>((acc, e) => {
-    (acc[e.author] ??= []).push(e);
-    return acc;
-  }, {});
-
-  if (loading) {
-    return <p className="text-sm text-ink-soft text-center py-10">Loading library…</p>;
+  async function openPublic(entry: PublicBook) {
+    installPrompt.maybeShow('book-tap');
+    setBusy({ id: entry.repo, note: 'Downloading…' });
+    setPublicError('');
+    try {
+      await onFile(await downloadPublicBook(entry, (done, total) => setBusy({ id: entry.repo, note: `Downloading… ${Math.round((done / total) * 100)}%` })));
+    } catch (e) {
+      setPublicError(messageOf(e));
+    } finally {
+      setBusy(null);
+    }
   }
 
-  if (entries.length === 0 && !error) {
-    return <p className="text-sm text-ink-soft text-center py-10">No books in the library yet.</p>;
+  async function search(e: React.FormEvent) {
+    e.preventDefault();
+    setPublicError('');
+    if (!query.trim()) return setFound(null);
+    setSearching(true);
+    try {
+      setFound(await searchPublicBooks(query));
+    } catch (err) {
+      setPublicError(messageOf(err));
+    } finally {
+      setSearching(false);
+    }
   }
 
   return (
-    <div className="max-w-2xl space-y-5">
-      {error && <p className="text-xs text-danger">{error}</p>}
-      {Object.entries(byAuthor).map(([author, books]) => (
-        <div key={author}>
-          <p className="text-xs font-medium text-ink-soft mb-2">{author}</p>
+    <div className="mx-auto max-w-2xl space-y-8">
+      <section>
+        <h2 className="text-base font-semibold text-ink">Ready to explore</h2>
+        <p className="mb-3 text-[13px] text-ink-soft">Finished and shared by other readers. No AI key needed.</p>
+        {sharedError && <p role="alert" className="mb-2 text-[13px] text-danger">{sharedError}</p>}
+        {!shared ? <p className="text-[13px] text-ink-soft">Loading…</p> : (
           <ul className="space-y-2">
-            {books.map((entry) => (
-              <li key={entry.path}>
-                <button
-                  onClick={() => handleSelect(entry)}
-                  disabled={!!downloading}
-                  className="w-full text-left px-4 py-3 bg-paper-raised border border-border rounded-xl hover:border-border transition-colors disabled:opacity-50"
-                >
-                  <span className="text-sm text-ink">
-                    {downloading === entry.path ? 'Downloading…' : entry.label}
-                  </span>
-                </button>
-              </li>
+            {shared.map((b) => <BookRow key={b.path} title={b.title} author={b.author} note={busy?.id === b.path ? busy.note : undefined} disabled={!!busy} onClick={() => openShared(b)} />)}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-base font-semibold text-ink">Public books to read</h2>
+        <p className="mb-3 text-[13px] text-ink-soft">Free classics from Standard Ebooks, mapped as you read. When you finish one, you can add it to the list above.</p>
+        <form onSubmit={search} className="mb-3 flex gap-2">
+          <input
+            type="search" value={query} aria-label="Search by title or author" placeholder="Title or author"
+            onChange={(e) => { setQuery(e.target.value); if (!e.target.value) setFound(null); }}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-paper-raised px-3 text-base text-ink placeholder:text-ink-dim"
+          />
+          <button type="submit" disabled={searching} className="min-h-11 rounded-lg bg-rust px-4 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Searching…' : 'Search'}</button>
+        </form>
+        {publicError && <p role="alert" className="mb-2 text-[13px] text-danger">{publicError}</p>}
+        {found?.length === 0 ? <p className="text-[13px] text-ink-soft">No public book matches that.</p> : (
+          <ul className="space-y-2">
+            {(found ?? STARTERS).map((b) => (
+              <BookRow
+                key={b.repo} title={b.title} author={b.author} disabled={!!busy} onClick={() => openPublic(b)}
+                note={busy?.id === b.repo ? busy.note : shared && isShared(b.title, shared) ? `${b.author} · already in the list above` : undefined}
+              />
             ))}
           </ul>
-        </div>
-      ))}
-      <div className="mt-6 pt-4 border-t border-border text-center">
-        <p className="text-xs text-ink-soft">
-          Analyzed a book? Share it from your <span className="text-rust font-medium">My Books</span> tab.
-        </p>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

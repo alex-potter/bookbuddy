@@ -12,6 +12,7 @@ import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import Face, { FaceColors, faceColors } from '@/components/ui/Face';
+import { useShareInvite } from './useShareInvite';
 import { TOP_BAR, useMapCamera, type Camera } from './useMapCamera';
 
 interface Props {
@@ -30,6 +31,9 @@ interface Props {
   /** What the reader can add after the last chapter shown. `count` chapters need analyzing; 0 = none do. */
   next?: { title: string; count: number; needsText?: boolean } | null;
   onNext?: () => void;
+  /** Set when the whole book is read, so it can go in the shared library. */
+  onShare?: () => void;
+  bookTitle?: string;
   busy?: boolean;
   /** Names of the people to limit the map to. Empty = everyone. */
   followed?: string[];
@@ -78,8 +82,9 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, busy, followed, onFollow,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, onShare, bookTitle, busy, followed, onFollow,
 }: Props) {
+  const { invited, answer } = useShareInvite(bookTitle, !!onShare);
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const [aspect, setAspect] = useState(PORTRAIT);
   const everyone = useMemo(() => castOf(allowed), [allowed]);
@@ -467,6 +472,17 @@ export default function CharacterMap({
               <button onClick={onNext} disabled={busy} className="flex-shrink-0 rounded-full bg-rust px-4 text-[13px] font-semibold text-white disabled:opacity-50">
                 {busy ? 'Reading…' : next.needsText ? 'Add file' : next.count ? 'I’ve read it' : 'Show it'}
               </button>
+            </>
+          ) : onShare && invited && atEnd ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold text-ink">You finished it!</p>
+                <p className="text-xs leading-snug text-ink-soft">Share the map with other readers? It holds none of the book’s text.</p>
+              </div>
+              <span className="flex flex-shrink-0 gap-1.5">
+                <button onClick={answer} className="rounded-full px-2.5 text-[13px] text-ink-soft">Not now</button>
+                <button onClick={() => { answer(); onShare(); }} className="rounded-full bg-rust px-4 text-[13px] font-semibold text-white">Share</button>
+              </span>
             </>
           ) : (
             <button onClick={() => onRecap?.(frame.index)} disabled={!onRecap || !summary} className="w-full text-left">

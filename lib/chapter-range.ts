@@ -8,8 +8,8 @@ const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*
 const UNTITLED = /^section\s+\d+$/i;
 const OPENING = /^\s*(prologue|prelude)\b/i;
 const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
-const FRONT = /^\s*(cover\b|the\s+project\s+gutenberg|\*{3}\s*start\s+of|acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
-const BACK = /^\s*(the\s+full\s+project\s+gutenberg|\*{3}\s*end\s+of|table\s+of\s+contents|acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
+const FRONT = /^\s*(cover\b|imprint\s*$|half\s*-?title|the\s+project\s+gutenberg|\*{3}\s*start\s+of|acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
+const BACK = /^\s*(imprint\s*$|colophon|uncopyright|endnotes\b|the\s+full\s+project\s+gutenberg|\*{3}\s*end\s+of|table\s+of\s+contents|acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
 
 // "Book Two: Darujhistan" with an epigraph: longer than a title page, but nothing happens in it.
 const PART = /^\s*(book|part|volume)\s+([\divxlc]+|[a-z]+)\b/i;
