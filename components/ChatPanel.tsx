@@ -112,7 +112,7 @@ export default function ChatPanel({
 
       {/* Panel */}
       <div
-        className="flex flex-col bg-paper-raised border-t sm:border-t-0 sm:border-l border-border h-[85dvh] w-full rounded-t-2xl shadow-2xl sm:h-full sm:w-96 sm:rounded-none"
+        className="flex flex-col bg-paper-raised border-t sm:border-t-0 sm:border-l border-border h-[85dvh] pb-[env(safe-area-inset-bottom)] w-full rounded-t-2xl shadow-2xl sm:h-full sm:w-96 sm:rounded-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

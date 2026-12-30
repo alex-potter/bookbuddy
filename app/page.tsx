@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { accept } from '@/lib/file-types';
+import { useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
@@ -28,7 +28,7 @@ import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
-import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
+import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync, restoreIndex } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
@@ -39,6 +39,7 @@ import WelcomeBanner from '@/components/WelcomeBanner';
 import DoubtSheet, { questionFor } from '@/components/DoubtSheet';
 import ReportSheet from '@/components/ReportSheet';
 import UpdateNotice from '@/components/UpdateNotice';
+import InstallFirst from '@/components/pwa/InstallFirst';
 import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
@@ -317,7 +318,7 @@ export default function Home() {
 
   // --- IndexedDB migration (runs once) ---
   const [migrationDone, setMigrationDone] = useState(false);
-  useEffect(() => { migrateFromLocalStorage().then(() => setMigrationDone(true)); }, []);
+  useEffect(() => { migrateFromLocalStorage().then(restoreIndex).catch(() => 0).then(() => { setMyBooksRev((r) => r + 1); setMigrationDone(true); }); }, []);
 
   // --- Save error surfacing ---
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -337,6 +338,8 @@ export default function Home() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const bookTypes = useAccept(BOOK_TYPES);
+  const sharedTypes = useAccept('.bookbuddy,.etbook');
   const [savedNote, setSavedNote] = useState('');
   const [showDoubts, setShowDoubts] = useState<false | 'questions' | 'answers'>(false);
   const [showReport, setShowReport] = useState(false);
@@ -1717,7 +1720,7 @@ export default function Home() {
 
   if (pendingBook) {
     return (
-      <main className="min-h-dvh">
+      <main className="min-h-full">
         <SeriesPicker
           newBookTitle={pendingBook.title}
           newBookAuthor={pendingBook.author}
@@ -1734,7 +1737,7 @@ export default function Home() {
     void myBooksRev; void migrationDone; // trigger re-render after deletion or migration
     const savedBooks = listSavedBooks();
     return (
-      <main className="min-h-dvh flex flex-col bg-paper">
+      <main className="min-h-full flex flex-col bg-paper">
         <UpdateNotice />
         {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
         {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
@@ -1776,6 +1779,7 @@ export default function Home() {
         <div className="flex-1 p-4 sm:p-6">
           {uploadTab === 'file' ? (
             <>
+              <InstallFirst hasBooks={savedBooks.length > 0} />
               <WelcomeBanner />
               {parseError && <p role="alert" className="mx-auto mb-4 max-w-sm rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{parseError}</p>}
               <UploadZone onFile={handleFile} parsing={parsing} />
@@ -1796,7 +1800,7 @@ export default function Home() {
                 <input
                   id="bookbuddy-import"
                   type="file"
-                  accept={accept('.bookbuddy,.etbook')}
+                  accept={sharedTypes}
                   className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ''; }}
                 />
@@ -1923,7 +1927,7 @@ export default function Home() {
 
   return (
     <FaceColors.Provider value={colors}>
-    <main className="h-screen flex flex-col overflow-hidden bg-paper">
+    <main className="h-full flex flex-col overflow-hidden bg-paper">
       <UpdateNotice />
       {/* Modals — unchanged */}
       {showDoubts && stored && (
@@ -2233,7 +2237,7 @@ export default function Home() {
       </div>
 
       <input
-        ref={epubInputRef} type="file" accept={accept(BOOK_TYPES)} className="hidden" aria-label="Add the book’s file"
+        ref={epubInputRef} type="file" accept={bookTypes} className="hidden" aria-label="Add the book’s file"
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addText(file); }}
       />
 

@@ -4,30 +4,30 @@
   "description": "Track characters as you read your ebook — spoiler-free",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#1a1612",
+  "theme_color": "#1a1612",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icons/manifest-icon-192.maskable.png",
+      "src": "icons/manifest-icon-192.maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/manifest-icon-192.maskable.png",
+      "src": "icons/manifest-icon-192.maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/manifest-icon-512.maskable.png",
+      "src": "icons/manifest-icon-512.maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/manifest-icon-512.maskable.png",
+      "src": "icons/manifest-icon-512.maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

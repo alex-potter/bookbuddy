@@ -29,11 +29,16 @@ function recentlyShown(): boolean {
   return Date.now() - n < COOLDOWN_MS;
 }
 
+/** An iPhone or iPad. iPads call themselves Macs, but Macs have no touch screen. */
+export function isAppleTouch(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 function detectPlatform(): Platform {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'unsupported';
   const ua = navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
-  if (isIos) return 'ios';
+  if (isAppleTouch()) return 'ios';
   if (deferred) {
     return /Android/i.test(ua) ? 'android' : 'desktop';
   }

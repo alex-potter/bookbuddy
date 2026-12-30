@@ -1,0 +1,38 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { installPrompt, isAppleTouch } from '@/lib/pwa/install-prompt';
+
+const KEY = 'bookbuddy::install-first-dismissed';
+
+/**
+ * On iPhones the home screen app keeps its books apart from Safari's, so the time to
+ * install is before opening the first one. Safari also clears sites left alone for a week.
+ */
+export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => { setShow(isAppleTouch() && !installPrompt.isStandalone() && !localStorage.getItem(KEY)); }, []);
+  if (!show) return null;
+  return (
+    <section aria-labelledby="install-first" className="mx-auto mb-6 max-w-sm rounded-2xl border border-rust/40 bg-paper-raised p-4">
+      <div className="flex items-start justify-between gap-2">
+        <h2 id="install-first" className="pt-2.5 text-base font-semibold text-ink">Add BookBuddy to your Home Screen first</h2>
+        <button onClick={() => { localStorage.setItem(KEY, '1'); setShow(false); }} aria-label="Dismiss" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
+      </div>
+      <ol className="my-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink marker:text-ink-dim">
+        <li>
+          Tap Share{' '}
+          <svg aria-hidden width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="inline align-[-3px]"><path d="M8 13V2M4.5 5.5 8 2l3.5 3.5M5 8H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-2" /></svg>
+          {' '}in Safari. If you don’t see it, tap ••• first.
+        </li>
+        <li>Choose <strong>Add to Home Screen</strong>.</li>
+        <li>Open BookBuddy from there.</li>
+      </ol>
+      <p className="text-[13px] leading-relaxed text-ink-soft">
+        {hasBooks
+          ? 'Books you opened here stay in Safari. To take one along, export it in My Books, then import it in the app.'
+          : 'Books you open in Safari don’t move to the app, and Safari may delete them if you don’t visit for a week.'}
+      </p>
+    </section>
+  );
+}

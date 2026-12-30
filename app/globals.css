@@ -71,6 +71,10 @@ body {
   body { height: 100dvh; }
 }
 
+/* For full screens and sheets, which cover the edges that body keeps clear. */
+.safe-screen { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.safe-bottom { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+
 /* Prevent pull-to-refresh in iOS standalone */
 @media (display-mode: standalone) {
   html { overscroll-behavior-y: none; }

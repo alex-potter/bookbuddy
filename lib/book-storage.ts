@@ -88,6 +88,31 @@ function removeFromIndex(title: string, author: string) {
   writeIndex(readIndex().filter((e) => !(e.title === title && e.author === author)));
 }
 
+/**
+ * Put back books that are stored but missing from the list. The two are kept apart, and a
+ * phone that loses the list would otherwise seem to have lost the books.
+ */
+export async function restoreIndex(): Promise<number> {
+  const db = await openDB();
+  const listed = new Set(readIndex().map((e) => dbKey(e.title, e.author)));
+  const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+    const req = db.transaction(STATE_STORE, 'readonly').objectStore(STATE_STORE).getAllKeys();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  let found = 0;
+  for (const key of keys) {
+    if (typeof key !== 'string' || listed.has(key)) continue;
+    const at = key.lastIndexOf('::');
+    const [title, author] = [key.slice(0, at), key.slice(at + 2)];
+    const state = at > 0 ? await loadBookState(title, author) : null;
+    if (!state) continue;
+    updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
+    found++;
+  }
+  return found;
+}
+
 /** Synchronous read from the localStorage index — safe to call in render. */
 export function listSavedBooks(excludeTitle?: string, excludeAuthor?: string): SavedBookEntry[] {
   return readIndex()
@@ -120,6 +145,14 @@ export async function loadBookState(title: string, author: string): Promise<Stor
   });
 }
 
+let askedToKeep = false;
+/** Ask the browser not to clear the books when it runs short of space. It may say no, and there is nothing to do about that. */
+function keepBooks() {
+  if (askedToKeep || typeof navigator === 'undefined') return;
+  askedToKeep = true;
+  void navigator.storage?.persist?.().catch(() => {});
+}
+
 export async function saveBookState(title: string, author: string, state: StoredBookState): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -127,6 +160,7 @@ export async function saveBookState(title: string, author: string, state: Stored
     tx.objectStore(STATE_STORE).put({ ...state, snapshots: shareUnchanged(state.snapshots ?? []) }, dbKey(title, author));
     tx.oncomplete = () => {
       updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
+      keepBooks();
       syncChannel?.postMessage({ type: 'state', title, author });
       resolve();
     };

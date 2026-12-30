@@ -3,7 +3,7 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import { BOOK_TYPES } from '@/lib/book-parser';
-import { accept } from '@/lib/file-types';
+import { useAccept } from '@/lib/file-types';
 import type { AnalysisResult, EbookChapter, ParsedEbook, QueueJob, Snapshot, StoredBookState, BookContainer, BookFilter } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import ChapterSelector from '@/components/ChapterSelector';
@@ -79,7 +79,7 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
   const [showStructureEditor, setShowStructureEditor] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-50 bg-paper flex flex-col animate-slide-up">
+    <div className="safe-screen fixed inset-0 z-50 bg-paper flex flex-col animate-slide-up">
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showStructureEditor && props.stored.container && (
         <BookStructureEditor
@@ -214,6 +214,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
   onDeleteBook: (title: string, author: string) => void;
   onImportFile: (file: File) => void;
 }) {
+  const types = useAccept(`${BOOK_TYPES},.bookbuddy`);
   const [search, setSearch] = useState('');
   const filtered = savedBooks.filter((b) =>
     !search || b.title.toLowerCase().includes(search.toLowerCase()) || b.author.toLowerCase().includes(search.toLowerCase())
@@ -274,7 +275,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
         </svg>
         <input
           type="file"
-          accept={accept(`${BOOK_TYPES},.bookbuddy`)}
+          accept={types}
           className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = ''; }}
         />

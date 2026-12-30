@@ -39,6 +39,10 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 
 **Questions for the reader (2026-12-30):** "7 to check" on the map (`lib/doubtful.ts`). On the uncorrected Game of Thrones it asked 7 questions, and 5 were real mistakes. It also found mistakes in the published library books that reading them through had missed. Run it on a book before adding it to the library.
 
+**iPhone (2026-12-30):** checked with WebKit on Linux at iPhone 15 size, with the notch simulated. The user will try it on a real iPhone. To run WebKit here: `~/.cache/bookbuddy-work/webkit/ios.js`.
+
+**Android's "harmful app" warning:** Google Play Protect judges the app, not its permissions (it uses none of the sensitive ones). Releases are signed with a debug key, which can't help. From v0.0.26 the update check accepts a new key that the old one vouches for (`apksigner rotate`), tested on the emulator with a throwaway key and books kept. Order: make a real key, back it up, let people get v0.0.26, then sign with `--lineage` and `--rotation-min-sdk-version 28`. v0.0.25 would refuse that update. The user can also appeal to Google.
+
 ## Known mistakes
 
 - **The model's own knowledge of a series** can slip in as an alias. `lib/unproven-names.ts` stops the cases code can prove. A true name used only in a later chapter can be listed as a second person (Gríma and Wormtongue).

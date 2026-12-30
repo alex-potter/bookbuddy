@@ -17,7 +17,7 @@ export default function ReportSheet({ book, onClose }: Props) {
   const report = buildReport(book, what);
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="report-title" onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-2xl border border-border bg-paper-raised p-5 sm:rounded-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="report-title" onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-2xl border border-border bg-paper-raised p-5 safe-bottom sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3">
           <h2 id="report-title" className="pt-2 text-lg font-semibold text-ink">Something looks wrong</h2>
           <button onClick={onClose} aria-label="Close" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>

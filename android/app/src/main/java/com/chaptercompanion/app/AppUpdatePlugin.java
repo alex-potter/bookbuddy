@@ -103,7 +103,7 @@ public class AppUpdatePlugin extends Plugin {
         PackageInfo update = manager.getPackageArchiveInfo(file().getPath(), signatureFlag());
         PackageInfo current = manager.getPackageInfo(getContext().getPackageName(), signatureFlag());
         if (update == null || !current.packageName.equals(update.packageName)) throw new BadUpdate("The download isn't BookBuddy, so it wasn't installed.");
-        if (!signers(update).equals(signers(current))) throw new BadUpdate("This update was signed with a different key, so Android can't install it over your app. Don't uninstall: that would delete your books.");
+        if (!isFromSameSigner(update, current)) throw new BadUpdate("This update was signed with a different key, so Android can't install it over your app. Don't uninstall: that would delete your books.");
         if (code(update) <= code(current)) throw new BadUpdate("You already have this version.");
     }
 
@@ -118,6 +118,15 @@ public class AppUpdatePlugin extends Plugin {
         Signature[] found = Build.VERSION.SDK_INT >= 28 ? (info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners()) : info.signatures;
         if (found == null || found.length == 0) throw new BadUpdate("The update isn't signed, so it wasn't installed.");
         return new HashSet<>(Arrays.asList(found));
+    }
+
+    /** Signed with the same key, or with a newer one that the old key vouches for (Android's key rotation). */
+    private static boolean isFromSameSigner(PackageInfo update, PackageInfo current) throws BadUpdate {
+        Set<Signature> now = signers(current);
+        if (signers(update).equals(now)) return true;
+        if (Build.VERSION.SDK_INT < 28 || update.signingInfo == null || update.signingInfo.hasMultipleSigners()) return false;
+        Signature[] history = update.signingInfo.getSigningCertificateHistory();
+        return history != null && new HashSet<>(Arrays.asList(history)).containsAll(now);
     }
 
     /** Opens Android's installer, or first the setting that allows this app to use it. */

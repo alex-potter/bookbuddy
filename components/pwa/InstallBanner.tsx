@@ -36,7 +36,7 @@ export default function InstallBanner() {
           transition={{ type: 'spring', stiffness: 320, damping: 32 }}
           role="dialog"
           aria-label="Install BookBuddy"
-          className="fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-border bg-paper-raised p-4 shadow-lg"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-border bg-paper-raised p-4 shadow-lg"
         >
           {state === 'available' ? (
             <>

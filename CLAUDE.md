@@ -33,6 +33,10 @@ Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (
 
 On Android, a book can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
 
+### The website on iPhones
+
+Most iPhone readers use the website from their home screen. `body` keeps clear of the notch and home bar, so screens inside it are `h-full`, never `h-screen`, and anything `fixed` needs `safe-screen` or `safe-bottom`. Links Next.js doesn't make itself (icons, manifest) need `NEXT_PUBLIC_BASE_PATH`, because the site lives under `/bookbuddy`. Safari and the home screen app don't share books, so `InstallFirst` asks to install before the first one. Save files with `saveFile`, which uses the share menu there, and pick them with `useAccept`.
+
 ### Updates of the Android app
 
 The app looks for a newer GitHub release once a day (`lib/app-update.ts`, `components/UpdateNotice.tsx`), and `AppUpdatePlugin.java` downloads it, checks GitHub's SHA-256, the package and the signing key, and opens Android's installer. So every release must be marked latest, be called `vX.Y.Z`, have a higher version, one `.apk`, and be signed with the same key. Its "What's new" shows the `###` headings and `- ` lines of the release notes. Google Play forbids this, so a Play version needs it taken out.

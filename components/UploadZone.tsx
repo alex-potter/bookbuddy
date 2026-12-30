@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { BOOK_TYPES } from '@/lib/book-parser';
-import { accept } from '@/lib/file-types';
+import { useAccept } from '@/lib/file-types';
 import BookBuddyIcon from './BookBuddyIcon';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 
 export default function UploadZone({ onFile, parsing }: Props) {
   const [dragging, setDragging] = useState(false);
+  const types = useAccept(`${BOOK_TYPES},.bookbuddy,.etbook`);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -68,7 +69,7 @@ export default function UploadZone({ onFile, parsing }: Props) {
         <input
           id="book-upload"
           type="file"
-          accept={accept(`${BOOK_TYPES},.bookbuddy,.etbook`)}
+          accept={types}
           className="sr-only"
           onChange={handleChange}
           disabled={parsing}

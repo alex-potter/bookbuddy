@@ -52,7 +52,7 @@ export default function ReadMoreSheet({ onClose, onReady }: Props) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="read-more-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-paper-raised p-5 sm:rounded-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="read-more-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-paper-raised p-5 safe-bottom sm:rounded-2xl">
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 id="read-more-title" className="pt-2 text-lg font-semibold text-ink">
             {step === 'credit' ? (limit === 'credit' ? 'Your credit is used up' : 'Add credit with Google') : limit === 'free' ? 'That’s all the free reading for today' : 'Read more in a day'}

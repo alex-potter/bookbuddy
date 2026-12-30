@@ -3,6 +3,7 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
+import { isAppleTouch } from '@/lib/pwa/install-prompt';
 import { saveFile } from '@/lib/save-file';
 import { withoutBookText } from '@/lib/share-book';
 import type { StoredBookState } from '@/types';
@@ -34,6 +35,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
+  const [github, setGithub] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
@@ -87,7 +89,10 @@ or click **Attach files** below.
 ---
 *Submitted via BookBuddy*`,
     });
-    window.open(`https://github.com/alex-potter/bookbuddy/issues/new?${params.toString()}`, '_blank');
+    const url = `https://github.com/alex-potter/bookbuddy/issues/new?${params.toString()}`;
+    setGithub(url);
+    // iPhones block a page that opens this long after the tap, so there is a button too.
+    if (!isAppleTouch()) window.open(url, '_blank');
 
     setSubmitted(true);
   }
@@ -155,13 +160,14 @@ or click **Attach files** below.
               </li>
               <li className="flex gap-2">
                 <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">2</span>
-                <span>A GitHub page opened in a new tab. Attach the zip file there and submit it</span>
+                <span>Attach the zip file to the GitHub page, then submit it</span>
               </li>
             </ol>
 
+            <a href={github} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center rounded-lg bg-rust text-sm font-semibold text-white">Open the GitHub page</a>
             <button
               onClick={onClose}
-              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
+              className="min-h-11 w-full rounded-lg text-sm text-ink-soft"
             >
               Done
             </button>
