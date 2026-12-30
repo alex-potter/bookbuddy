@@ -62,6 +62,8 @@ describe('rooms and parents', () => {
     ]);
     expect(places.map((p) => p.name)).toEqual(['Donnager bridge', 'Hall of Fire', 'Knight corridor', 'Donnager corridor', 'Benbow parlour', 'cellar']);
     expect([...renamed]).toEqual([['bridge', 'Donnager bridge']]);
+    expect(nameRooms([place('store', 'room', 'Unknown')]).places[0].name).toBe('store');
+    expect(chapters([place('bridge', 'room')], places.slice(0, 1))).toEqual(['bridge', 'Donnager bridge']);
     const canterbury = nameRooms([place('bridge', 'room', 'Canterbury')]).places;
     expect(chapters([place('Canterbury', 'site'), ...canterbury], [place('Donnager', 'site'), ...places.slice(0, 1).map((p) => ({ ...p, parentLocation: 'Donnager' }))]))
       .toEqual(['Canterbury', 'Canterbury bridge < Canterbury', 'Donnager', 'Donnager bridge < Donnager']);

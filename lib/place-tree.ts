@@ -55,7 +55,8 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   if (a.size && b.size && a.size !== b.size) return false;
   // "Canterbury bridge" and "Donnager bridge" both answer to "bridge".
   const [ownA, ownB] = [nameParts(a.name), nameParts(b.name)];
-  if (a.size === 'room' && b.size === 'room' && ownA.length && ownB.length && !ownA.some((w) => ownB.includes(w))) return false;
+  // A bare "bridge" from an earlier chapter was some other ship's, or it would have come with this one's name.
+  if (a.size === 'room' && b.size === 'room' && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
   return similarNames(a, b);
 }
 
@@ -104,7 +105,7 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
   const shared = new Set<string>();
   const result = places.map((p) => {
     const owner = p.parentLocation?.replace(/^the /i, '');
-    if (p.size !== 'room' || !owner || nameParts(p.name).length || !nameParts(owner).length) return p;
+    if (p.size !== 'room' || !isRealPlace(owner) || nameParts(p.name).length || !nameParts(owner).length) return p;
     const plain = p.name.replace(/^the /i, '');
     if (key(plain).includes(key(owner))) return p;
     const name = `${owner} ${plain}`;

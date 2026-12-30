@@ -49,7 +49,8 @@ export function chapterRecap(snapshots: Snapshot[], index: number): ChapterRecap
       died,
     }];
   });
-  people.sort((a, b) => Number(b.died) - Number(a.died) || (RANK[a.character.importance] ?? 2) - (RANK[b.character.importance] ?? 2) || b.events.length - a.events.length);
+  const fell = (p: PersonRecap) => Number(p.died && p.character.importance !== 'minor');
+  people.sort((a, b) => fell(b) - fell(a) || (RANK[a.character.importance] ?? 2) - (RANK[b.character.importance] ?? 2) || b.events.length - a.events.length);
 
   const summary = [...new Set(parts.map((p) => p.summary?.trim()).filter(Boolean))];
   return { summary: summary.length ? summary : [snap.result.summary].filter(Boolean), people };
