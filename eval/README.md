@@ -87,7 +87,20 @@ The point is the bad runs. Without the check, the same code gave The Secret Gard
 
 In all four books, no run listed a place as a stop that was only talked about.
 
-Not scored: the arc prompts, and naming rooms after their building. The free quota ran out before the final version could be scored on more than Treasure Island (98 / 90).
+### Listing the places people are in
+
+Two runs per book on each side, 2026-12-30. "After" adds the place fixes made that day: listing where people end up, stricter unnamed parents, and no chapter titles as places. The second "after" run also had the arc member fix. Places joined by a shared word ("castle" and "Castle Black") were separated around the time it started, so that may not be covered.
+
+| Book | Precision / recall before | After | `inside` right, wrong before | After | `stops` right, wrong before | After |
+|---|---|---|---|---|---|---|
+| Treasure Island (tuned on) | 100 / 86, 100 / 79 | 97 / 82, 100 / 86 | 8, 0 | 8, 0 | 10, 0 | 8, 0 |
+| Wizard of Oz (tuned on) | 97 / 95, 92 / 93 | 92 / 86, 91 / 95 | 5, 4 | 8, 2 | 15, 0 | 7, 0 |
+| Eighty Days (held out) | 93 / 89, 92 / 90 | 100 / 88, 97 / 95 | 8, 1 | 14, 0 | 18, 0 | 23, 0 |
+| The Secret Garden (held out) | 89 / 74, 90 / 80 | 95 / 76, 88 / 92 | 3, 0 | 3, 0 | 28, 0 | 29, 2 |
+
+The drop in `stops` for Oz was chance: in three more runs of each version side by side, the old code got 8, 8 and 3 right and the new code 10, 4 and 9. These short books rarely show what was fixed. In three saved readings of long series, people in places missing from the list went from 69 of 706 to 11.
+
+Not scored: the arc prompts.
 
 Tried and dropped:
 
