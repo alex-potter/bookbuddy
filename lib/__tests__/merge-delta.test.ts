@@ -47,3 +47,10 @@ it('recognizes an arc when the model copies its status into the name', () => {
   const once = mergeDelta({ characters: [], summary: '' }, { updatedArcs: [arc('Ned goes south [active]')] });
   expect(mergeDelta(once, { updatedArcs: [arc('Ned goes south'), arc('Ned goes south [active]')] }).arcs?.map((a) => a.name)).toEqual(['Ned goes south']);
 });
+
+it('lists each person in an arc once, however their name was written', () => {
+  const who = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'main', status: 'alive', description: '', relationships: [] }) as unknown as Character;
+  const arc = (characters: string[]) => ({ name: 'To Tar Valon', status: 'active' as const, characters, summary: '' });
+  const once = mergeDelta({ characters: [who('Rand al’Thor'), who('Nynaeve al’Meara', ['Nynaeve'])], summary: '' }, { updatedArcs: [arc(["Rand al'Thor", 'Nynaeve'])] });
+  expect(mergeDelta(once, { updatedArcs: [arc(['Rand al’Thor', 'Nynaeve al’Meara', 'Lan'])] }).arcs![0].characters).toEqual(['Rand al’Thor', 'Nynaeve al’Meara', 'Lan']);
+});

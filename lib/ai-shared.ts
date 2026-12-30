@@ -5,7 +5,7 @@
 
 import type { AnalysisResult, LocationInfo } from '@/types';
 import { TITLES } from './names';
-import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, relinkPlaces, stopsOf } from './place-tree';
+import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf } from './place-tree';
 
 // ---------------------------------------------------------------------------
 // Prompts
@@ -461,16 +461,20 @@ export function mergeDelta(
     if (inner && outer) placeInside(inner, outer, mergedLocations, quote);
   }
   const linkedLocations = relinkPlaces(mergedLocations);
-  const prevArcs = previous.arcs ?? [];
-  const mergedArcs = [...prevArcs];
+  // Models mix curly and straight apostrophes, and people gain longer names: use each member's current one.
+  const byName = new Map(merged.map((c) => [placeKey(c.name), c.name]));
+  const byAlias = new Map<string, string | null>();
+  for (const c of merged) for (const a of new Set((c.aliases ?? []).map(placeKey))) byAlias.set(a, byAlias.has(a) ? null : c.name);
+  const members = (names: string[] | undefined) => [...new Set((names ?? []).map((n) => byName.get(placeKey(n)) ?? byAlias.get(placeKey(n)) ?? n))];
+  const mergedArcs = [...(previous.arcs ?? [])];
   for (const arc of delta.updatedArcs ?? []) {
     if (!arc.name) continue;
     // The prompt lists arcs as "Name [active]", and the model sometimes copies all of it.
     const updated = { ...arc, name: arc.name.replace(/\s*\[(active|resolved|dormant)\]\s*$/i, '') };
-    const idx = mergedArcs.findIndex((a) => a.name?.toLowerCase() === updated.name.toLowerCase());
+    const idx = mergedArcs.findIndex((a) => a.name && placeKey(a.name) === placeKey(updated.name));
     // The model lists whoever is in the chapter, so add them to those already in the arc.
-    if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated, characters: [...new Set([...(mergedArcs[idx].characters ?? []), ...(updated.characters ?? [])])] };
-    else mergedArcs.push(updated);
+    if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated, characters: members([...(mergedArcs[idx].characters ?? []), ...(updated.characters ?? [])]) };
+    else mergedArcs.push({ ...updated, characters: members(updated.characters) });
   }
   return {
     characters: linkCharacters(merged, linkedLocations),
