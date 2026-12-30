@@ -6,13 +6,13 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 **The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.0, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
 
-**Harry Potter and Dune:** all six bugs found earlier are fixed, and the tidy-up no longer folds places into their parent. Readings are in `~/.cache/bookbuddy-work` (`hp-state.json`, `dune-state.json`, raw replies in `*-raw.jsonl`).
-1. Harry Potter is complete. Correct by hand: chapter 16's last scene is in "Hogwarts small empty chamber off the hall" but belongs under the trapdoor; Gringotts and the Leaky Cauldron need Diagon Alley; loose rooms (Transfiguration classroom, Gryffindor Tower, History of Magic classroom, tallest tower, forbidden corridor) belong in Hogwarts.
-2. Dune is being read again since the tidy-up fix (`book.sh dune 10 57` resumes). Check Arrakeen and its rooms.
-3. Run `dq.mts` on both, publish with `publish1.mts` as `.castatlas` files, and release.
-4. Check the four library books for places the old tidy-up folded away.
+**Harry Potter and Dune** are read, corrected by hand (`~/.cache/bookbuddy-work/fixbook.py`) and in the library, which now has six books. The older four were checked for places the old tidy-up had folded away; Minas Tirith and the Red Keep's godswood were put back where they were missing.
 
-**Waiting on the user:** the test on a real iPhone (icon, notch, picking a file, Export, books kept after closing); whether Play Protect still blocks the new app; a backup of `~/.config/bookbuddy-signing`; trademarks and castatlas.app weren't checked or bought.
+**Play Protect** still says "Harmful app blocked" for v0.1.0, signed with only the new key, so the old debug key wasn't the cause. Google uses those words for a malware verdict. v0.1.1 is a pre-release without the self-installer and with internet as its only permission; updates open in the browser. **The user has to try it.** If it passes, make it the latest release. If it's still blocked, the user can appeal at https://support.google.com/googleplay/android-developer/contact/protectappeals (package name, and the file's SHA-256 on VirusTotal).
+
+**Developer verification:** Google starts requiring it for installs outside Play worldwide in 2027. A free "limited distribution" account covers 50 devices; the full one costs $25 and needs ID.
+
+**Waiting on the user:** the test on a real iPhone (icon, notch, picking a file, Export, books kept after closing); a backup of `~/.config/bookbuddy-signing`; trademarks and castatlas.app weren't checked or bought.
 
 ## Where things are
 
@@ -41,7 +41,7 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. In the Android app the file goes to Downloads (`SaveFilePlugin.java`), and GitHub opens in the browser. A maintainer then merges the pull request.
-4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes and A Game of Thrones. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
+4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes, A Game of Thrones, Harry Potter and the Sorcerer's Stone, and Dune. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
 
