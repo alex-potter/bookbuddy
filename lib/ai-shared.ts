@@ -333,6 +333,30 @@ function areRelatives(a: { name: string; aliases?: string[] }, b: { name: string
   return fa.length > 0 && fb.length > 0 && !fa.some((n) => fb.includes(n));
 }
 
+type Named = { name: string; aliases?: string[] };
+
+/** The last names an entry has used, such as "baratheon". Only capitalized ones: "Frodo my lad" has none. */
+const surnames = (e: Named) => [e.name, ...(e.aliases ?? [])].flatMap((n) => {
+  const words = n.trim().split(/\s+/);
+  const last = words[words.length - 1];
+  return words.length > 1 && /^\p{Lu}/u.test(last) && !TITLES.has(last.toLowerCase()) ? [last.toLowerCase()] : [];
+});
+
+/**
+ * Different people with one first name: "Robert", also called "Robert Baratheon", and
+ * "Robert Arryn". Both last names must be a family's, shared with someone else, because
+ * "Daenerys Stormborn" and "Daenerys Targaryen" are the same person.
+ */
+export function areNamesakes(a: Named, b: Named, everyone: Named[]): boolean {
+  // "King Robert" ends in a first name.
+  const firsts = new Set([a, b].flatMap((e) => nameWords(e.name).filter((w) => !TITLES.has(w)).slice(0, 1)));
+  const [sa, sb] = [a, b].map((e) => surnames(e).filter((n) => !firsts.has(n)));
+  if (firsts.size !== 1 || !sa.length || !sb.length || sa.some((n) => sb.includes(n))) return false;
+  const others = everyone.filter((e) => e.name !== a.name && e.name !== b.name);
+  const isFamily = (n: string) => others.some((e) => surnames(e).includes(n));
+  return sa.some(isFamily) && sb.some(isFamily);
+}
+
 /**
  * Whether two entries are the same person or place. Sharing a word isn't enough:
  * relatives share surnames, and "Jim's mother" is not "Jim's father".
@@ -364,6 +388,7 @@ export function mergeDelta(
   const cleanedDeltaChars = sanitizeEntityNames(delta.updatedCharacters);
   const cleanedDeltaLocs = sanitizeEntityNames(delta.updatedLocations);
   const merged = previous.characters.map((c) => ({ ...c }));
+  const everyone = [...previous.characters, ...cleanedDeltaChars];
   for (const updated of cleanedDeltaChars) {
     if (!updated.name) continue;
     // Primary name match first (strongest signal)
@@ -373,7 +398,7 @@ export function mergeDelta(
       // skip the merge to avoid combining distinct characters
       const candidates: number[] = [];
       for (let i = 0; i < merged.length; i++) {
-        if (isSameEntity(merged[i], updated)) {
+        if (isSameEntity(merged[i], updated) && !areNamesakes(merged[i], updated, everyone)) {
           candidates.push(i);
         }
       }
@@ -465,7 +490,7 @@ export function mergeDelta(
   const byName = new Map(merged.map((c) => [placeKey(c.name), c.name]));
   const byAlias = new Map<string, string | null>();
   for (const c of merged) for (const a of new Set((c.aliases ?? []).map(placeKey))) byAlias.set(a, byAlias.has(a) ? null : c.name);
-  const members = (names: string[] | undefined) => [...new Set((names ?? []).map((n) => byName.get(placeKey(n)) ?? byAlias.get(placeKey(n)) ?? n))];
+  const members = (names: string[] | undefined) => [...new Set((names ?? []).map((n) => cleanEntityName(n).name).map((n) => byName.get(placeKey(n)) ?? byAlias.get(placeKey(n)) ?? n))];
   const mergedArcs = [...(previous.arcs ?? [])];
   for (const arc of delta.updatedArcs ?? []) {
     if (!arc.name) continue;

@@ -1,7 +1,7 @@
 /** Tells people who are in a chapter from those its characters only talk about. */
 
 import type { Character } from '@/types';
-import { isSameEntity } from './ai-shared';
+import { areNamesakes, isSameEntity } from './ai-shared';
 import { nameParts, TITLES } from './names';
 
 /** The text without its dialogue. A speech that runs over several paragraphs opens each one and closes only the last. */
@@ -36,8 +36,9 @@ export function namedByNarrator(text: string): (c: Pick<Character, 'name' | 'ali
 export function keepTalkedAbout(updated: Character[], known: Character[], text: string): { characters: Character[]; talkedAbout: Set<string> } {
   const isHere = namedByNarrator(text);
   const talkedAbout = new Set<string>();
+  const everyone = [...known, ...updated];
   const characters = updated.map((c) => {
-    const before = known.find((k) => k.name === c.name) ?? known.find((k) => isSameEntity(k, c));
+    const before = known.find((k) => k.name === c.name) ?? known.find((k) => isSameEntity(k, c) && !areNamesakes(k, c, everyone));
     // Whoever is new has no earlier place to keep.
     if (!before || isHere({ name: c.name, aliases: [...(c.aliases ?? []), before.name, ...(before.aliases ?? [])] })) return c;
     talkedAbout.add(c.name);

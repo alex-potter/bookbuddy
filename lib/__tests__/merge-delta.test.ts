@@ -54,3 +54,11 @@ it('lists each person in an arc once, however their name was written', () => {
   const once = mergeDelta({ characters: [who('Rand al’Thor'), who('Nynaeve al’Meara', ['Nynaeve'])], summary: '' }, { updatedArcs: [arc(["Rand al'Thor", 'Nynaeve'])] });
   expect(mergeDelta(once, { updatedArcs: [arc(['Rand al’Thor', 'Nynaeve al’Meara', 'Lan'])] }).arcs![0].characters).toEqual(['Rand al’Thor', 'Nynaeve al’Meara', 'Lan']);
 });
+
+it('keeps two people with one first name apart when both have a family, but not a byname', () => {
+  const king = person('Robert', ['King Robert', 'Robert of the House Baratheon', 'Robert Baratheon']);
+  const court = [person('Renly Baratheon'), person('Jon Arryn'), king];
+  expect(merge(...court, person('Robert Arryn'))).toEqual(['Renly Baratheon', 'Jon Arryn', 'Robert', 'Robert Arryn']);
+  expect(merge(...court, person('Robert Baratheon'))).toHaveLength(3);
+  expect(merge(person('Viserys Targaryen'), person('Daenerys', ['Daenerys Stormborn']), person('Daenerys Targaryen'))).toHaveLength(2);
+});
