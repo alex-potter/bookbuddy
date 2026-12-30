@@ -95,6 +95,32 @@
       "Benbow",
       "Inn",
       "Old Benbow"
+    ],
+    "parlour": [
+      "~\\bparlour\\b"
+    ],
+    "bar": [
+      "~\\bbar\\b"
+    ],
+    "captainroom": [
+      "~\\b(front|captain's|billy bones's?|upstairs) (bed)?room\\b",
+      "~\\bupstairs\\b"
+    ],
+    "cove": [
+      "Black Hill Cove",
+      "Cove"
+    ],
+    "beach": [
+      "~\\bbeach\\b"
+    ],
+    "cliffs": [
+      "~\\bcliffs?\\b"
+    ],
+    "england": [
+      "England"
+    ],
+    "hamlet": [
+      "Hamlet"
     ]
   },
   "ignoredPlaces": [
@@ -103,19 +129,14 @@
     "Treasure Island",
     "Dry Tortugas",
     "Spanish Main",
-    "Black Hill Cove",
-    "Cove",
     "Savannah",
-    "England",
-    "Parlour",
-    "Bar",
-    "Beach",
-    "Hamlet",
-    "Cliffs",
     "Black Hill",
-    "Front room",
     "Coast road",
-    "Royal George Inn"
+    "Royal George Inn",
+    "~\\broad\\b",
+    "~\\bdoor",
+    "~\\b(father|parents|hawkins).*room\\b",
+    "~\\bhill\\b"
   ],
   "chapters": [
     {
@@ -239,6 +260,18 @@
         "Flint",
         "Hispaniola",
         "Ben Gunn"
+      ],
+      "nested": [
+        {
+          "place": "parlour",
+          "in": "benbow",
+          "evidence": "went into the parlour to smoke a pipe"
+        },
+        {
+          "place": "captainroom",
+          "in": "benbow",
+          "evidence": "upstairs in the front room"
+        }
       ]
     },
     {
@@ -370,6 +403,23 @@
         "Flint",
         "Hispaniola",
         "Ben Gunn"
+      ],
+      "nested": [
+        {
+          "place": "parlour",
+          "in": "benbow",
+          "evidence": "went into the parlour to smoke a pipe"
+        },
+        {
+          "place": "captainroom",
+          "in": "benbow",
+          "evidence": "upstairs in the front room"
+        },
+        {
+          "place": "bar",
+          "in": "benbow",
+          "evidence": "I left them together and retired into the bar"
+        }
       ]
     },
     {
@@ -479,7 +529,65 @@
         "John Silver",
         "Hispaniola",
         "Ben Gunn"
+      ],
+      "nested": [
+        {
+          "place": "parlour",
+          "in": "benbow",
+          "evidence": "went into the parlour to smoke a pipe"
+        },
+        {
+          "place": "captainroom",
+          "in": "benbow",
+          "evidence": "upstairs in the front room"
+        },
+        {
+          "place": "bar",
+          "in": "benbow",
+          "evidence": "I left them together and retired into the bar"
+        },
+        {
+          "place": "benbow",
+          "in": "cove",
+          "evidence": "You are at the Admiral Benbow, Black Hill Cove"
+        }
       ]
     }
-  ]
+  ],
+  "inside": {
+    "parlour": [
+      "benbow",
+      "cove",
+      "england"
+    ],
+    "bar": [
+      "benbow",
+      "cove",
+      "england"
+    ],
+    "captainroom": [
+      "benbow",
+      "cove",
+      "england"
+    ],
+    "benbow": [
+      "cove",
+      "england"
+    ],
+    "beach": [
+      "cove",
+      "england"
+    ],
+    "cliffs": [
+      "cove",
+      "england"
+    ],
+    "cove": [
+      "england"
+    ],
+    "hamlet": [
+      "england"
+    ],
+    "england": []
+  }
 }

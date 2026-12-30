@@ -22,6 +22,12 @@ describe.each(readdirSync(fixtures))('%s answer key', (book) => {
     for (const name of chapter.forbidden) expect(soFar).not.toMatch(new RegExp(`\\b${name}\\b`));
     for (const { between } of chapter.relations) for (const id of between) expect(chapter.characters).toHaveProperty(id);
     for (const p of chapter.places) expect(labels.placeNames).toHaveProperty(p);
+    const inside = { ...labels.inside, ...chapter.inside };
+    for (const { place, in: outer, evidence } of chapter.nested ?? []) {
+      expect(soFar, `${place} in ${outer}`).toContain(evidence);
+      for (const p of place.split('|')) for (const o of outer.split('|')) if (p !== o) expect(inside[p], p).toContain(o);
+    }
+    for (const [p, above] of Object.entries(inside)) for (const id of [p, ...above]) expect(labels.placeNames).toHaveProperty(id);
   });
 });
 
@@ -34,7 +40,7 @@ describe('scoreChapter', () => {
   const score = (characters: Character[], chapter = 2) =>
     scoreChapter({ characters, locations: [{ name: 'Admiral Benbow Inn', description: '' }], summary: '' } as AnalysisResult, labels, chapter);
   const wrong = (characters: Character[], chapter?: number) =>
-    score(characters, chapter).filter((f) => f.outcome === 'wrong').map((f) => `${f.category}: ${f.detail}`);
+    score(characters, chapter).filter((f) => f.outcome === 'wrong' && f.category !== 'linked').map((f) => `${f.category}: ${f.detail}`);
 
   it('accepts a correct entry', () => {
     expect(wrong([person('Billy Bones', { aliases: ['the captain'], status: 'dead' })])).toEqual([]);
@@ -70,5 +76,21 @@ describe('scoreChapter', () => {
     const findings = score([person('Jim', { currentLocation: 'Unknown' })]);
     expect(findings).toContainEqual({ category: 'location', outcome: 'missed', detail: 'jim' });
     expect(summarize(findings).precision).toBe(1);
+  });
+
+  it('reads rooms as part of the building they are in, and flags wrong or missing parents', () => {
+    const locations = [
+      { name: 'Admiral Benbow Inn', description: '' },
+      { name: 'Admiral Benbow parlour', parentLocation: 'Admiral Benbow Inn', description: '' },
+      { name: 'Black Hill Cove', parentLocation: 'Admiral Benbow Inn', description: '' },
+    ];
+    const findings = scoreChapter({
+      characters: [person('Jim', { currentLocation: 'Admiral Benbow parlour' }), person('Black Dog', { currentLocation: 'a ditch' })], locations, summary: '',
+    }, labels, 2).map((f) => `${f.category} ${f.outcome}: ${f.detail}`);
+    expect(findings).toContain('location right: jim');
+    expect(findings).toContain('inside right: parlour in benbow');
+    expect(findings).toContain('inside missed: benbow in cove');
+    expect(findings).toContain('inside wrong: "Black Hill Cove" in "Admiral Benbow Inn"');
+    expect(findings).toContainEqual(expect.stringContaining('linked wrong: Black Dog'));
   });
 });

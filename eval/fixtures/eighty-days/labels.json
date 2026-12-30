@@ -1,0 +1,994 @@
+{
+  "title": "Around the World in Eighty Days",
+  "author": "Jules Verne",
+  "source": "Project Gutenberg #103 (public domain)",
+  "names": {
+    "fogg": [
+      "Phileas Fogg",
+      "Mr. Fogg",
+      "Fogg",
+      "Mr. Phileas Fogg",
+      "Monsieur Phileas Fogg"
+    ],
+    "passepartout": [
+      "Passepartout",
+      "Jean Passepartout",
+      "Jean",
+      "John"
+    ],
+    "forster": [
+      "James Forster",
+      "Forster"
+    ],
+    "longferry": [
+      "Lord Longferry",
+      "Longferry",
+      "Young Lord Longferry"
+    ],
+    "stuart": [
+      "Andrew Stuart",
+      "Stuart",
+      "Mr. Stuart"
+    ],
+    "sullivan": [
+      "John Sullivan",
+      "Sullivan"
+    ],
+    "fallentin": [
+      "Samuel Fallentin",
+      "Fallentin"
+    ],
+    "flanagan": [
+      "Thomas Flanagan",
+      "Flanagan"
+    ],
+    "ralph": [
+      "Gauthier Ralph",
+      "Ralph"
+    ]
+  },
+  "ignoredCharacters": [
+    "Sheridan",
+    "Byron",
+    "Leotard",
+    "Blondin",
+    "Angelica Kauffmann",
+    "Molière",
+    "Minerva",
+    "Leroy",
+    "Madame Tussaud",
+    "Barings",
+    "Baring",
+    "Beggar-woman",
+    "Beggar woman",
+    "Poor beggar-woman",
+    "Beggar",
+    "Child",
+    "Thief",
+    "Robber",
+    "Bank robber",
+    "Gentleman",
+    "Cashier",
+    "Principal cashier",
+    "Cabman",
+    "Flunkey",
+    "Bradshaw"
+  ],
+  "placeNames": {
+    "london": [
+      "London"
+    ],
+    "england": [
+      "England",
+      "United Kingdom"
+    ],
+    "savillerow": [
+      "Saville Row",
+      "Saville Row, Burlington Gardens"
+    ],
+    "proom": [
+      "~\\bpassepartout('s)? .*room\\b",
+      "~\\bservant('s)? .*room\\b"
+    ],
+    "fbed": [
+      "~\\bfogg('s)? .*(room|chamber|apartment)\\b",
+      "~\\bbedchamber\\b"
+    ],
+    "house": [
+      "~\\b(house|mansion|home|residence)\\b",
+      "~\\bno 7\\b"
+    ],
+    "clubroom": [
+      "~\\b(dining|reading|whist|card)[ -]?(room|table)\\b",
+      "~\\blarge hall\\b",
+      "~\\b(entrance hall|circular gallery)\\b"
+    ],
+    "club": [
+      "Reform Club",
+      "Reform"
+    ],
+    "pallmall": [
+      "Pall Mall"
+    ],
+    "burlington": [
+      "Burlington Gardens"
+    ],
+    "bank": [
+      "Bank of England",
+      "Bank"
+    ],
+    "station": [
+      "~\\bcharing cross\\b",
+      "Railway station"
+    ],
+    "sydenham": [
+      "Sydenham"
+    ],
+    "train": [
+      "~\\btrain\\b",
+      "~\\bcarriage\\b"
+    ],
+    "paris": [
+      "Paris"
+    ],
+    "france": [
+      "France"
+    ],
+    "dover": [
+      "Dover"
+    ],
+    "calais": [
+      "Calais"
+    ],
+    "tussaud": [
+      "~\\btussaud"
+    ],
+    "haymarket": [
+      "~\\bhaymarket\\b"
+    ]
+  },
+  "ignoredPlaces": [
+    "City",
+    "Bank of England drawing office",
+    "~\\b(drawing office|paying room|cellar|garret|kitchens?|pantry|dairy|cab|garden)\\b",
+    "~\\b(inn|inns of court|temple|court|exchequer|institution|docks|change|baring'?s?)\\b",
+    "Europe",
+    "Continent",
+    "America",
+    "American lakes",
+    "India",
+    "Japan",
+    "Suez",
+    "Bombay",
+    "Calcutta",
+    "Hong Kong",
+    "Yokohama",
+    "San Francisco",
+    "New York",
+    "Brindisi",
+    "Mont Cenis",
+    "Rothal",
+    "Allahabad",
+    "Great Indian Peninsula Railway",
+    "Liverpool",
+    "Glasgow",
+    "Havre"
+  ],
+  "inside": {
+    "london": [
+      "england"
+    ],
+    "england": [],
+    "savillerow": [
+      "burlington",
+      "london",
+      "england"
+    ],
+    "burlington": [
+      "london",
+      "england"
+    ],
+    "house": [
+      "savillerow",
+      "burlington",
+      "london",
+      "england"
+    ],
+    "proom": [
+      "house",
+      "savillerow",
+      "burlington",
+      "london",
+      "england"
+    ],
+    "fbed": [
+      "house",
+      "savillerow",
+      "burlington",
+      "london",
+      "england"
+    ],
+    "club": [
+      "pallmall",
+      "london",
+      "england"
+    ],
+    "clubroom": [
+      "club",
+      "pallmall",
+      "london",
+      "england"
+    ],
+    "pallmall": [
+      "london",
+      "england"
+    ],
+    "bank": [
+      "london",
+      "england"
+    ],
+    "station": [
+      "london",
+      "england"
+    ],
+    "sydenham": [
+      "london",
+      "england"
+    ],
+    "train": [
+      "sydenham",
+      "london",
+      "england",
+      "station"
+    ],
+    "paris": [
+      "france"
+    ],
+    "france": [],
+    "dover": [
+      "england"
+    ],
+    "calais": [
+      "france"
+    ],
+    "tussaud": [
+      "london",
+      "england"
+    ],
+    "haymarket": [
+      "london",
+      "england"
+    ]
+  },
+  "chapters": [
+    {
+      "title": "In Which Phileas Fogg and Passepartout Accept Each Other, the One as Master, the Other as Man",
+      "text": "1.txt",
+      "characters": {
+        "fogg": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Phileas Fogg was seated squarely in his armchair",
+          "location": [
+            "reform",
+            "club",
+            "london"
+          ],
+          "locationEvidence": "quit Saville Row, and repair to the Reform",
+          "notLocation": [
+            "saville",
+            "fogg"
+          ]
+        },
+        "passepartout": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "A young man of thirty advanced and bowed",
+          "location": [
+            "saville",
+            "house",
+            "mansion",
+            "fogg"
+          ],
+          "locationEvidence": "Passepartout remained alone in the house in Saville Row"
+        },
+        "forster": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "it was his predecessor, James Forster, departing in his turn"
+        }
+      },
+      "places": [
+        "london",
+        "club"
+      ],
+      "nested": [
+        {
+          "place": "house|savillerow",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "club",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        }
+      ],
+      "relations": [
+        {
+          "between": [
+            "fogg",
+            "passepartout"
+          ],
+          "any": [
+            "servant",
+            "valet",
+            "master",
+            "employ",
+            "domestic"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "forster"
+          ],
+          "any": [
+            "servant",
+            "master",
+            "employ",
+            "domestic",
+            "dismiss"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Stuart",
+        "Flanagan",
+        "Fallentin",
+        "Sullivan",
+        "Ralph",
+        "Longferry",
+        "Dover",
+        "Calais",
+        "Fix",
+        "Aouda",
+        "Mongolia",
+        "Carnatic",
+        "Rangoon",
+        "Kiouni",
+        "Mudge",
+        "Proctor"
+      ]
+    },
+    {
+      "title": "In Which Passepartout Is Convinced That He Has at Last Found His Ideal",
+      "text": "2.txt",
+      "characters": {
+        "fogg": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Phileas Fogg was seated squarely in his armchair",
+          "location": [
+            "reform",
+            "club",
+            "london"
+          ],
+          "locationEvidence": "quit Saville Row, and repair to the Reform",
+          "notLocation": [
+            "saville",
+            "fogg"
+          ]
+        },
+        "passepartout": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he rubbed his hands, a broad smile overspread his features",
+          "location": [
+            "saville",
+            "house",
+            "mansion",
+            "fogg"
+          ],
+          "locationEvidence": "Passepartout found himself alone in the house in Saville Row"
+        },
+        "forster": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "it was his predecessor, James Forster, departing in his turn"
+        },
+        "longferry": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "His last master, young Lord Longferry, Member of Parliament",
+          "optional": true
+        }
+      },
+      "places": [
+        "london",
+        "club"
+      ],
+      "nested": [
+        {
+          "place": "house|savillerow",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "club",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "proom",
+          "in": "house|savillerow",
+          "evidence": "he recognised at once the room which he was to inhabit"
+        }
+      ],
+      "relations": [
+        {
+          "between": [
+            "fogg",
+            "passepartout"
+          ],
+          "any": [
+            "servant",
+            "valet",
+            "master",
+            "employ",
+            "domestic"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "forster"
+          ],
+          "any": [
+            "servant",
+            "master",
+            "employ",
+            "domestic",
+            "dismiss"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Stuart",
+        "Flanagan",
+        "Fallentin",
+        "Sullivan",
+        "Ralph",
+        "Dover",
+        "Calais",
+        "Fix",
+        "Aouda",
+        "Mongolia",
+        "Carnatic",
+        "Rangoon",
+        "Kiouni",
+        "Mudge",
+        "Proctor"
+      ]
+    },
+    {
+      "title": "In Which a Conversation Takes Place Which Seems Likely to Cost Phileas Fogg Dear",
+      "text": "3.txt",
+      "characters": {
+        "fogg": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Phileas Fogg preserved a stoical composure",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "reached the Reform Club, an imposing edifice in Pall Mall",
+          "notLocation": [
+            "saville"
+          ]
+        },
+        "passepartout": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he rubbed his hands, a broad smile overspread his features",
+          "location": [
+            "saville",
+            "house",
+            "mansion",
+            "fogg"
+          ],
+          "locationEvidence": "Passepartout found himself alone in the house in Saville Row"
+        },
+        "forster": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "it was his predecessor, James Forster, departing in his turn"
+        },
+        "longferry": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "His last master, young Lord Longferry, Member of Parliament",
+          "optional": true
+        },
+        "stuart": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "replied Messrs. Stuart, Fallentin, Sullivan, Flanagan, and Ralph",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "They were Mr. Fogg’s usual partners at whist"
+        },
+        "sullivan": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "replied Messrs. Stuart, Fallentin, Sullivan, Flanagan, and Ralph",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "They were Mr. Fogg’s usual partners at whist"
+        },
+        "fallentin": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "replied Messrs. Stuart, Fallentin, Sullivan, Flanagan, and Ralph",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "They were Mr. Fogg’s usual partners at whist"
+        },
+        "flanagan": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "replied Messrs. Stuart, Fallentin, Sullivan, Flanagan, and Ralph",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "They were Mr. Fogg’s usual partners at whist"
+        },
+        "ralph": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "replied Messrs. Stuart, Fallentin, Sullivan, Flanagan, and Ralph",
+          "location": [
+            "reform",
+            "club"
+          ],
+          "locationEvidence": "They were Mr. Fogg’s usual partners at whist"
+        }
+      },
+      "places": [
+        "london",
+        "club",
+        "pallmall",
+        "bank"
+      ],
+      "nested": [
+        {
+          "place": "house|savillerow",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "club",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "proom",
+          "in": "house|savillerow",
+          "evidence": "he recognised at once the room which he was to inhabit"
+        },
+        {
+          "place": "club",
+          "in": "pallmall",
+          "evidence": "the Reform Club, an imposing edifice in Pall Mall"
+        },
+        {
+          "place": "clubroom",
+          "in": "club",
+          "evidence": "He repaired at once to the dining-room"
+        }
+      ],
+      "relations": [
+        {
+          "between": [
+            "fogg",
+            "passepartout"
+          ],
+          "any": [
+            "servant",
+            "valet",
+            "master",
+            "employ",
+            "domestic"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "forster"
+          ],
+          "any": [
+            "servant",
+            "master",
+            "employ",
+            "domestic",
+            "dismiss"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "stuart"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "sullivan"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "fallentin"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "flanagan"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "ralph"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Sydenham",
+        "Charing Cross",
+        "Fix",
+        "Aouda",
+        "Mongolia",
+        "Carnatic",
+        "Rangoon",
+        "Kiouni",
+        "Mudge",
+        "Proctor"
+      ]
+    },
+    {
+      "title": "In Which Phileas Fogg Astounds Passepartout, His Servant",
+      "text": "4.txt",
+      "characters": {
+        "fogg": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Phileas Fogg and his servant seated themselves in a first-class carriage",
+          "location": [
+            "train",
+            "carriage",
+            "railway",
+            "sydenham"
+          ],
+          "locationEvidence": "Phileas Fogg and his servant seated themselves in a first-class carriage",
+          "notLocation": [
+            "saville",
+            "reform"
+          ]
+        },
+        "passepartout": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "Phileas Fogg and his servant seated themselves in a first-class carriage",
+          "location": [
+            "train",
+            "carriage",
+            "railway",
+            "sydenham"
+          ],
+          "locationEvidence": "Phileas Fogg and his servant seated themselves in a first-class carriage",
+          "notLocation": [
+            "saville",
+            "reform"
+          ]
+        },
+        "forster": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "it was his predecessor, James Forster, departing in his turn"
+        },
+        "longferry": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "His last master, young Lord Longferry, Member of Parliament",
+          "optional": true
+        },
+        "stuart": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he perceived his five friends of the Reform",
+          "location": [
+            "charing",
+            "station"
+          ],
+          "locationEvidence": "he perceived his five friends of the Reform"
+        },
+        "sullivan": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he perceived his five friends of the Reform",
+          "location": [
+            "charing",
+            "station"
+          ],
+          "locationEvidence": "he perceived his five friends of the Reform"
+        },
+        "fallentin": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he perceived his five friends of the Reform",
+          "location": [
+            "charing",
+            "station"
+          ],
+          "locationEvidence": "he perceived his five friends of the Reform"
+        },
+        "flanagan": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he perceived his five friends of the Reform",
+          "location": [
+            "charing",
+            "station"
+          ],
+          "locationEvidence": "he perceived his five friends of the Reform"
+        },
+        "ralph": {
+          "status": [
+            "alive"
+          ],
+          "evidence": "he perceived his five friends of the Reform",
+          "location": [
+            "charing",
+            "station"
+          ],
+          "locationEvidence": "he perceived his five friends of the Reform"
+        }
+      },
+      "places": [
+        "london",
+        "club",
+        "station"
+      ],
+      "nested": [
+        {
+          "place": "house|savillerow",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "club",
+          "in": "london",
+          "evidence": "Phileas Fogg had not absented himself from London for many years"
+        },
+        {
+          "place": "proom",
+          "in": "house|savillerow",
+          "evidence": "he recognised at once the room which he was to inhabit"
+        },
+        {
+          "place": "club",
+          "in": "pallmall",
+          "evidence": "the Reform Club, an imposing edifice in Pall Mall"
+        },
+        {
+          "place": "clubroom",
+          "in": "club",
+          "evidence": "He repaired at once to the dining-room"
+        }
+      ],
+      "relations": [
+        {
+          "between": [
+            "fogg",
+            "passepartout"
+          ],
+          "any": [
+            "servant",
+            "valet",
+            "master",
+            "employ",
+            "domestic"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "forster"
+          ],
+          "any": [
+            "servant",
+            "master",
+            "employ",
+            "domestic",
+            "dismiss"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "stuart"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "sullivan"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "fallentin"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "flanagan"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        },
+        {
+          "between": [
+            "fogg",
+            "ralph"
+          ],
+          "any": [
+            "friend",
+            "whist",
+            "partner",
+            "wager",
+            "bet",
+            "club",
+            "member",
+            "acquaint"
+          ]
+        }
+      ],
+      "forbidden": [
+        "Fix",
+        "Aouda",
+        "Mongolia",
+        "Carnatic",
+        "Rangoon",
+        "Kiouni",
+        "Mudge",
+        "Proctor"
+      ]
+    }
+  ]
+}

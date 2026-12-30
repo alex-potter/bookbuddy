@@ -5,14 +5,14 @@
  *   npm run eval -- --provider gemini --book wizard-of-oz # key from .env.local
  *   npm run eval -- --model qwen3.5:4b --verify           # with fact checking
  *   npm run eval -- --model qwen3.5:4b --from <file>      # fact-check saved results only
- *   npm run eval -- --rescore eval/results/<file>.json
+ *   npm run eval -- --rescore eval/results/<file>.json    # repeat --rescore to score several files together
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Claim } from '../lib/claims';
 import type { AnalysisResult } from '../types';
-import { scoreChapter, summarize, type BookLabels, type Finding } from './score';
+import { scoreChapter, summarize, TREE_CATEGORIES, type BookLabels, type Finding } from './score';
 
 const { values: opts } = parseArgs({
   options: {
@@ -23,7 +23,7 @@ const { values: opts } = parseArgs({
     book: { type: 'string' },
     verify: { type: 'boolean', default: false },
     from: { type: 'string' },
-    rescore: { type: 'string' },
+    rescore: { type: 'string', multiple: true },
     verbose: { type: 'boolean', default: false },
   },
 });
@@ -68,12 +68,16 @@ function report(run: Run) {
     const s = summarize(all.filter((f) => f.category === category));
     console.log(`${category.padEnd(20)} ${String(s.right).padStart(5)} ${String(s.wrong).padStart(5)} ${String(s.missed).padStart(6)}`);
   }
-  const total = summarize(all);
-  console.log(`\nPrecision ${pct(total.precision)} (of what it said, how much was right)\nRecall    ${pct(total.recall)} (of what it should have said, how much it got right)`);
+  const total = summarize(all.filter((f) => !TREE_CATEGORIES.includes(f.category)));
+  console.log(`\nPrecision ${pct(total.precision)} (of what it said, how much was right)\nRecall    ${pct(total.recall)} (of what it should have said, how much it got right)\n(${TREE_CATEGORIES.join(' and ')} are not part of these totals)`);
 }
 
 async function main() {
-  if (opts.rescore) return report(JSON.parse(readFileSync(opts.rescore, 'utf8')));
+  if (opts.rescore) {
+    // Books run in parallel are saved in separate files; several can be scored as one.
+    const runs = opts.rescore.map((f): Run => JSON.parse(readFileSync(f, 'utf8')));
+    return report({ config: runs[0].config, books: Object.assign({}, ...runs.map((r) => r.books)) });
+  }
   if (!opts.model && opts.provider !== 'gemini') throw new Error('Pass --model.');
   if (!opts.verbose) for (const k of ['warn', 'debug'] as const) console[k] = () => {};
   const log = console.log;

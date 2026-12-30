@@ -105,34 +105,54 @@
     "moor": [
       "Missel Moor",
       "Moor"
+    ],
+    "bungalow": [
+      "Bungalow",
+      "~\\b(mary|father|lennox|captain lennox|colonel lennox|parents).*(bungalow|house)\\b"
+    ],
+    "nursery": [
+      "~\\bnursery\\b"
+    ],
+    "crawfordhouse": [
+      "~\\b(clergyman|crawford).*(bungalow|house)\\b"
+    ],
+    "yorkshire": [
+      "Yorkshire"
+    ],
+    "london": [
+      "London"
+    ],
+    "england": [
+      "England"
+    ],
+    "hotel": [
+      "~\\bhotel\\b"
+    ],
+    "train": [
+      "Train",
+      "~\\b(railway|train) carriage\\b"
+    ],
+    "thwaite": [
+      "~\\bthwaite\\b"
+    ],
+    "maryroom": [
+      "~\\bmary('s)? .*room\\b"
+    ],
+    "cravenrooms": [
+      "~\\bwest wing\\b",
+      "~\\bcraven's (room|study)"
     ]
   },
   "ignoredPlaces": [
-    "London",
-    "Yorkshire",
-    "England",
-    "Bungalow",
-    "Mary's bungalow",
-    "Father's bungalow",
-    "Nursery",
-    "West Wing",
-    "Railway carriage",
-    "Train",
-    "Thwaite Station",
-    "Thwaite",
-    "Clergyman's house",
-    "English clergyman's house",
-    "Crawford house",
     "Garden",
     "Veranda",
     "Dining-room",
-    "Private hotel",
-    "Hotel",
     "The hills",
     "Servants' quarters",
     "Huts",
     "Lodge",
-    "Village"
+    "Village",
+    "~\\b(garden|veranda|compound|dining|hut|park|avenue|lodge|village|station|corridor|carriage|brougham)s?\\b"
   ],
   "chapters": [
     {
@@ -235,6 +255,18 @@
         "Weatherstaff",
         "Sowerby",
         "Martha"
+      ],
+      "nested": [
+        {
+          "place": "bungalow",
+          "in": "india",
+          "evidence": "she had been born in India"
+        },
+        {
+          "place": "nursery",
+          "in": "bungalow",
+          "evidence": "Mary was standing in the middle of the nursery"
+        }
       ]
     },
     {
@@ -425,6 +457,23 @@
         "Weatherstaff",
         "Sowerby",
         "Martha"
+      ],
+      "nested": [
+        {
+          "place": "bungalow",
+          "in": "india",
+          "evidence": "she had been born in India"
+        },
+        {
+          "place": "nursery",
+          "in": "bungalow",
+          "evidence": "Mary was standing in the middle of the nursery"
+        },
+        {
+          "place": "manor",
+          "in": "yorkshire",
+          "evidence": "the next day they set out on their journey to Yorkshire"
+        }
       ]
     },
     {
@@ -590,7 +639,82 @@
         "Weatherstaff",
         "Sowerby",
         "Martha"
+      ],
+      "nested": [
+        {
+          "place": "bungalow",
+          "in": "india",
+          "evidence": "she had been born in India"
+        },
+        {
+          "place": "nursery",
+          "in": "bungalow",
+          "evidence": "Mary was standing in the middle of the nursery"
+        },
+        {
+          "place": "manor",
+          "in": "yorkshire",
+          "evidence": "the next day they set out on their journey to Yorkshire"
+        },
+        {
+          "place": "maryroom",
+          "in": "manor",
+          "evidence": "You are to take her to her room"
+        }
       ]
     }
-  ]
+  ],
+  "inside": {
+    "india": [],
+    "bungalow": [
+      "india"
+    ],
+    "nursery": [
+      "bungalow",
+      "india"
+    ],
+    "crawfordhouse": [
+      "india"
+    ],
+    "manor": [
+      "yorkshire",
+      "england",
+      "moor"
+    ],
+    "moor": [
+      "yorkshire",
+      "england"
+    ],
+    "yorkshire": [
+      "england"
+    ],
+    "london": [
+      "england"
+    ],
+    "england": [],
+    "hotel": [
+      "london",
+      "england"
+    ],
+    "train": [
+      "yorkshire",
+      "england"
+    ],
+    "thwaite": [
+      "yorkshire",
+      "england"
+    ],
+    "maryroom": [
+      "manor",
+      "moor",
+      "yorkshire",
+      "england"
+    ],
+    "cravenrooms": [
+      "manor",
+      "moor",
+      "yorkshire",
+      "england"
+    ]
+  }
 }

@@ -84,33 +84,57 @@
     "land": [
       "Land of Oz",
       "Oz"
+    ],
+    "house": [
+      "House",
+      "~\\b(dorothy|uncle henry|aunt em|henry|gale)('s)?.*\\b(farm)?house\\b",
+      "Farmhouse",
+      "~\\bflying house\\b",
+      "~\\bfarm\\b"
+    ],
+    "cellar": [
+      "~\\bcellar\\b"
+    ],
+    "sheds": [
+      "~\\bsheds?\\b"
+    ],
+    "boqhouse": [
+      "~\\bboq\\b"
+    ],
+    "road": [
+      "~\\byellow brick",
+      "Road of yellow brick",
+      "Path of yellow brick"
+    ],
+    "cornfield": [
+      "~\\bcornfield\\b"
+    ],
+    "brook": [
+      "~\\bbrook\\b"
+    ],
+    "desert": [
+      "~\\bdesert\\b"
+    ],
+    "northland": [
+      "North",
+      "Land of the North",
+      "Country of the North"
+    ],
+    "quadlings": [
+      "South",
+      "Country of the Quadlings",
+      "Land of the Quadlings",
+      "Land of the South"
+    ],
+    "winkies": [
+      "West",
+      "Land of the Winkies",
+      "Country of the Winkies",
+      "Land of the West"
     ]
   },
   "ignoredPlaces": [
-    "House",
-    "Dorothy's house",
-    "Farmhouse",
-    "Cyclone cellar",
-    "Cellar",
-    "Great desert",
-    "Desert",
-    "North",
-    "South",
-    "West",
-    "East",
-    "Land of the North",
-    "Country of the Quadlings",
-    "Land of the Winkies",
-    "Country of the Winkies",
-    "Land of the West",
-    "Yellow Brick Road",
-    "Road of yellow brick",
-    "Boq's house",
-    "House of Boq",
-    "Cornfield",
-    "Brook",
-    "Land of the Quadlings",
-    "Land of the South"
+    "East"
   ],
   "chapters": [
     {
@@ -221,6 +245,18 @@
         "Cowardly Lion",
         "Emerald City",
         "Wicked Witch"
+      ],
+      "nested": [
+        {
+          "place": "house",
+          "in": "kansas",
+          "evidence": "Dorothy lived in the midst of the great Kansas prairies"
+        },
+        {
+          "place": "cellar",
+          "in": "kansas",
+          "evidence": "a small hole dug in the ground, called a cyclone cellar"
+        }
       ]
     },
     {
@@ -380,7 +416,30 @@
         "Scarecrow",
         "Tin Woodman",
         "Cowardly Lion"
-      ]
+      ],
+      "nested": [
+        {
+          "place": "munchkin",
+          "in": "land",
+          "evidence": "the same great desert that surrounds this Land of Oz"
+        },
+        {
+          "place": "emerald",
+          "in": "land",
+          "evidence": "It is exactly in the center of the country"
+        },
+        {
+          "place": "house",
+          "in": "munchkin",
+          "evidence": "The cyclone had set the house down very gently"
+        }
+      ],
+      "inside": {
+        "house": [
+          "munchkin",
+          "land"
+        ]
+      }
     },
     {
       "title": "How Dorothy Saved the Scarecrow",
@@ -571,7 +630,81 @@
         "Glinda",
         "Tin Woodman",
         "Cowardly Lion"
-      ]
+      ],
+      "nested": [
+        {
+          "place": "munchkin",
+          "in": "land",
+          "evidence": "the same great desert that surrounds this Land of Oz"
+        },
+        {
+          "place": "emerald",
+          "in": "land",
+          "evidence": "It is exactly in the center of the country"
+        },
+        {
+          "place": "house",
+          "in": "munchkin",
+          "evidence": "The cyclone had set the house down very gently"
+        },
+        {
+          "place": "boqhouse",
+          "in": "munchkin",
+          "evidence": "Boq led her into the house"
+        }
+      ],
+      "inside": {
+        "house": [
+          "munchkin",
+          "land"
+        ]
+      }
     }
-  ]
+  ],
+  "inside": {
+    "kansas": [],
+    "house": [
+      "kansas"
+    ],
+    "cellar": [
+      "house",
+      "kansas"
+    ],
+    "sheds": [
+      "kansas"
+    ],
+    "munchkin": [
+      "land"
+    ],
+    "emerald": [
+      "land"
+    ],
+    "land": [],
+    "boqhouse": [
+      "munchkin",
+      "land"
+    ],
+    "road": [
+      "munchkin",
+      "land"
+    ],
+    "cornfield": [
+      "munchkin",
+      "land"
+    ],
+    "brook": [
+      "munchkin",
+      "land"
+    ],
+    "desert": [],
+    "northland": [
+      "land"
+    ],
+    "quadlings": [
+      "land"
+    ],
+    "winkies": [
+      "land"
+    ]
+  }
 }

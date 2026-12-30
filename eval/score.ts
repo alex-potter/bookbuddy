@@ -15,6 +15,8 @@ export interface ChapterLabel {
   text: string;                // fixture file name
   characters: Record<string, CharacterLabel>;
   places: string[];
+  nested?: Array<{ place: string; in: string; evidence: string }>; // containment it should record; `a|b` accepts either place
+  inside?: Record<string, string[]>;                               // replaces the book's entry, for places that moved
   relations: Array<{ between: [string, string]; any: string[]; not?: string[] }>; // `not` = words that make it wrong
   forbidden: string[];         // names the reader can't know yet
 }
@@ -22,14 +24,18 @@ export interface ChapterLabel {
 export interface BookLabels {
   title: string;
   author: string;
-  names: Record<string, string[]>;
+  names: Record<string, string[]>;   // in place lists, "~" starts a pattern: rooms and houses have no fixed name
   ignoredCharacters: string[];
   placeNames: Record<string, string[]>;
   ignoredPlaces: string[];
+  inside?: Record<string, string[]>; // every labelled place each place really is inside, however far up
   chapters: ChapterLabel[];
 }
 
-export type Category = 'character' | 'identity' | 'status' | 'location' | 'place' | 'relationship' | 'outside-knowledge';
+export type Category = 'character' | 'identity' | 'status' | 'location' | 'place' | 'relationship' | 'outside-knowledge' | 'inside' | 'linked';
+
+/** Scored apart from the rest, so totals stay comparable with runs made before places had parents. */
+export const TREE_CATEGORIES: Category[] = ['inside', 'linked'];
 export type Outcome = 'right' | 'wrong' | 'missed';
 export interface Finding { category: Category; outcome: Outcome; detail: string }
 
@@ -43,11 +49,34 @@ function lookup(names: Record<string, string[]>): Map<string, string> {
 }
 
 /** Match each entry by its main name, falling back to its aliases. */
-function identify<T extends { name: string; aliases?: string[] }>(items: T[], ids: Map<string, string>) {
+function identify<T extends { name: string; aliases?: string[] }>(items: T[], ids: { get(name: string): string | undefined }) {
   return items.map((item) => ({
     item,
     id: ids.get(normalize(item.name)) ?? (item.aliases ?? []).map((a) => ids.get(normalize(a))).find(Boolean),
   }));
+}
+
+/** Like `lookup`, but tries the patterns when no name matches exactly. */
+function placeLookup(names: Record<string, string[]>) {
+  const isPattern = (n: string) => n.startsWith('~');
+  const exact = lookup(Object.fromEntries(Object.entries(names).map(([id, list]) => [id, list.filter((n) => !isPattern(n))])));
+  const patterns = Object.entries(names).flatMap(([id, list]) => list.filter(isPattern).map((n) => [new RegExp(n.slice(1)), id] as const));
+  return { get: (name: string) => exact.get(name) ?? patterns.find(([re]) => re.test(name))?.[1] };
+}
+
+type Place = NonNullable<AnalysisResult['locations']>[number];
+
+/** The place with this name, then everything it is inside, smallest first. */
+function chainOf(name: string | undefined, places: Place[]): Place[] {
+  const chain: Place[] = [];
+  for (let next = name; next;) {
+    const target = normalize(next);
+    const found = places.find((p) => normalize(p.name) === target) ?? places.find((p) => p.aliases?.some((a) => normalize(a) === target));
+    if (!found || chain.includes(found)) break;
+    chain.push(found);
+    next = found.parentLocation;
+  }
+  return chain;
 }
 
 export function scoreChapter(result: AnalysisResult, book: BookLabels, index: number): Finding[] {
@@ -61,6 +90,7 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
   const ignored = new Set(book.ignoredCharacters.map(normalize));
   const matched = identify(result.characters, ids);
   const byId = new Map<string, AnalysisResult['characters'][number]>();
+  const places = result.locations ?? [];
 
   for (const { item, id } of matched) {
     if (!id || !known.has(id)) {
@@ -86,22 +116,44 @@ export function scoreChapter(result: AnalysisResult, book: BookLabels, index: nu
     else add('status', status === 'unknown' || status === 'uncertain' ? 'missed' : 'wrong', `${id}: ${status}, expected ${expected.status.join('/')}`);
 
     if (expected.location) {
-      const location = normalize(found.currentLocation ?? '');
+      // "Parlour" is a right answer for the inn if the parlour is recorded as inside it.
+      const location = [...new Set([normalize(found.currentLocation ?? ''), ...chainOf(found.currentLocation, places).map((p) => normalize(p.name))])].join(' < ');
       if (!location || location.startsWith('unknown')) add('location', 'missed', id);
       else if (expected.location.some((l) => new RegExp(`\\b${l}`).test(location)) && !expected.notLocation?.some((l) => location.includes(l))) add('location', 'right', id);
-      else add('location', 'wrong', `${id}: "${found.currentLocation}", expected ${expected.location.join('/')}`);
+      else add('location', 'wrong', `${id}: "${location}", expected ${expected.location.join('/')}`);
     }
   }
 
-  const placeIds = lookup(book.placeNames);
-  const ignoredPlaces = new Set(book.ignoredPlaces.map(normalize));
+  const placeIds = placeLookup(book.placeNames);
+  const ignoredPlaces = placeLookup({ ignored: book.ignoredPlaces });
   const seenPlaces = new Set<string>();
-  for (const { item, id } of identify(result.locations ?? [], placeIds)) {
+  for (const { item, id } of identify(places, placeIds)) {
     if (id && seenPlaces.has(id)) add('identity', 'wrong', `place "${item.name}" is a duplicate`);
     else if (id) seenPlaces.add(id);
-    else if (!ignoredPlaces.has(normalize(item.name))) add('place', 'wrong', `unexpected "${item.name}"`);
+    else if (!ignoredPlaces.get(normalize(item.name))) add('place', 'wrong', `unexpected "${item.name}"`);
   }
   for (const id of label.places) add('place', seenPlaces.has(id) ? 'right' : 'missed', id);
+
+  const truth = { ...book.inside, ...label.inside };
+  const ancestors = new Map<string, Set<string>>();
+  for (const { item, id } of identify(places, placeIds)) {
+    if (!id) continue;
+    const above = identify(chainOf(item.parentLocation, places), placeIds).map((p) => p.id).filter((p): p is string => !!p && p !== id);
+    ancestors.set(id, new Set([...(ancestors.get(id) ?? []), ...above]));
+    // Only the direct parent, so one mistake isn't counted again for everything beneath it.
+    const parent = identify(chainOf(item.parentLocation, places).slice(0, 1), placeIds)[0]?.id;
+    if (parent && parent !== id && truth[id] && !truth[id].includes(parent)) add('inside', 'wrong', `"${item.name}" in "${item.parentLocation}"`);
+  }
+  for (const { place, in: outer } of label.nested ?? []) {
+    const found = place.split('|').some((p) => outer.split('|').some((o) => ancestors.get(p)?.has(o)));
+    add('inside', found ? 'right' : 'missed', `${place} in ${outer}`);
+  }
+  for (const c of result.characters) {
+    const at = c.currentLocation?.trim();
+    if (!at || /^unknown/i.test(at)) continue;
+    if (chainOf(at, places).length) add('linked', 'right', c.name);
+    else add('linked', 'wrong', `${c.name} is at "${at}", which isn't on the place list`);
+  }
 
   for (const { between: [a, b], any, not } of label.relations) {
     const described = [[a, b], [b, a]].flatMap(([from, to]) =>
