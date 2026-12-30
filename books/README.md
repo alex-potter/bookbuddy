@@ -1,7 +1,7 @@
 # Shared Book Files
 
 Pre-analyzed book files for [BookBuddy](../).
-Import any `.bookbuddy` or `.etbook` file directly into the app — no EPUB or AI model required.
+Import any `.bookbuddy` or `.etbook` file directly into the app — no book file or AI model required.
 
 ## How to import
 
@@ -21,8 +21,8 @@ Import any `.bookbuddy` or `.etbook` file directly into the app — no EPUB or A
 1. Export the book (↓ button)
 2. Fork this repo, add the file to `books/AuthorName/`, and open a PR
 
-Please only share books that are in the public domain or that you own.
+Please share finished books, so nobody's map stops halfway. Never add the book itself.
 
 ## File format
 
-`.bookbuddy` and `.etbook` files are JSON containing character data, locations, and chapter summaries up to the point you analyzed. They contain **no EPUB text** — only the analysis output.
+`.bookbuddy` and `.etbook` files are JSON containing character data, locations, and chapter summaries for each chapter. They contain **none of the book's text**, only the analysis.

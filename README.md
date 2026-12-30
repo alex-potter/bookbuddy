@@ -44,9 +44,9 @@ The community library lives in [`books/`](books/) in this repo. To add to it, se
 
 Five steps. The first three you do once; the fourth runs in the background.
 
-### 1. Drop in an EPUB
+### 1. Open your book
 
-Open the **Upload EPUB** tab and tap to choose a `.epub`. The file is unzipped and parsed entirely in your browser — nothing leaves your machine.
+On the start screen, tap to choose a file. BookBuddy reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
 
 Public-domain books from [Project Gutenberg](https://www.gutenberg.org/) and [Standard Ebooks](https://standardebooks.org/) are great places to start.
 
@@ -94,14 +94,14 @@ As you advance the chapter selector, characters move across the map, new places 
 
 ### 5. Submit it back to the library
 
-If your book is public domain or one you own, share the analysis so other readers can skip steps 1–3.
+Finished a book? Share the analysis so other readers can skip steps 1–3.
 
 1. Open **My Books**
 2. Click the **↑** button next to the book
 3. Download the generated ZIP and drop it onto the GitHub issue that auto-opens
 4. A maintainer turns the issue into a pull request
 
-Behind the scenes, BookBuddy generates a `.bookbuddy` file: pure JSON containing only the analysis (characters, locations, arcs, snapshots). It contains **no EPUB text** and no copyrighted content from the source book.
+Behind the scenes, BookBuddy generates a `.bookbuddy` file: pure JSON with only the analysis (characters, locations, arcs, snapshots), written in the model's own words. It contains **none of the book's text**.
 
 ---
 
