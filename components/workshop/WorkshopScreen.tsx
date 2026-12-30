@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { accept } from '@/lib/file-types';
 import type { AnalysisResult, EbookChapter, ParsedEbook, QueueJob, Snapshot, StoredBookState, BookContainer, BookFilter } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import ChapterSelector from '@/components/ChapterSelector';
@@ -270,7 +271,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
         </svg>
         <input
           type="file"
-          accept=".epub,.bookbuddy"
+          accept={accept('.epub,.bookbuddy')}
           className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = ''; }}
         />

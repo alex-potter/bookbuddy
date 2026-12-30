@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { accept } from '@/lib/file-types';
 import { parseEpub } from '@/lib/epub-parser';
 import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
@@ -1676,7 +1677,7 @@ export default function Home() {
                 <input
                   id="bookbuddy-import"
                   type="file"
-                  accept=".bookbuddy,.etbook"
+                  accept={accept('.bookbuddy,.etbook')}
                   className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ''; }}
                 />

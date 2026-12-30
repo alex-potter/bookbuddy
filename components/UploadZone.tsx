@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { accept } from '@/lib/file-types';
 import BookBuddyIcon from './BookBuddyIcon';
 
 interface Props {
@@ -66,7 +67,7 @@ export default function UploadZone({ onFile, parsing }: Props) {
         <input
           id="epub-upload"
           type="file"
-          accept=".epub,.bookbuddy,.etbook"
+          accept={accept('.epub,.bookbuddy,.etbook')}
           className="sr-only"
           onChange={handleChange}
           disabled={parsing}
