@@ -4,7 +4,7 @@
  */
 
 import type { AnalysisResult, LocationInfo } from '@/types';
-import { TITLES } from './names';
+import { haveOpposingTitles, nameParts, shareParts, TITLES, withoutTitles } from './names';
 import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf } from './place-tree';
 
 // ---------------------------------------------------------------------------
@@ -363,6 +363,7 @@ export function areNamesakes(a: Named, b: Named, everyone: Named[]): boolean {
  * relatives share surnames, and "Jim's mother" is not "Jim's father".
  */
 export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }): boolean {
+  if (haveOpposingTitles(a.name, b.name)) return false;
   const norm = (n: string) => n.toLowerCase().trim();
   const namesA = new Set([a.name, ...(a.aliases ?? [])].map(norm).filter(Boolean));
   if ([b.name, ...(b.aliases ?? [])].some((n) => namesA.has(norm(n)))) return true;
@@ -372,7 +373,8 @@ export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name:
   if (short.join('').length >= 4 && short.every((w) => long.includes(w)) && !areRelatives(a, b, short[short.length - 1])) return true;
 
   // One letter more or less is a spelling: "Trelawny". A different letter is often someone else: "Galdor" and "Gildor".
-  const [na, nb] = [norm(a.name), norm(b.name)];
+  // Titles don't count: "Mr. Dursley" and "Mrs. Dursley".
+  const [na, nb] = [withoutTitles(a.name), withoutTitles(b.name)];
   return na.length >= 5 && nb.length >= 5 && na.length !== nb.length && na[0] === nb[0] && levenshtein(na, nb) <= 1;
 }
 
@@ -381,6 +383,12 @@ const IMPORTANCE_ORDER: Record<string, number> = { main: 3, secondary: 2, minor:
 // ---------------------------------------------------------------------------
 // Delta merge
 // ---------------------------------------------------------------------------
+
+/** The longer form of one name. Of two different names, the new one ("Strider" becomes "Aragorn"), unless the old one is fuller. */
+function betterName(old: string, now: string): string {
+  if (shareParts(old, now)) return now.length >= old.length ? now : old;
+  return Math.min(nameParts(now).length, 2) >= Math.min(nameParts(old).length, 2) ? now : old;
+}
 
 export function mergeDelta(
   previous: AnalysisResult,
@@ -407,7 +415,7 @@ export function mergeDelta(
     }
     if (idx >= 0) {
       const existing = merged[idx];
-      const canonicalName = updated.name.length >= existing.name.length ? updated.name : existing.name;
+      const canonicalName = betterName(existing.name, updated.name);
       const allAliases = [...new Set([
         ...(existing.aliases ?? []),
         ...(updated.aliases ?? []),
@@ -496,7 +504,7 @@ export function mergeDelta(
   for (const arc of delta.updatedArcs ?? []) {
     if (!arc.name) continue;
     // The prompt lists arcs as "Name [active]", and the model sometimes copies all of it.
-    const updated = { ...arc, name: arc.name.replace(/\s*\[(active|resolved|dormant)\]\s*$/i, '') };
+    const updated = { ...arc, name: arc.name.replace(/\s*\[(active|resolved|dormant|new|ongoing|updated)\]\s*$/i, '') };
     const idx = mergedArcs.findIndex((a) => a.name && placeKey(a.name) === placeKey(updated.name));
     // The model lists whoever is in the chapter, so add them to those already in the arc.
     if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated, characters: members([...(mergedArcs[idx].characters ?? []), ...(updated.characters ?? [])]) };

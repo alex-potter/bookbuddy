@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Character } from '@/types';
-import { separateUnproven } from '../unproven-names';
+import { separateListed, separateUnproven, useCommonNames } from '../unproven-names';
 
 const person = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'main', status: 'alive' }) as unknown as Character;
 const known = [person('Elan Morin', ['Betrayer of Hope']), person('Ned', ['Eddard Stark']), person('Strider')];
@@ -29,4 +29,22 @@ it('drops a nickname that is someone else’s, unless the chapter uses it', () =
   expect(aliases(person('Robert Arryn', ['Prince Tommen']), 'Robert Arryn wept.')).toEqual([]);
   expect(aliases(person('Aragorn', ['Strider']), 'Strider is Aragorn.')).toEqual(['Strider']);
   expect(aliases(person('Robb Stark', ['Young Wolf']), 'Robb Stark rode.')).toEqual(['Young Wolf']);
+});
+
+it('does not give two people in one reply each other’s names', () => {
+  const twins = separateListed([person('Fred', ['George']), person('George', ['Fred', 'Weasley twin'])]);
+  expect(twins.map((c) => c.aliases)).toEqual([[], ['Weasley twin']]);
+  expect(separateListed([person('Tyrion Lannister', ['Tyrion']), person('Tyrion')])[0].aliases).toEqual(['Tyrion']);
+});
+
+it('calls people what the chapter calls them', () => {
+  const name = (c: Character, text: string, before: Character[] = []) => useCommonNames([c], before, text)[0].name;
+  const dune = `From the life of Muad’Dib. ${'Paul rose. '.repeat(6)}`;
+  expect(name(person('Muad’Dib', ['Paul']), dune)).toBe('Paul');
+  expect(name(person('Muad’Dib'), dune, [person('Paul', ['Muad’Dib'])])).toBe('Paul');
+  expect(name(person('Aragorn', ['Strider']), 'Aragorn spoke. Aragorn, once Strider, left.', [person('Strider')])).toBe('Aragorn');
+  expect(name(person('Jaime', ['Kingslayer']), 'The Kingslayer, the Kingslayer! Jaime laughed.')).toBe('Jaime');
+  expect(name(person('Daenerys', ['Dany']), 'Dany '.repeat(20))).toBe('Daenerys');
+  expect(name(person('Eddard Stark', ['Ned']), 'Ned rose. Ned sat. Eddard Stark.')).toBe('Eddard Stark');
+  expect(name(person('Fred', ['Weasley']), 'Weasley! Weasley! Fred ran.', [person('Ron Weasley')])).toBe('Fred');
 });

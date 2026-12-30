@@ -7,11 +7,13 @@
  */
 
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { isRealPlace, placeKey } from './place-tree';
+import { isRealPlace, nameInside, placeKey } from './place-tree';
 
 export interface MapNode {
   id: string;
   name: string;
+  /** The name without what the boxes around it already say. */
+  label: string;
   place: LocationInfo;
   parent: MapNode | null;
   children: MapNode[];
@@ -245,8 +247,9 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
     return list;
   };
 
+  const around = (n: MapNode | null): string[] => (n?.parent ? [n.name, ...around(n.parent)] : []);
   const blank = (id: string, name: string, place: LocationInfo, parent: MapNode | null): MapNode => ({
-    id, name, place, parent, children: [], crowd: 0, weight: 0, x: 0, y: 0, w: 0, h: 0, seats: { x: 0, y: 0, w: 0, h: 0 },
+    id, name, label: nameInside(name, around(parent)), place, parent, children: [], crowd: 0, weight: 0, x: 0, y: 0, w: 0, h: 0, seats: { x: 0, y: 0, w: 0, h: 0 },
   });
   const root = blank('', 'Everywhere', { name: 'Everywhere', description: '' }, null);
   const nodes = new Map<string, MapNode>([['', root]]);

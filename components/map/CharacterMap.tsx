@@ -172,7 +172,7 @@ export default function CharacterMap({
     for (const [node, names] of groups) {
       const open = isOpen(node, cam);
       const area: Box = open ? node.seats : node;
-      const w = area.w * k, title = open ? 0 : titleRoom(node.name, w, area.h * ky), h = area.h * ky - title;
+      const w = area.w * k, title = open ? 0 : titleRoom(node.label, w, area.h * ky), h = area.h * ky - title;
       const room = Math.min(w, h);
       const size = room < 26 ? 20 : room < 42 ? 26 : FACE;
       const places = seat(names.length, w - 6, h - 4, size + 5);
@@ -406,7 +406,7 @@ export default function CharacterMap({
 
           {drawn.map((n) => {
             const w = n.w * cam.k, h = n.h * ky;
-            const room = titleRoom(n.name, w, h);
+            const room = titleRoom(n.label, w, h);
             if (!room) return null;
             const open = isOpen(n, cam);
             // Centred on the part of the box that is on screen.
@@ -419,7 +419,7 @@ export default function CharacterMap({
                 className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open || room < 34 ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
                 style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)`, opacity: frame.visible.has(n.id) ? 1 : 0.5 }}
               >
-                {n.name}
+                {n.label}
               </div>
             );
           })}
@@ -454,7 +454,7 @@ export default function CharacterMap({
             {crumbs.slice(-2).map((n, i) => (
               <span key={n.id} className="flex min-w-0 items-center">
                 <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
-                <button onClick={() => showPlace(n)} className={`max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.name}</button>
+                <button onClick={() => showPlace(n)} className={`max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.label}</button>
               </span>
             ))}
           </nav>

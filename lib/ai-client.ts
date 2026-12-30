@@ -17,9 +17,9 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, nameRooms, roomsIndoors, placeKey, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
-import { separateUnproven } from './unproven-names';
+import { separateListed, separateUnproven, useCommonNames } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -428,8 +428,9 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 function groundInText(delta: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
   const known = before.locations ?? [];
   const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
-  const { places, renamed } = nameRooms(listed);
-  const people = separateUnproven(validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated, before.characters, text)
+  const { places, renamed } = nameRooms(roomsIndoors(listed));
+  const named = separateListed(validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated);
+  const people = useCommonNames(separateUnproven(named, before.characters, text), before.characters, text)
     .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
   const found = addWhereabouts(addParents(places, known), known, updatedCharacters, text);

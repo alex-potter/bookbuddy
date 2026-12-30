@@ -29,6 +29,23 @@ export function findPlace(places: LocationInfo[], name: string | undefined): Loc
   return byAlias.length === 1 ? byAlias[0] : undefined;
 }
 
+/**
+ * A place's name without the words its surroundings already have, for showing it inside them:
+ * "Hogwarts castle trophy room" in the castle's box is the "trophy room". Names stay whole:
+ * "London Bridge" isn't "Bridge".
+ */
+export function nameInside(name: string, around: string[]): string {
+  const words = name.trim().split(/\s+/);
+  let cut = 0;
+  for (const outer of around) {
+    const theirs = new Set(key(outer).split(/[\s,]+/));
+    let n = 0;
+    while (n < words.length && theirs.has(key(words[n]).replace(/,$/, ''))) n++;
+    if (n < words.length && /^\p{Ll}/u.test(words[n])) cut = Math.max(cut, n);
+  }
+  return words.slice(cut).join(' ');
+}
+
 /** Everything a place is inside, smallest first. */
 export function placesAround(place: LocationInfo, places: LocationInfo[]): LocationInfo[] {
   const around: LocationInfo[] = [];
@@ -137,6 +154,22 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
   });
   shared.forEach((k) => renamed.delete(k));
   return { places: result, renamed };
+}
+
+/**
+ * Rooms are in a building, not on its grounds: a trophy room listed in "Hogwarts castle grounds",
+ * because that was the only place known, goes in "Hogwarts castle", and so do the grounds.
+ */
+export function roomsIndoors(places: LocationInfo[]): LocationInfo[] {
+  const outside = new Map<string, LocationInfo>();
+  const moved = places.map((p) => {
+    const building = p.size === 'room' ? p.parentLocation?.match(/^(?:the )?(.+) grounds$/i)?.[1] : undefined;
+    if (!building || !nameParts(building).length) return p;
+    outside.set(key(p.parentLocation!), { name: p.parentLocation!, description: '', parentLocation: building });
+    return { ...p, parentLocation: building };
+  });
+  const listed = moved.map((p) => { const o = outside.get(key(p.name)); outside.delete(key(p.name)); return o && !p.parentLocation ? { ...p, parentLocation: o.parentLocation } : p; });
+  return [...listed, ...outside.values()];
 }
 
 /** Places named as a parent but left off the list. Only proper names: "the ship" could be any. */

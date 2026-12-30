@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
+import { nameInside, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -212,4 +212,22 @@ describe('formatPlaces', () => {
     expect(lines).toEqual(['- Munchkin Country (country, region), in Oz', '- Oz (region), not placed', '- Kansas (region), not placed']);
     expect(formatPlaces(places, 'She reached Munchkin Country.', 50).split('\n')).toHaveLength(1);
   });
+});
+
+it('leaves out of a room’s name what the places around it already say', () => {
+  expect(nameInside('Hogwarts castle grounds unused classroom', ['Hogwarts castle grounds'])).toBe('unused classroom');
+  expect(nameInside('number four, Privet Drive living room', ['number four, Privet Drive', 'Privet Drive'])).toBe('living room');
+  expect(nameInside('London Bridge', ['London'])).toBe('London Bridge');
+  expect(nameInside('Donnager bridge', [])).toBe('Donnager bridge');
+  expect(nameInside('great hall', ['great hall'])).toBe('great hall');
+});
+
+it('puts rooms in the building, not on its grounds', () => {
+  const places = roomsIndoors([
+    { name: 'trophy room', description: '', size: 'room', parentLocation: 'Hogwarts castle grounds' },
+    { name: 'lawn', description: '', size: 'site', parentLocation: 'Hogwarts castle grounds' },
+  ]);
+  expect(places.map((p) => [p.name, p.parentLocation])).toEqual([
+    ['trophy room', 'Hogwarts castle'], ['lawn', 'Hogwarts castle grounds'], ['Hogwarts castle grounds', 'Hogwarts castle'],
+  ]);
 });

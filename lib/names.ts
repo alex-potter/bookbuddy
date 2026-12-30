@@ -15,13 +15,39 @@ export function nameParts(name: string): string[] {
     .filter((w) => w.length >= 3 && !TITLES.has(w));
 }
 
+/** Two names with a part in common, such as "Tyrion" and "Tyrion Lannister". */
+export const shareParts = (a: string, b: string) => { const parts = nameParts(b); return nameParts(a).some((w) => parts.includes(w)); };
+
+const MALE = new Set('mr mister sir lord master uncle king prince duke count baron emperor father brother son husband'.split(' '));
+const FEMALE = new Set('mrs ms miss madam lady mistress aunt queen princess duchess countess baroness empress mother sister daughter wife'.split(' '));
+
+/** "Mr. Dursley" and "Mrs. Dursley": titles that no one person has. */
+export function haveOpposingTitles(a: string, b: string): boolean {
+  const kind = (name: string) => {
+    const words = name.toLowerCase().split(/[\s,.]+/);
+    const [male, female] = [MALE, FEMALE].map((set) => words.some((w) => set.has(w)));
+    return male === female ? '' : male ? 'male' : 'female';
+  };
+  const [ka, kb] = [kind(a), kind(b)];
+  return !!ka && !!kb && ka !== kb;
+}
+
+/** A name without its titles: "Dr. Livesey" gives "livesey". */
+export const withoutTitles = (name: string) => name.toLowerCase().split(/[\s,.]+/).filter((w) => w && !TITLES.has(w)).join(' ');
+
 /** Every capitalized word in a text, for looking up name parts. Hyphenated names also count whole. */
 export function capitalizedWords(text: string): Set<string> {
-  const found = new Set<string>();
+  return new Set(countCapitalized(text).keys());
+}
+
+/** How often each of them comes up. */
+export function countCapitalized(text: string): Map<string, number> {
+  const found = new Map<string, number>();
+  const add = (w: string) => found.set(w, (found.get(w) ?? 0) + 1);
   for (const [w] of text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’‘-]*/gu)) {
     if (!/\p{Lu}/u.test(w)) continue;
-    found.add(plain(w));
-    if (w.includes('-')) for (const part of w.split('-')) if (part) found.add(plain(part));
+    add(plain(w));
+    if (w.includes('-')) for (const part of w.split('-')) if (part) add(plain(part));
   }
   return found;
 }

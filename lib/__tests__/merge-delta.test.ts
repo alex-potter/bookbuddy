@@ -14,8 +14,27 @@ describe('mergeDelta', () => {
     ['Elizabeth Bennet', 'Mrs. Bennet'],
     ['Jon Snow', 'Jon Arryn'],
     ['Jim', "Jim's mother"],
+    ['Mr. Dursley', 'Mrs. Dursley'],
   ])('keeps %s and %s apart', (a, b) => {
     expect(merge(person(a), person(b))).toEqual([a, b]);
+  });
+
+  it('keeps a couple apart even when one is given the other’s name', () => {
+    expect(merge(person('Mrs. Dursley', ['Petunia Dursley', 'Mr. Dursley']), person('Mr. Dursley', ['Vernon Dursley']))).toHaveLength(2);
+    expect(merge(person('Mr. Dursley'), person('Uncle Vernon', ['Mr. Dursley']))).toHaveLength(1);
+  });
+
+  it('takes a new name, but not a poorer one', () => {
+    expect(merge(person('Strider'), person('Aragorn', ['Strider']))).toEqual(['Aragorn']);
+    expect(merge(person('Kwisatz Haderach', ['Paul']), person('Paul'))).toHaveLength(1);
+    expect(merge(person('Eddard Stark', ['Ned']), person('Ned'))).toEqual(['Eddard Stark']);
+    expect(merge(person('Hagrid'), person('Rubeus Hagrid'))).toEqual(['Rubeus Hagrid']);
+  });
+
+  it('drops a status copied into an arc’s name', () => {
+    const arc = (name: string) => ({ name, status: 'active' as const, characters: [], summary: '' });
+    const first = mergeDelta({ characters: [], summary: '' }, { updatedArcs: [arc('Letters')] });
+    expect(mergeDelta(first, { updatedArcs: [arc('Letters [new]')] }).arcs).toHaveLength(1);
   });
 
   it('is not fooled by common words in aliases', () => {
