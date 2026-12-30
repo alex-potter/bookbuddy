@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import type { AnalysisResult } from '@/types';
+import { mergeDelta } from '../ai-shared';
+
+type Character = AnalysisResult['characters'][number];
+const person = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'minor', status: 'alive' }) as unknown as Character;
+const merge = (...people: Character[]) =>
+  mergeDelta({ characters: [], summary: '' }, { updatedCharacters: people }).characters.map((c) => c.name);
+
+describe('mergeDelta', () => {
+  it.each([
+    ["Jim's mother", "Jim's father"],
+    ['Witch of the North', 'Wicked Witch of the East'],
+    ['Elizabeth Bennet', 'Mrs. Bennet'],
+    ['Jon Snow', 'Jon Arryn'],
+    ['Jim', "Jim's mother"],
+  ])('keeps %s and %s apart', (a, b) => {
+    expect(merge(person(a), person(b))).toEqual([a, b]);
+  });
+
+  it('is not fooled by common words in aliases', () => {
+    expect(merge(person('The Captain', ['the brown old seaman']), person('Taylor', ['old Taylor']))).toHaveLength(2);
+  });
+
+  it.each([
+    [person('Livesey'), person('Dr. Livesey')],
+    [person('The Captain', ['Bill']), person('Billy Bones', ['Bill'])],
+    [person('Trelawney'), person('Trelawny')],
+  ])('joins two forms of one name', (a, b) => {
+    expect(merge(a, b)).toHaveLength(1);
+  });
+
+  it('adds a separate entry when a short name could be either of two people', () => {
+    expect(merge(person('Mary Bennet'), person('Jane Bennet'), person('Bennet'))).toHaveLength(3);
+  });
+});

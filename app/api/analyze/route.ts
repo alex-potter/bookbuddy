@@ -955,7 +955,8 @@ function deduplicateCharacters(
         const shorter = nameI.length <= nameJ.length ? nameI : nameJ;
         const longer = nameI.length <= nameJ.length ? nameJ : nameI;
         if (shorter.length >= 4) {
-          const pattern = new RegExp(`\\b${escapeRegex(shorter)}\\b`, 'i');
+          // "Jim" is not "Jim's mother"
+          const pattern = new RegExp(`\\b${escapeRegex(shorter)}\\b(?!['’]s)`, 'i');
           if (pattern.test(longer)) {
             // Keep the longer/fuller name entry as the base
             const [keepIdx, dropIdx] =

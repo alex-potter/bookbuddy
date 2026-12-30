@@ -283,36 +283,24 @@ export function levenshtein(a: string, b: string): number {
   return dp[n];
 }
 
-function namesOverlap(namesA: string[], namesB: string[]): boolean {
-  const normA = namesA.map((n) => n.toLowerCase().trim()).filter(Boolean);
-  const normB = namesB.map((n) => n.toLowerCase().trim()).filter(Boolean);
-  const setB = new Set(normB);
-  // Exact match on any name/alias
-  if (normA.some((n) => setB.has(n))) return true;
-  // Prefix match only (not substring): "Mat" → "Matrim" is OK, "lan" → "Roland" is NOT
-  for (const a of normA) {
-    for (const b of normB) {
-      const shorter = a.length <= b.length ? a : b;
-      const longer = a.length <= b.length ? b : a;
-      if (shorter.length >= 3 && longer.startsWith(shorter)) return true;
-    }
-  }
-  // Token matching: require either 2+ shared tokens, or a single shared token ≥5 chars.
-  // This prevents "Jon Snow" merging with "Jon Arryn" (shared "jon" is <5 and only 1 match).
-  const tokensA = new Set(normA.flatMap((n) => n.split(/\s+/).filter((t) => t.length >= 3)));
-  const tokensB = normB.flatMap((n) => n.split(/\s+/).filter((t) => t.length >= 3));
-  const sharedTokens = tokensB.filter((t) => tokensA.has(t));
-  if (sharedTokens.length >= 2) return true;
-  if (sharedTokens.length === 1 && sharedTokens[0].length >= 5) return true;
-  // Fuzzy match on full names
-  for (const a of normA) {
-    if (a.length < 5) continue;
-    for (const b of normB) {
-      if (b.length < 5 || Math.abs(a.length - b.length) > 2) continue;
-      if (levenshtein(a, b) <= 2) return true;
-    }
-  }
-  return false;
+const nameWords = (name: string) => name.toLowerCase().split(/[\s,.]+/).filter((w) => w && w !== 'the');
+
+/**
+ * Whether two entries are the same person or place. Sharing a word isn't enough:
+ * relatives share surnames, and "Jim's mother" is not "Jim's father".
+ */
+function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }): boolean {
+  const norm = (n: string) => n.toLowerCase().trim();
+  const namesA = new Set([a.name, ...(a.aliases ?? [])].map(norm).filter(Boolean));
+  if ([b.name, ...(b.aliases ?? [])].some((n) => namesA.has(norm(n)))) return true;
+
+  // One main name contains the other: "Livesey" and "Dr. Livesey"
+  const [short, long] = [nameWords(a.name), nameWords(b.name)].sort((x, y) => x.length - y.length);
+  if (short.join('').length >= 4 && short.every((w) => long.includes(w))) return true;
+
+  // A one-letter spelling difference
+  const [na, nb] = [norm(a.name), norm(b.name)];
+  return na.length >= 5 && nb.length >= 5 && na[0] === nb[0] && levenshtein(na, nb) <= 1;
 }
 
 const IMPORTANCE_ORDER: Record<string, number> = { main: 3, secondary: 2, minor: 1 };
@@ -330,7 +318,6 @@ export function mergeDelta(
   const merged = previous.characters.map((c) => ({ ...c }));
   for (const updated of cleanedDeltaChars) {
     if (!updated.name) continue;
-    const updatedNames = [updated.name, ...(updated.aliases ?? [])];
     // Primary name match first (strongest signal)
     let idx = merged.findIndex((c) => c.name.toLowerCase().trim() === updated.name.toLowerCase().trim());
     if (idx < 0) {
@@ -338,7 +325,7 @@ export function mergeDelta(
       // skip the merge to avoid combining distinct characters
       const candidates: number[] = [];
       for (let i = 0; i < merged.length; i++) {
-        if (namesOverlap([merged[i].name, ...(merged[i].aliases ?? [])], updatedNames)) {
+        if (isSameEntity(merged[i], updated)) {
           candidates.push(i);
         }
       }
@@ -381,10 +368,7 @@ export function mergeDelta(
   const mergedLocations = [...prevLocations];
   for (const updated of cleanedDeltaLocs) {
     if (!updated.name) continue;
-    const updatedLocNames = [updated.name, ...(updated.aliases ?? [])];
-    const idx = mergedLocations.findIndex((l) =>
-      namesOverlap([l.name, ...(l.aliases ?? [])], updatedLocNames),
-    );
+    const idx = mergedLocations.findIndex((l) => isSameEntity(l, updated));
     if (idx >= 0) {
       const existing = mergedLocations[idx];
       const canonicalName = updated.name.length >= existing.name.length ? updated.name : existing.name;
