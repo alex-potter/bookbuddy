@@ -10,7 +10,7 @@ Written 2026-12-29. Delete this file once the work below is done.
 
 ## 1. Score the place rules (not done)
 
-The final `PLACE_RULES` prompt in `lib/ai-shared.ts` has never been scored: Gemini's 500 free requests a day ran out. The limit resets at midnight Pacific.
+The final `PLACE_RULES` prompt (shortened again on 2026-12-29) in `lib/ai-shared.ts` has never been scored: Gemini's 500 free requests a day ran out. The limit resets at midnight Pacific.
 
 Run at most two books at once:
 
@@ -31,24 +31,29 @@ Tune only on those two books. When they look good, run `secret-garden` and `eigh
 
 ## 2. Long stories, read a chapter at a time
 
-Normal use is one new chapter at a time. Found by reading the code, not yet seen in use, most important first:
+Fixed on 2026-12-29 and tested with a pretend AI, not yet with Gemini:
 
-1. **No way to add the next chapter from the map.** The slider only covers analyzed chapters. Moving the bookmark past the last analyzed chapter offers nothing; you have to know to open Workshop. The map needs a "I've read the next chapter" button.
-2. **Old positions look current.** Someone who isn't in a chapter keeps their last `currentLocation`, and `buildCharacterMap` treats it as certain. With a split party, Frodo would look settled in one spot for ten chapters that follow Aragorn. Compare `lastSeen` with the chapter and fade them ("last seen ch. 12").
-3. **Duplicate cleanup is skipped.** `reconcileResult` only runs for whole books in the queue, not in `handleAnalyze`. Chapter-by-chapter readers never get it, and names revealed later (Strider / Aragorn) are where it matters.
-4. **Early mistakes stick.** A fixed place keeps its first size, kind and parent; later chapters can only make the parent more exact. One bad parent in chapter 2 affects everything under it. Planned fix: drag a place into another, and keep that choice.
-5. **Told, not shown.** Chapters where people recount distant events (the Council of Elrond) may move characters or add places that are only talked about.
-6. **Arcs.** The prompt asks for 3 to 7 and favours merging. Watch for parallel threads being folded together or renamed from chapter to chapter.
-7. **The opening view.** It fits everyone on screen, so a scattered cast means a very wide view. It may be better to open on the people in the current chapter.
-8. **Storage.** Every chapter stores a full copy of everything. The 67-chapter Earthsea file is 6 MB, the last chapter alone 168 KB, and the whole book is rewritten on each save. Fine now; watch on phones.
+- The map offers the next chapter ("I've read it"), or everything up to a bookmark moved ahead.
+- People who aren't in the current chapter fade and say "last seen in ...". The opening view fits the people who are in it.
+- Duplicate people and places are checked for every 5 chapters while reading along (two extra requests).
+- A place can be moved by hand (tap it, Move), and later chapters leave it there.
+- Failed analyses show their error. Editing while looking back no longer replaces the book's current state.
+- Forewords, appendices and title pages are left out. Untitled sections no longer count as new books.
+- Closing the reading position prompt shows only the start; "I've finished it" shows everything.
 
-Shared complete books: closing the "Where are you in this book?" prompt without choosing shows everything, spoilers included.
+Still to watch with real chapters:
+
+1. **Told, not shown.** At the Council of Elrond people describe distant events. The prompt now says being talked about doesn't move anyone. Check that it works.
+2. **Names revealed later.** Strider / Aragorn: does the check after five chapters join them, and does it ever join two real people?
+3. **Arcs.** The prompt now asks for one arc per part of a split group. Watch for renames and merging.
+4. **Early mistakes.** A place's first size and kind stick. Only its parent can be corrected by hand.
+5. **Storage.** Every chapter stores a full copy of everything. Earthsea's 67 chapters take 6 MB.
 
 ## 3. The Lord of the Rings test
 
-`test_books/` (ignored by git) has an EPUB that is **damaged**: 4 MB of it is zeros, 64 of its files can't be read, and BookBuddy refuses it with a technical message. Get a fresh copy first. A friendlier message would help too.
+In `test_books/` (ignored by git), use **"The Lord of the Rings - John Ronald Reuel Tolkien.epub"**. The other two files are damaged.
 
-Of the 44 long files that can be read, the median is 37,000 characters and 6 are over 60,000, so those take more than one request. Suggested order: chapters 1 to 3 one at a time, checking the map after each, then on to the Council of Elrond and past the breaking of the Fellowship.
+It opens as one book: the prologue and 62 chapters. Five are over 60,000 characters and take two requests, including the Council of Elrond. Read chapters 1 to 3 one at a time, checking the map after each, then go on to Strider, the Council, and past the breaking of the Fellowship. The prologue is an essay about hobbits, so it may be better to start the range at chapter 1.
 
 ## Android
 

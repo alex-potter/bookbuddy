@@ -9,6 +9,7 @@ import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
+import { normalizeTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
 import { nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
@@ -19,7 +20,6 @@ import SettingsModal from '@/components/SettingsModal';
 import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
-import { normalizeTitle } from '@/lib/normalize-title';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
 import { listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
@@ -1970,7 +1970,7 @@ export default function Home() {
       {/* ExploreHeader */}
       <ExploreHeader
         bookTitle={book.title}
-        currentChapterIndex={currentIndex}
+        currentChapterIndex={visibleChapterOrders ? Math.max(0, [...visibleChapterOrders].filter((i) => i <= currentIndex).length - 1) : currentIndex}
         totalChapters={visibleChapterOrders?.size ?? book.chapters.length}
         onChapterPillTap={() => {
           setBookmarkModalMode('update');
@@ -2024,7 +2024,7 @@ export default function Home() {
               className="mt-2 h-12 w-full max-w-xs rounded-lg border border-border bg-paper-raised px-3 text-sm text-ink"
             >
               {book.chapters.map((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i) || i === currentIndex) && (
-                <option key={ch.id} value={i}>{ch.title}</option>
+                <option key={ch.id} value={i}>{normalizeTitle(ch.title)}</option>
               ))}
             </select>
             <button

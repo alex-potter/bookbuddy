@@ -43,7 +43,7 @@ const PLACE_RULES = `PLACE RULES:
 - "size": cosmos (galaxy, solar system), world (planet, moon, separate realm), region (country, island, sea, forest), settlement (city, village), district (neighborhood, street), site (building, ship, cave, field), room (room, deck, cell).
 - "parentLocation": a room is in its building, a building in its street or town, a town in its country. Only if the text says so, even for real places.
 - List a known place again if this text places one marked "not placed", or if it moved: a ship that sailed, or anything carried off, gets its parent when the text ends.
-- "relationships": only where neither place is inside the other and the text states it. Never work out compass directions.
+- "relationships": only where neither place is inside the other and the text states it. Never infer directions.
 - A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words like "on the way to". Being talked about doesn't move anyone.`;
 
 export const SCHEMA = `{
@@ -236,7 +236,7 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 5. When returning an existing character, use their EXACT NAME from KNOWN CHARACTERS or ALSO TRACKED. Do NOT use a shortened form.
 6. ONLY include characters whose name or alias literally appears in the new chapter text. Do NOT hallucinate characters.
 7. For any location appearing in this chapter: include it in "updatedLocations", following the PLACE RULES below.
-8. For narrative arcs: include in "updatedArcs" only those that progressed, changed status, or are new this chapter. Reuse exact names. Give each part of a split group its own arc.
+8. For narrative arcs: include in "updatedArcs" only those that progressed or are new this chapter. Reuse exact names. Give each part of a split group its own arc.
 9. Update the summary to reflect the story as of the current chapter.
 10. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 

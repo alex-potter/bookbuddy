@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectChapterRange } from '../chapter-range';
+import { shortTitle } from '../normalize-title';
 
 const long = 'word '.repeat(2000);
 const find = (...titles: string[]) => {
@@ -29,5 +30,12 @@ describe('detectChapterRange', () => {
   it('never leaves a book empty', () => {
     expect(find('~One', '~Two')).toEqual(['One', 'Two']);
     expect(detectChapterRange([])).toMatchObject({ start: 0, skip: [] });
+  });
+});
+
+describe('shortTitle', () => {
+  it('drops the number but never the whole title', () => {
+    expect(['Chapter 10: STRIDER', 'Chapter 1: A LONG-EXPECTED PARTY', '5. Rejoining', 'PROLOGUE', 'Chapter 4', 'Chapter Two - The Hunt', '1984'].map(shortTitle))
+      .toEqual(['Strider', 'A Long-Expected Party', 'Rejoining', 'Prologue', 'Chapter 4', 'The Hunt', '1984']);
   });
 });

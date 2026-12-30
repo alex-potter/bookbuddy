@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
+import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit';
 import { placesAround } from '@/lib/place-tree';
 import EntityPicker from '@/components/EntityPicker';
@@ -275,14 +276,15 @@ export default function CharacterMap({
   }, [person, frames, frameIndex]);
 
   const spots = arrange(cam);
-  const chapterName = (i: number) => chapterTitles[i] ?? `Chapter ${i + 1}`;
+  const chapterName = (i: number) => normalizeTitle(chapterTitles[i] ?? `Chapter ${i + 1}`);
+  const inChapter = (i: number) => `“${shortTitle(chapterTitles[i] ?? `Chapter ${i + 1}`)}”`;
   const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
 
   if (!frame || cast.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-ink-soft lg:pl-20">
         <p>Read a chapter to see where everyone is.</p>
-        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">I’ve read “{next.title}”</button>}
+        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">I’ve read “{shortTitle(next.title)}”</button>}
       </div>
     );
   }
@@ -387,7 +389,7 @@ export default function CharacterMap({
                 </p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && [
                   pathTo(whereabouts.node).slice(0, -1).reverse().slice(0, 2).map((n) => n.name).join(', '),
-                  whereabouts.seen === frame.index ? `since ch. ${whereabouts.since + 1}` : `last seen ch. ${whereabouts.seen + 1}`,
+                  whereabouts.seen === frame.index ? `since ${inChapter(whereabouts.since)}` : `last seen in ${inChapter(whereabouts.seen)}`,
                 ].filter(Boolean).join(' · ')}</p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && (() => {
                   const company = cast.filter((c) => c !== person && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
@@ -414,7 +416,7 @@ export default function CharacterMap({
             <>
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-soft">{next.count > 1 ? `${next.count} chapters to catch up, to` : 'Finished the next chapter?'}</p>
-                <p className="truncate text-[15px] font-semibold text-ink">{next.title}</p>
+                <p className="truncate text-[15px] font-semibold text-ink">{normalizeTitle(next.title)}</p>
               </div>
               <button onClick={onNext} disabled={busy} className="flex-shrink-0 rounded-full bg-rust px-4 text-[13px] font-semibold text-white disabled:opacity-50">
                 {busy ? 'Reading…' : next.count ? 'I’ve read it' : 'Show it'}
@@ -443,10 +445,10 @@ export default function CharacterMap({
         <div className="flex items-center gap-1 border-t border-border px-1">
           <button onClick={() => goTo(frameIndex - 1)} disabled={frameIndex === 0} aria-label="Previous chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">‹</button>
           <div className="min-w-0 flex-1 py-1">
-            <p className="truncate text-center text-xs text-ink-soft"><span className="font-medium text-ink">Chapter {frame.index + 1}</span> · {chapterName(frame.index)}</p>
+            <p className="truncate text-center text-xs font-medium text-ink">{chapterName(frame.index)}</p>
             <input
               type="range" min={0} max={Math.max(0, frames.length - 1)} value={Math.min(frameIndex, frames.length - 1)} disabled={frames.length < 2}
-              onChange={(e) => goTo(Number(e.target.value))} aria-label="Chapter" aria-valuetext={`Chapter ${frame.index + 1}, ${chapterName(frame.index)}`}
+              onChange={(e) => goTo(Number(e.target.value))} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
               className="chapter-slider block h-7 w-full"
               style={{ '--done': `${frames.length > 1 ? (Math.min(frameIndex, frames.length - 1) / (frames.length - 1)) * 100 : 100}%` } as CSSProperties}
             />

@@ -3,6 +3,7 @@
 import { Fragment, useRef, useState, useEffect, useCallback } from 'react';
 import { motion, useMotionValue, useTransform, animate, PanInfo } from 'framer-motion';
 import type { EbookChapter, Snapshot } from '@/types';
+import { normalizeTitle } from '@/lib/normalize-title';
 
 type SnapPoint = 'peek' | 'half' | 'full';
 
@@ -117,9 +118,9 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
           onClick={() => setSnap(snap === 'peek' ? 'half' : 'peek')}
         >
           <div className="min-w-0">
-            <p className="text-xs tabular-nums text-ink-dim">Ch {currentIndex + 1}</p>
+            <p className="text-xs text-ink-dim">Chapter</p>
             <p className="text-sm font-medium text-ink truncate">
-              {currentChapter?.title ?? `Chapter ${currentIndex + 1}`}
+              {normalizeTitle(currentChapter?.title ?? `Chapter ${currentIndex + 1}`)}
             </p>
           </div>
           <svg
