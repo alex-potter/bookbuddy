@@ -25,19 +25,21 @@ interface Props {
   dead?: boolean;
   /** Not certain they are here. */
   faint?: boolean;
+  /** Not in this chapter, so shown where they last were. */
+  away?: boolean;
   selected?: boolean;
   /** Number of others standing behind them. */
   extra?: number;
 }
 
-export default function Face({ name, size = 40, dead = false, faint = false, selected = false, extra }: Props) {
+export default function Face({ name, size = 40, dead = false, faint = false, away = false, selected = false, extra }: Props) {
   const color = useContext(FaceColors).get(name) ?? MINOR;
   return (
     <span
       aria-hidden
       className={`relative flex flex-shrink-0 select-none items-center justify-center rounded-full font-semibold text-white ${dead ? 'grayscale' : ''} ${selected ? 'ring-[3px] ring-rust ring-offset-2 ring-offset-paper' : ''}`}
       style={{
-        width: size, height: size, fontSize: size * 0.36, background: color, opacity: faint || dead ? 0.62 : 1,
+        width: size, height: size, fontSize: size * 0.36, background: color, opacity: away && !selected ? 0.45 : faint || dead ? 0.62 : 1,
         border: `2px ${faint ? 'dashed' : 'solid'} var(--paper-raised)`, boxShadow: '0 1px 2px rgb(0 0 0 / .25)',
       }}
     >

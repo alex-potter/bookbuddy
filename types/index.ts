@@ -49,6 +49,7 @@ export interface LocationInfo {
   parentQuote?: string;                  // words from the text showing it is inside the parent
   size?: PlaceSize;
   kind?: string;                         // what the text would call it: "inn", "moon", "ship"
+  placedByReader?: boolean;              // the reader chose the parent, so analysis leaves it alone
   moves?: boolean;                       // a ship, train or similar, whose parent changes as it travels
   description: string;                   // 1–2 sentence description of the place
   recentEvents?: string;                 // what happened at this location in the most recent chapter

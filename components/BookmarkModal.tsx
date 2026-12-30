@@ -11,12 +11,14 @@ interface Props {
   mode: 'import' | 'update';
   onSelect: (chapterIndex: number | null) => void;
   onClose: () => void;
+  /** For exploring a finished book. */
+  onShowAll?: () => void;
   visibleChapterOrders?: Set<number> | null;
 }
 
-export default function BookmarkModal({ chapters, currentBookmark, mode, onSelect, onClose, visibleChapterOrders }: Props) {
+export default function BookmarkModal({ chapters, currentBookmark, mode, onSelect, onClose, onShowAll, visibleChapterOrders }: Props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${mode === 'import' ? 'bg-paper' : 'bg-black/50'}`} onClick={mode === 'import' ? undefined : onClose}>
       <div
         className="bg-paper-raised border border-border rounded-2xl w-full max-w-md p-6 max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -54,6 +56,11 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
             <BookBuddyIcon className="w-5 h-5 flex-shrink-0 text-rust" />
             I haven&apos;t started yet
           </button>
+          {mode === 'import' && onShowAll && (
+            <button onClick={onShowAll} className="w-full rounded-lg px-3 py-3 text-left text-sm text-ink-soft">
+              I&apos;ve finished it. Show me everything
+            </button>
+          )}
 
           {(() => {
             const isOmnibus =
@@ -79,7 +86,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
                         : 'text-ink-soft hover:bg-paper-dark'
                     }`}
                   >
-                    <span className="text-ink-dim mr-1.5 tabular-nums tabular-nums text-xs">{i + 1}.</span>
+                    <span className="text-ink-dim mr-1.5 tabular-nums text-xs">{i + 1}.</span>
                     {normalizeTitle(ch.title)}
                   </button>
                 </Fragment>

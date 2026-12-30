@@ -59,6 +59,10 @@ Each location has a `size` (cosmos, world, region, settlement, district, site, r
 
 The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. `useMapCamera.ts` has the gestures and animation loop. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
 
+### Reading along
+
+Normal use is one new chapter at a time. `lib/next-chapter.ts` works out what the map offers next, `lib/chapter-range.ts` finds the story and leaves out forewords and appendices, and `analyzeTo` in `app/page.tsx` checks for duplicate people every 5 chapters. Everyone carries over from chapter to chapter, so use `Whereabouts.seen`, not presence in a snapshot, to tell who is in a chapter. Save edits through `lib/apply-edit.ts`: the reader may be looking at an earlier chapter.
+
 ### Entity reconciliation
 
 `lib/reconcile.ts` detects duplicate entities (exact match, substring, Levenshtein distance <= 2) and proposes merges/splits. Accepted edits propagate retroactively across all historical snapshots via `lib/propagate-edit.ts`.

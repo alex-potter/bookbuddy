@@ -272,7 +272,7 @@ export function setParentLocation(childName: string, parentName: string | undefi
   return (r) => {
     const locations = (r.locations ?? []).map((l) => {
       if (nameMatch(l.name, childName)) {
-        const updated = { ...l, parentLocation: parentName || undefined };
+        const updated: LocationInfo = { ...l, parentLocation: parentName || undefined, parentQuote: undefined, placedByReader: true };
         // Add/update "part of" relationship on child
         let rels = [...(updated.relationships ?? [])];
         rels = rels.filter((rel) => rel.relationship !== 'part of');

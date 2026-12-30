@@ -3,7 +3,7 @@ import type { BookDefinition, BookContainer, BookMeta, ParentArc, BookFilter } f
 /** Build a BookContainer from parsed EPUB data. Always returns a container, even for single-book EPUBs. */
 export function buildContainer(
   bookMeta: BookMeta,
-  detectRange: (chapters: Array<{ title: string; text: string }>) => { start: number; end: number },
+  detectRange: (chapters: Array<{ title: string; text: string }>) => { start: number; end: number; skip?: number[] },
   chapterTexts?: Map<number, { title: string; text: string }>,
   sourceEpub?: string,
 ): BookContainer {
@@ -28,7 +28,7 @@ export function buildContainer(
         const range = detectRange(chapterData);
         for (const ch of chapterData) {
           const relIdx = ch.order - chapterStart;
-          if (relIdx < range.start || relIdx > range.end) {
+          if (relIdx < range.start || relIdx > range.end || range.skip?.includes(relIdx)) {
             excludedChapters.push(ch.order);
           }
         }
@@ -69,7 +69,7 @@ export function buildContainer(
         const range = detectRange(bookChapterData);
         for (const ch of bookChapterData) {
           const relIdx = ch.order - chapterStart;
-          if (relIdx < range.start || relIdx > range.end) {
+          if (relIdx < range.start || relIdx > range.end || range.skip?.includes(relIdx)) {
             excludedChapters.push(ch.order);
           }
         }

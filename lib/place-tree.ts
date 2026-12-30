@@ -75,7 +75,7 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
  * be in Pall Mall, which must then be in London too.
  */
 export function placeInside(inner: LocationInfo, outer: LocationInfo, places: LocationInfo[], quote?: string): void {
-  if (!canContain(outer, inner, places)) return;
+  if (inner.placedByReader || !canContain(outer, inner, places)) return;
   const current = findPlace(places, inner.parentLocation);
   const put = (p: LocationInfo, into: LocationInfo) => { p.parentLocation = into.name; p.parentQuote = quote; };
 

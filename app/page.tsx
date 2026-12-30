@@ -8,6 +8,9 @@ import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames }
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
+import { detectChapterRange } from '@/lib/chapter-range';
+import { applyEdit } from '@/lib/apply-edit';
+import { nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
 import CharacterMap from '@/components/map/CharacterMap';
@@ -44,6 +47,9 @@ import NewCharacterCard from '@/components/cards/CharacterCard';
 import NewLocationCard from '@/components/cards/LocationCard';
 import ArcCard from '@/components/cards/ArcCard';
 import WorkshopScreen from '@/components/workshop/WorkshopScreen';
+
+/** Chapters between checks for duplicate people and places while reading along. Each check takes two requests. */
+const TIDY_EVERY = 5;
 
 type SortKey = 'importance' | 'name' | 'status';
 type MainTab = 'characters' | 'locations' | 'arcs' | 'map';
@@ -125,30 +131,6 @@ function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisRe
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
-
-const FRONT_MATTER_RE = /^\s*(acknowledgements?|acknowledgments?|foreword|fore\s*word|preface|dedication|about\s+the\s+author|author'?s?\s+note|note\s+(from|by)\s+the\s+author|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?|part\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|i{1,3}|iv|vi{0,3}|ix))\s*$/i;
-
-function isFrontMatter(ch: { title: string; text: string }): boolean {
-  return FRONT_MATTER_RE.test(ch.title) || ch.text.trim().length < 200;
-}
-
-const BACK_MATTER_RE = /^\s*(acknowledgements?|acknowledgments?|about\s+the\s+author|author'?s?\s+note|note\s+(from|by)\s+the\s+author|also\s+by|other\s+books|bibliography|glossary|appendix|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?)\s*$/i;
-
-function isBackMatter(ch: { title: string; text: string }): boolean {
-  return BACK_MATTER_RE.test(ch.title) || ch.text.trim().length < 200;
-}
-
-function detectChapterRange(chapters: Array<{ title: string; text: string }>): { start: number; end: number } {
-  let start = 0;
-  for (let i = 0; i < chapters.length; i++) {
-    if (!isFrontMatter(chapters[i])) { start = i; break; }
-  }
-  let end = chapters.length - 1;
-  for (let i = chapters.length - 1; i >= start; i--) {
-    if (!isBackMatter(chapters[i])) { end = i; break; }
-  }
-  return { start, end };
-}
 
 // Per-entity-type budget in characters for retrieveContext's sketch tier.
 // Conservative: 40k each × 3 entity types = 120k max if all tiers fill, but
@@ -886,15 +868,13 @@ export default function Home() {
     setResult(newResult);
     const cur = storedRef.current;
     if (cur) {
-      const snapshots = propagate
-        ? cur.snapshots.map((snap) => ({ ...snap, result: propagate(snap.result) }))
-        : cur.snapshots;
-      let updated: StoredBookState = { ...cur, result: newResult, snapshots };
+      let updated: StoredBookState = applyEdit(cur, viewingSnapshotIndex, newResult, propagate);
+      const latestArcs = updated.result.arcs ?? [];
 
       // Sync per-book parentArcs in container with arc edits (rename, delete, merge, split)
       if (updated.container) {
         const oldArcNamesS = new Set((cur.result.arcs ?? []).map((a) => a.name));
-        const newArcNamesS = new Set((newResult.arcs ?? []).map((a) => a.name));
+        const newArcNamesS = new Set((latestArcs).map((a) => a.name));
         const removedS = [...oldArcNamesS].filter((n) => !newArcNamesS.has(n));
         const addedS = [...newArcNamesS].filter((n) => !oldArcNamesS.has(n));
 
@@ -912,11 +892,11 @@ export default function Home() {
               children: pa.children.filter((c) => !removedS.includes(c)),
             }));
             if (addedS.length > 0 && removedS.length === 0) {
-              const newArcs = (newResult.arcs ?? []).filter((a) => addedS.includes(a.name));
+              const newArcs = (latestArcs).filter((a) => addedS.includes(a.name));
               for (const na of newArcs) {
                 const placed = bookParentArcs.find((pa) =>
                   pa.children.some((c) => {
-                    const existing = (newResult.arcs ?? []).find((a) => a.name === c);
+                    const existing = (latestArcs).find((a) => a.name === c);
                     return existing?.characters.some((ch) => na.characters.includes(ch));
                   })
                 );
@@ -939,7 +919,7 @@ export default function Home() {
         });
       }
     }
-  }, [book]);
+  }, [book, viewingSnapshotIndex]);
 
   // Keep bookRef in sync so the queue processor can read the active book without stale closures
   useEffect(() => { bookRef.current = book; }, [book]);
@@ -1026,7 +1006,7 @@ export default function Home() {
               : j));
             try {
               accumulated = await reconcileResult(title, author, accumulated, recentText);
-              snapshots = upsertSnapshot(snapshots, i, accumulated, undefined, APP_VERSION);
+              snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
               latestStored = { ...latestStored, result: accumulated, snapshots };
               persistState(title, author, latestStored);
               if (bookRef.current?.title === title && bookRef.current?.author === author) {
@@ -1046,7 +1026,8 @@ export default function Home() {
             : j));
           try {
             accumulated = await reconcileResult(title, author, accumulated, recentText);
-            snapshots = upsertSnapshot(snapshots, toIndex, accumulated, undefined, APP_VERSION);
+            const lastSnapshot = snapshots.find((s) => s.index === toIndex);
+            snapshots = upsertSnapshot(snapshots, toIndex, accumulated, lastSnapshot?.model, APP_VERSION, lastSnapshot?.events);
             latestStored = { ...latestStored, result: accumulated, snapshots };
             persistState(title, author, latestStored);
             if (bookRef.current?.title === title && bookRef.current?.author === author) {
@@ -1332,10 +1313,10 @@ export default function Home() {
     return false;
   }
 
-  const handleAnalyze = useCallback(async () => {
+  const analyzeTo = useCallback(async (lastChapter: number) => {
     if (!book || needsSetup) return;
 
-    if (!await providerReady(handleAnalyze)) return;
+    if (!await providerReady(() => analyzeTo(lastChapter))) return;
 
     analyzeCancelRef.current = false;
     setAnalyzing(true);
@@ -1346,7 +1327,7 @@ export default function Home() {
     const rangeEnd = chapterRange?.end ?? (book.chapters.length - 1);
     const lastAnalyzed = stored && stored.lastAnalyzedIndex >= 0 ? stored.lastAnalyzedIndex : -1;
     const startIndex = Math.max(lastAnalyzed + 1, rangeStart);
-    const endIndex = Math.min(currentIndex, rangeEnd);
+    const endIndex = Math.min(lastChapter, rangeEnd);
     const toAnalyze = analyzableIndices(startIndex, endIndex);
     const total = toAnalyze.length;
     if (total === 0) { setAnalyzing(false); setRebuildProgress(null); return; }
@@ -1373,6 +1354,23 @@ export default function Home() {
         setViewingSnapshotIndex(null);
       }
 
+      // Two entries can turn out to be one person ("Strider" is Aragorn). Whole books are checked as they
+      // go; someone reading along gets the same check every few chapters.
+      const analyzed = storedRef.current;
+      if (analyzed && accumulated && !analyzeCancelRef.current && Math.floor(snapshots.length / TIDY_EVERY) > Math.floor((snapshots.length - toAnalyze.length) / TIDY_EVERY)) {
+        setRebuildProgress({ current: total, total, chapterTitle: 'Checking for duplicates…' });
+        try {
+          const last = analyzed.lastAnalyzedIndex;
+          const tidied = await reconcileResult(book.title, book.author, accumulated, book.chapters[last]?.text);
+          const previous = analyzed.snapshots.find((s) => s.index === last);
+          storedRef.current = { ...analyzed, result: tidied, snapshots: upsertSnapshot(analyzed.snapshots, last, tidied, previous?.model, APP_VERSION, previous?.events) };
+          persistState(book.title, book.author, storedRef.current);
+          setResult(tidied);
+        } catch (err) {
+          console.warn('[analyze] Duplicate check failed, continuing:', err);
+        }
+      }
+
       // Generate parent arcs if all chapters in range are now analyzed
       const rEnd = chapterRange?.end ?? (book.chapters.length - 1);
       const withParents = await maybeGenerateParentArcs(storedRef.current!, book.title, book.author, rEnd, analyzeCancelRef.current);
@@ -1385,7 +1383,9 @@ export default function Home() {
       setRebuildProgress(null);
       analyzeCancelRef.current = false;
     }
-  }, [book, currentIndex, visibleChapterOrders, chapterRange, needsSetup]);
+  }, [book, visibleChapterOrders, chapterRange, needsSetup]);
+
+  const handleAnalyze = () => analyzeTo(currentIndex);
 
   const handleRebuild = useCallback(async () => {
     if (!book) return;
@@ -1843,11 +1843,24 @@ export default function Home() {
     stored?.readingBookmark != null ? { chapterIndex: stored.readingBookmark } : undefined
   );
 
-  const isBeyondBookmark = stored?.readingBookmark != null && currentIndex > effectiveBookmark;
+  const isBeyondBookmark = stored?.readingBookmark != null && currentIndex > stored.readingBookmark;
   const showSpoilerBanner = isBeyondBookmark && spoilerDismissedIndex !== currentIndex;
 
   // The map fills the screen and has its own chapter control.
   const showMap = tab === 'map' && !!result && hasStoredState;
+  const next = stored && hasStoredState && !needsSetup ? nextStep({
+    lastAnalyzed: stored.lastAnalyzedIndex,
+    bookmark: stored.readingBookmark,
+    chapters: book.chapters.flatMap((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i)) && (!chapterRange || (i >= chapterRange.start && i <= chapterRange.end)) ? [i] : []),
+    readable: (i) => !!book.chapters[i].text,
+  }) : null;
+  function addNext() {
+    if (!next) return;
+    if (stored?.readingBookmark != null) handleSetBookmark(next.target);
+    if (next.toAnalyze) void analyzeTo(next.target);
+    else handleChapterChange(next.target);
+    if (next.toAnalyze) setCurrentIndex(next.target);
+  }
   const colors = faceColors(castOf(visibleSnapshots.filter((s) => s.index <= currentChapterIndex)));
 
   return (
@@ -1871,7 +1884,15 @@ export default function Home() {
             handleSetBookmark(index);
             setShowBookmarkModal(false);
           }}
-          onClose={() => setShowBookmarkModal(false)}
+          onClose={() => {
+            // Closing without an answer must not reveal the whole book.
+            if (bookmarkModalMode === 'import' && storedRef.current?.readingBookmark == null) handleSetBookmark(0);
+            setShowBookmarkModal(false);
+          }}
+          onShowAll={() => {
+            handleSetBookmark(storedRef.current?.lastAnalyzedIndex ?? null);
+            setShowBookmarkModal(false);
+          }}
           visibleChapterOrders={visibleChapterOrders}
         />
       )}
@@ -2017,6 +2038,12 @@ export default function Home() {
 
         {/* Setup prompt */}
         {/* Progress indicator */}
+        {analyzeError && !busy && (
+          <div role="alert" className="mb-3 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-1 pl-3 text-[13px] text-danger">
+            <p className="min-w-0 flex-1 py-1">{analyzeError}</p>
+            <button onClick={() => setAnalyzeError(null)} aria-label="Dismiss" className="h-11 w-11 flex-shrink-0">✕</button>
+          </div>
+        )}
         {incomingUrl && (analyzing || rebuilding) && (
           <p className="mb-3 text-[13px] text-ink-soft">Your new book will open when this finishes.</p>
         )}
@@ -2121,6 +2148,9 @@ export default function Home() {
           currentResult={result}
           onResultEdit={applyResultEdit}
           onSearch={() => setShowSearch(true)}
+          next={next && { title: book.chapters[next.target].title, count: next.toAnalyze }}
+          onNext={addNext}
+          busy={busy}
         />
       )}
 

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
-import type { SnapshotTransform } from '@/lib/propagate-edit';
+import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit';
+import { placesAround } from '@/lib/place-tree';
+import EntityPicker from '@/components/EntityPicker';
 import { buildCharacterMap, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
@@ -21,6 +23,10 @@ interface Props {
   currentResult?: AnalysisResult;
   onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   onSearch?: () => void;
+  /** What the reader can add after the last chapter shown. `count` chapters need analyzing; 0 = none do. */
+  next?: { title: string; count: number } | null;
+  onNext?: () => void;
+  busy?: boolean;
 }
 
 type Selection = { type: 'character'; name: string } | { type: 'place'; id: string } | null;
@@ -30,6 +36,7 @@ type Details = { type: 'character' | 'location' | 'arc'; name: string } | null;
 const OPEN_W = 120;
 const OPEN_H = 150;
 const FACE = 36;
+const NOWHERE = 'Not inside anything';
 /** Corners in pixels: soft for whole worlds, square for rooms. */
 const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, settlement: 12, district: 9, site: 6, room: 3 };
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
@@ -61,7 +68,7 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, next, onNext, busy,
 }: Props) {
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const [aspect, setAspect] = useState(PORTRAIT);
@@ -91,6 +98,8 @@ export default function CharacterMap({
 
   const [selected, setSelected] = useState<Selection>(null);
   const [details, setDetails] = useState<Details>(null);
+  const [moving, setMoving] = useState<MapNode | null>(null);
+  const atEnd = frameIndex >= frames.length - 1;
 
   // ── What to draw ───────────────────────────────────────────────────────────
   const kids = useCallback((n: MapNode) => n.children.filter((c) => frame?.visible.has(c.id)), [frame]);
@@ -173,7 +182,10 @@ export default function CharacterMap({
   /** Frame the smallest place that has everyone in it, to start where the story is. */
   const overview = useCallback((instant = false) => {
     if (!frame || !size.w) return;
-    const paths = [...frame.where.values()].map((w) => pathTo(w.node)).filter((path) => isPlaced(path[0]));
+    // People in this chapter come first; a scattered cast would otherwise always mean the whole world.
+    const placed = [...frame.where.values()].filter((w) => isPlaced(pathTo(w.node)[0]));
+    const here = placed.filter((w) => w.seen === frame.index);
+    const paths = (here.length ? here : placed).map((w) => pathTo(w.node));
     let top = root;
     for (let i = 0; paths.length && paths.every((path) => path[i] && path[i] === paths[0][i]); i++) top = paths[0][i];
     if (top !== root && !kids(top).length && top.parent) top = top.parent;
@@ -267,7 +279,12 @@ export default function CharacterMap({
   const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
 
   if (!frame || cast.length === 0) {
-    return <div className="flex flex-1 items-center justify-center p-8 text-center font-serif text-ink-soft lg:pl-20">Read a chapter to see where everyone is.</div>;
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-ink-soft lg:pl-20">
+        <p>Read a chapter to see where everyone is.</p>
+        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">I’ve read “{next.title}”</button>}
+      </div>
+    );
   }
 
   const railOrder = [...cast].filter((c) => frame.status.has(c.name));
@@ -333,7 +350,7 @@ export default function CharacterMap({
             const at = frame.where.get(c.name);
             return (
               <div key={c.name} className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: s.alpha, zIndex: person === c ? 2 : 1 }}>
-                <Face name={c.name} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={person === c} extra={spots.get(c.name)?.extra} />
+                <Face name={c.name} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} away={at?.seen !== frame.index} selected={person === c} extra={spots.get(c.name)?.extra} />
               </div>
             );
           })}
@@ -365,12 +382,12 @@ export default function CharacterMap({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] text-ink">
                   <span className="font-semibold">{person.name}</span>
-                  <span className="text-ink-soft">{whereabouts ? (whereabouts.certain ? ' is in ' : ' was last in ') : ''}</span>
+                  <span className="text-ink-soft">{whereabouts ? (whereabouts.certain && whereabouts.seen === frame.index ? ' is in ' : ' was last in ') : ''}</span>
                   {whereabouts ? <span className="font-semibold">{whereabouts.node.name}</span> : <span className="text-ink-soft"> · whereabouts unknown</span>}
                 </p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && [
                   pathTo(whereabouts.node).slice(0, -1).reverse().slice(0, 2).map((n) => n.name).join(', '),
-                  `since ch. ${whereabouts.since + 1}`,
+                  whereabouts.seen === frame.index ? `since ch. ${whereabouts.since + 1}` : `last seen ch. ${whereabouts.seen + 1}`,
                 ].filter(Boolean).join(' · ')}</p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && (() => {
                   const company = cast.filter((c) => c !== person && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
@@ -387,8 +404,21 @@ export default function CharacterMap({
                 <p className="truncate text-xs text-ink-soft">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || 'Nobody here now'}</p>
               </div>
               {currentResult?.locations?.some((l) => l.name === place.name) && (
-                <button onClick={() => setDetails({ type: 'location', name: place.name })} className="min-h-10 flex-shrink-0 rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
+                <span className="flex flex-shrink-0 gap-1.5">
+                  {onResultEdit && <button onClick={() => setMoving(place)} className="rounded-full border border-border px-3.5 text-xs text-ink-soft">Move</button>}
+                  <button onClick={() => setDetails({ type: 'location', name: place.name })} className="rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
+                </span>
               )}
+            </>
+          ) : next && onNext && atEnd ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-ink-soft">{next.count > 1 ? `${next.count} chapters to catch up, to` : 'Finished the next chapter?'}</p>
+                <p className="truncate text-[15px] font-semibold text-ink">{next.title}</p>
+              </div>
+              <button onClick={onNext} disabled={busy} className="flex-shrink-0 rounded-full bg-rust px-4 text-[13px] font-semibold text-white disabled:opacity-50">
+                {busy ? 'Reading…' : next.count ? 'I’ve read it' : 'Show it'}
+              </button>
             </>
           ) : (
             <p className="text-sm text-ink-soft">Tap someone to find and follow them.</p>
@@ -401,7 +431,7 @@ export default function CharacterMap({
             return (
               <li key={c.name} className="flex-shrink-0">
                 <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
-                  <Face name={c.name} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={false} />
+                  <Face name={c.name} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} away={at?.seen !== frame.index} />
                   <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{firstName(c.name)}</span>
                   <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.name : 'Unknown'}</span>
                 </button>
@@ -421,10 +451,32 @@ export default function CharacterMap({
               style={{ '--done': `${frames.length > 1 ? (Math.min(frameIndex, frames.length - 1) / (frames.length - 1)) * 100 : 100}%` } as CSSProperties}
             />
           </div>
-          <button onClick={() => goTo(frameIndex + 1)} disabled={frameIndex >= frames.length - 1} aria-label="Next chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
+          {atEnd && next && onNext && selected ? (
+            <button onClick={() => setSelected(null)} aria-label="Add the next chapter" className="h-11 w-11 flex-shrink-0 text-xl font-semibold text-rust">+</button>
+          ) : (
+            <button onClick={() => goTo(frameIndex + 1)} disabled={atEnd} aria-label="Next chapter" className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
+          )}
         </div>
       </div>
 
+      {moving && currentResult && onResultEdit && (
+        <EntityPicker
+          label={`Where is ${moving.name}?`}
+          items={[
+            { name: NOWHERE, description: 'It stands on its own, or the book hasn’t said' },
+            ...(currentResult.locations ?? [])
+              .filter((l) => l.name !== moving.name && !placesAround(l, currentResult.locations ?? []).some((p) => p.name === moving.name))
+              .map((l) => ({ name: l.name, aliases: l.aliases, description: l.parentLocation ? `in ${l.parentLocation}` : l.kind })),
+          ]}
+          onSelect={(name) => {
+            const move = setParentLocation(moving.name, name === NOWHERE ? undefined : name);
+            onResultEdit(move(currentResult), move);
+            setMoving(null);
+            setSelected(null);
+          }}
+          onClose={() => setMoving(null)}
+        />
+      )}
       {details?.type === 'character' && (() => {
         const c = characters.find((x) => x.name === details.name) ?? cast.find((x) => x.name === details.name);
         return c && <CharacterModal character={c} snapshots={allowed} chapterTitles={chapterTitles} currentResult={currentResult} onResultEdit={onResultEdit} currentChapterIndex={lastChapter} onClose={() => setDetails(null)} onEntityClick={(type, name) => setDetails({ type, name })} />;

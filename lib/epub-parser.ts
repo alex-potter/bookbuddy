@@ -2,6 +2,19 @@ import type { EbookChapter, ParsedEbook } from '@/types';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
+  try {
+    return await readEpub(file);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    // JSZip's own wording for broken archives means nothing to a reader.
+    if (/zip|signature|compress|corrupt|crc|unexpected end|end of data/i.test(message)) {
+      throw new Error('This EPUB is damaged, so parts of it can’t be read. Try downloading or copying it again.');
+    }
+    throw err;
+  }
+}
+
+async function readEpub(file: File): Promise<ParsedEbook> {
   const JSZip = (await import('jszip')).default;
   const buffer = await file.arrayBuffer();
   const zip = await JSZip.loadAsync(buffer);
@@ -68,7 +81,7 @@ export async function parseEpub(file: File): Promise<ParsedEbook> {
     // 1. NCX/nav label (most reliable — editor-provided)
     // 2. First h1-h3 heading in the HTML
     // 3. Extended heading scan (h4-h6, bold paragraphs, title-classed elements)
-    // 4. "Part N" fallback
+    // 4. "Section N" fallback. Not "Part N", which looks like the start of a new book.
     const basename = href.split('/').pop()!;
     const ncxTitle = ncxTitleMap.get(basename) ?? ncxTitleMap.get(href);
     let chapterTitle: string;
@@ -81,7 +94,7 @@ export async function parseEpub(file: File): Promise<ParsedEbook> {
         chapterTitle = rawTitle.trim();
       } else {
         const extended = extractExtendedHeading(html);
-        chapterTitle = extended || `Part ${order + 1}`;
+        chapterTitle = extended || `Section ${order + 1}`;
       }
     }
 

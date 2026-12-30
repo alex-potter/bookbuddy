@@ -67,10 +67,11 @@ function build(): Snapshot[] {
   const known = new Set<string>();
   const at = new Map<string, string>();
   const dead = new Set<string>();
+  const lastSeen = new Map<string, string>();
   let ship = 'Ondry docks';
   return CHAPTERS.map((ch, index) => {
     ch.reveals.forEach((p) => known.add(p));
-    Object.entries(ch.moves).forEach(([who, place]) => at.set(who, place));
+    Object.entries(ch.moves).forEach(([who, place]) => { at.set(who, place); lastSeen.set(who, ch.title); });
     if (ch.ship) ship = ch.ship;
     if (ch.dead) dead.add(ch.dead);
     const locations: LocationInfo[] = PLACES.filter(([name]) => known.has(name)).map(([name, size, kind, parent, moves]) => {
@@ -78,7 +79,7 @@ function build(): Snapshot[] {
       return { name, size, kind, description: `A ${kind}.`, ...(moves && { moves }), ...(inside && known.has(inside) && { parentLocation: inside }) };
     });
     const characters: Character[] = CAST.filter(([name]) => at.has(name)).map(([name, importance, description]) => ({
-      name, importance, description, aliases: [], relationships: [], recentEvents: ch.summary, lastSeen: ch.title,
+      name, importance, description, aliases: [], relationships: [], recentEvents: ch.summary, lastSeen: lastSeen.get(name)!,
       status: dead.has(name) ? 'dead' : 'alive', currentLocation: at.get(name)!,
     }));
     const result: AnalysisResult = { characters, locations, arcs: [], summary: ch.summary };

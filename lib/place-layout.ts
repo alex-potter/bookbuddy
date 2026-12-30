@@ -32,6 +32,8 @@ export interface Whereabouts {
   since: number;
   /** False when this chapter doesn't say where they are, so this is where they last were. */
   certain: boolean;
+  /** Last chapter they appeared in. */
+  seen: number;
 }
 
 export interface MapFrame {
@@ -214,8 +216,11 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): Cha
 
   const frames: MapFrame[] = [];
   let before = new Map<string, Whereabouts>();
-  for (const { index, result } of sorted) {
+  let lastSeen = new Map<string, string>();
+  for (const { index, result, events } of sorted) {
     const then = result.locations ?? [];
+    const appearing = events?.length ? new Set(events.flatMap((e) => e.characters.map(key))) : null;
+    const seenNow = new Map<string, string>();
     const visible = new Set<string>(['']);
     const show = (n: MapNode | null) => { for (; n; n = n.parent) visible.add(n.id); };
     for (const p of then) if (isRealPlace(p.name)) show(nodeFor(current(p.name, then), then));
@@ -229,12 +234,18 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): Cha
       status.set(now.name, c.status);
       const last = before.get(now.name);
       const at = c.currentLocation?.trim();
+      seenNow.set(now.name, c.lastSeen ?? '');
+      // Everyone carries over from chapter to chapter, so being listed doesn't mean being there.
+      const present = !last || (appearing
+        ? [c.name, ...(c.aliases ?? [])].some((n) => appearing.has(key(n)))
+        : (c.lastSeen ?? '') !== (lastSeen.get(now.name) ?? ''));
+      const seen = present ? index : last.seen;
       if (isRealPlace(at)) {
         const node = nodeFor(current(at, then), then);
-        where.set(now.name, { node, since: last?.node === node ? last.since : index, certain: true });
+        where.set(now.name, { node, since: last?.node === node ? last.since : index, certain: true, seen });
       } else if (last) {
         // Still aboard, if they were last seen on something that has moved since.
-        where.set(now.name, { ...last, node: nodeFor(last.node.place, then), certain: false });
+        where.set(now.name, { ...last, node: nodeFor(last.node.place, then), certain: false, seen });
       }
     }
     const counts = new Map<MapNode, number>();
@@ -245,6 +256,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): Cha
     for (const [node, n] of counts) node.crowd = Math.max(node.crowd, n);
     frames.push({ index, visible, where, status });
     before = where;
+    lastSeen = seenNow;
   }
 
   weigh(root);

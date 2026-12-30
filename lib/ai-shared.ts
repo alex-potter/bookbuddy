@@ -38,13 +38,13 @@ NAME FIELD RULES (critical):
 Your output must be valid JSON and nothing else.`;
 
 const PLACE_RULES = `PLACE RULES:
-- List each place where someone is, sleeps, hides or meets someone, and the bigger places the text says it is in. Skip places only mentioned in passing.
-- "name": the proper name alone. If it has none, start with its owner or building: "Anna's cottage", "Red Lion kitchen". Never just "house" or "kitchen".
+- List each place where someone is, and the bigger places the text says it is in. Skip places only mentioned in passing.
+- "name": the proper name alone. If it has none, start with its owner or building: "Anna's cottage", "Red Lion kitchen". Never just "kitchen".
 - "size": cosmos (galaxy, solar system), world (planet, moon, separate realm), region (country, island, sea, forest), settlement (city, village), district (neighborhood, street), site (building, ship, cave, field), room (room, deck, cell).
-- "parentLocation": a room is in its building, a building in its street or town, a town in its country. Use only what the text says, even for real places. Leave it out rather than guess.
-- List a known place again if this text places one marked "not placed", or if it moved: a ship that sailed, or anything carried off, gets the parent it has when the text ends.
+- "parentLocation": a room is in its building, a building in its street or town, a town in its country. Only if the text says so, even for real places.
+- List a known place again if this text places one marked "not placed", or if it moved: a ship that sailed, or anything carried off, gets its parent when the text ends.
 - "relationships": only where neither place is inside the other and the text states it. Never work out compass directions.
-- A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words such as "on the way to".`;
+- A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words like "on the way to". Being talked about doesn't move anyone.`;
 
 export const SCHEMA = `{
   "characters": [
@@ -236,7 +236,7 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 5. When returning an existing character, use their EXACT NAME from KNOWN CHARACTERS or ALSO TRACKED. Do NOT use a shortened form.
 6. ONLY include characters whose name or alias literally appears in the new chapter text. Do NOT hallucinate characters.
 7. For any location appearing in this chapter: include it in "updatedLocations", following the PLACE RULES below.
-8. For narrative arcs: include in "updatedArcs" only those that progressed, changed status, or are new this chapter.
+8. For narrative arcs: include in "updatedArcs" only those that progressed, changed status, or are new this chapter. Reuse exact names. Give each part of a split group its own arc.
 9. Update the summary to reflect the story as of the current chapter.
 10. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 

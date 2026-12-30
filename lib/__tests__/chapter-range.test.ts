@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { detectChapterRange } from '../chapter-range';
+
+const long = 'word '.repeat(2000);
+const find = (...titles: string[]) => {
+  const sections = titles.map((t) => ({ title: t.replace(/^~/, ''), text: t.startsWith('~') ? 'short' : long }));
+  const { start, end, skip } = detectChapterRange(sections);
+  return sections.flatMap((s, i) => (i >= start && i <= end && !skip.includes(i) ? [s.title] : []));
+};
+
+describe('detectChapterRange', () => {
+  it('uses numbered chapters, keeping a prologue and epilogue and skipping title pages', () => {
+    expect(find('NOTE ON THE TEXT', 'FOREWORD TO THE SECOND EDITION', 'PROLOGUE', '~BOOK ONE', 'Chapter 1: A Party', 'Chapter 2: The Past', '~BOOK TWO', 'Chapter 1: Meetings', 'Epilogue', 'APPENDIX A: ANNALS', 'Works by the Author', 'Section 83'))
+      .toEqual(['PROLOGUE', 'Chapter 1: A Party', 'Chapter 2: The Past', 'Chapter 1: Meetings', 'Epilogue']);
+  });
+
+  it('keeps unnumbered chapters that sit between numbered ones', () => {
+    expect(find('Chapter One', 'Interlude', 'Chapter Two', 'Chapter Three')).toHaveLength(4);
+  });
+
+  it('trims known front and back matter when chapters only have names', () => {
+    expect(find('~Cover', 'Preface', 'The Shadow', 'The Hunt', 'Appendix B', 'About the Author')).toEqual(['The Shadow', 'The Hunt']);
+  });
+
+  it('does not let a few numbers hide most of the book', () => {
+    expect(find('The Shadow', 'The Hunt', 'Iffish', 'The Open Sea', 'The Tombs', 'The Ring', 'The Voyage', 'Chapter 1', 'Chapter 2', 'Chapter 3')).toHaveLength(10);
+  });
+
+  it('never leaves a book empty', () => {
+    expect(find('~One', '~Two')).toEqual(['One', 'Two']);
+    expect(detectChapterRange([])).toMatchObject({ start: 0, skip: [] });
+  });
+});

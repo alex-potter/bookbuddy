@@ -1,0 +1,38 @@
+/** Finds the story in an EPUB, leaving out forewords, appendices, title pages and the like. */
+
+interface Section { title: string; text: string }
+
+// A title page or part heading, not worth a request to the AI.
+const SHORT = 500;
+const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*([.:)—–-]|$))/i;
+const OPENING = /^\s*(prologue|prelude)\b/i;
+const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
+const FRONT = /^\s*(acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
+const BACK = /^\s*(acknowledge?ments?|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by)|also\s+by|(books|works|other\s+books)\b|bibliography|glossary|index\b|appendix|appendices|afterword|bonus|excerpt|preview|sneak\s+peek|reading\s+group|book\s+club|discussion\s+questions?|copyright|maps?\b|section\s+\d+\s*$)/i;
+
+const isShort = (s: Section) => s.text.trim().length < SHORT;
+
+/** First and last story section, and the ones between them to skip. All count from 0. */
+export function detectChapterRange(sections: Section[]): { start: number; end: number; skip: number[] } {
+  const numbered = sections.flatMap((s, i) => (NUMBERED.test(s.title) && !isShort(s) ? [i] : []));
+  const length = (from: number, to: number) => sections.slice(from, to + 1).reduce((n, s) => n + s.text.length, 0);
+  let start = 0;
+  let end = sections.length - 1;
+
+  const [first, last] = [numbered[0], numbered[numbered.length - 1]];
+  if (numbered.length >= 3 && length(first, last) >= 0.5 * length(0, end)) {
+    // The book numbers its chapters, so trust that.
+    start = first;
+    end = last;
+    for (let i = first - 1; i >= 0; i--) if (OPENING.test(sections[i].title)) start = i;
+    for (let i = last + 1; i < sections.length; i++) if (CLOSING.test(sections[i].title)) end = i;
+  } else {
+    while (start < end && (FRONT.test(sections[start].title) || isShort(sections[start]))) start++;
+    while (end > start && (BACK.test(sections[end].title) || isShort(sections[end]))) end--;
+    if (start === end && isShort(sections[start] ?? { title: '', text: '' })) { start = 0; end = sections.length - 1; }
+  }
+
+  const skip: number[] = [];
+  for (let i = start + 1; i < end; i++) if (isShort(sections[i]) && !NUMBERED.test(sections[i].title)) skip.push(i);
+  return { start, end, skip };
+}
