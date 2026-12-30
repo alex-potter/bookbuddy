@@ -17,7 +17,7 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -381,9 +381,11 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 }
 
 /** Clean up names and drop characters and locations that the chunk's text never mentions. */
-function groundInText(delta: ChapterDelta, text: string, known: LocationInfo[]): ChapterDelta {
-  const { places, renamed } = nameRooms(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text));
-  const people = validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated;
+function groundInText(delta: ChapterDelta, title: string, text: string, known: LocationInfo[]): ChapterDelta {
+  const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
+  const { places, renamed } = nameRooms(listed);
+  const people = validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated
+    .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
   return { ...delta, updatedCharacters, updatedLocations: addWhereabouts(addParents(places, known), known, updatedCharacters, text) };
 }
@@ -427,7 +429,7 @@ export async function analyzeChapterClient(
 
   let accumulated = previousResult && clearStops(previousResult);
   const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
-    const grounded = groundInText(delta, chunk.text, base.locations ?? []);
+    const grounded = groundInText(delta, chapter.title, chunk.text, base.locations ?? []);
     const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
     grounded.updatedCharacters = updated;
     const characters = updated.filter((c) => !talkedAbout.has(c.name));
@@ -473,7 +475,7 @@ export async function analyzeChapterClient(
     }
 
     // Now and then a model lists one or two people and stops. Ask once more, just for the rest.
-    const grounded = groundInText(delta, chunk.text, known.locations ?? []);
+    const grounded = groundInText(delta, chapter.title, chunk.text, known.locations ?? []);
     const soFar = mergeDelta(known, grounded);
     const missing = missingPeople(chunk.text, grounded.updatedCharacters ?? [], known.characters, soFar.locations);
     if (missing.length) {

@@ -272,3 +272,19 @@ export function addWhereabouts(places: LocationInfo[], known: LocationInfo[], pe
   }
   return result;
 }
+
+/**
+ * Models sometimes take a chapter's title for a place: "5 Winternight". Only numbered ones
+ * are certain to be a mistake, since many chapters are named after a real place. Returns the
+ * place around each one, for the people in it.
+ */
+export function dropTitles(places: LocationInfo[], title: string): { places: LocationInfo[]; around: Map<string, string | undefined> } {
+  const around = new Map<string, string | undefined>();
+  if (/^\s*(\d|chapter\b)/i.test(title)) around.set(key(title), places.find((p) => key(p.name) === key(title))?.parentLocation);
+  if (!around.size) return { places, around };
+  return {
+    places: places.filter((p) => !around.has(key(p.name)))
+      .map((p) => (p.parentLocation && around.has(key(p.parentLocation)) ? { ...p, parentLocation: around.get(key(p.parentLocation)) } : p)),
+    around,
+  };
+}

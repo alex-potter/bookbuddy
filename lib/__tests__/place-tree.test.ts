@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { addParents, addWhereabouts, checkPlaces, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
+import { addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -102,6 +102,15 @@ describe('checkPlaces with an unnamed parent', () => {
     expect(parent('the old stone mill')).toBe('the old stone mill');
     expect(parent('the woods')).toBe('the woods');
   });
+});
+
+it('drops a numbered chapter title listed as a place, but not a place the chapter is named after', () => {
+  const places = [place("Emond's Field"), place('5 Winternight', 'site', "Emond's Field"), place('barn', 'site', '5 Winternight')];
+  const { places: left, around } = dropTitles(places, '5 Winternight');
+  expect(left.map((p) => [p.name, p.parentLocation])).toEqual([["Emond's Field", undefined], ['barn', "Emond's Field"]]);
+  expect(around.get('5 winternight')).toBe("Emond's Field");
+  expect(dropTitles([], '5 Winternight').around.has('5 winternight')).toBe(true); // someone may still be said to be there
+  expect(dropTitles([place('Rivendell')], 'Rivendell').places).toHaveLength(1);
 });
 
 describe('checkPlaces', () => {
