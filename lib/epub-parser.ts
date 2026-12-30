@@ -1,5 +1,5 @@
 import type { EbookChapter, ParsedEbook } from '@/types';
-import { countWords, openingTitle, splitFile, tidySections, type Section, type TocEntry } from './epub-sections';
+import { countWords, openingTitle, splitFile, tidySections, withName, type Section, type TocEntry } from './epub-sections';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
@@ -72,7 +72,7 @@ async function readEpub(file: File): Promise<ParsedEbook> {
       const decoded = decodeURIComponent(path);
       const entry = zip.file(path) || zip.file(decoded);
       if (entry) {
-        html = await entry.async('text');
+        html = (await entry.async('text')).replace(/\r\n?/g, '\n');
         break;
       }
     }
@@ -103,7 +103,7 @@ async function readEpub(file: File): Promise<ParsedEbook> {
 
   const chapters = tidySections(sections).map((s, order) => {
     // Not "Part N", which looks like the start of a new book.
-    const title = s.title ?? `Section ${order + 1}`;
+    const title = s.title ? withName(s.title, s.text) : `Section ${order + 1}`;
     return {
       id: s.id, title, text: s.text, order,
       preview: extractPreview(s.text),

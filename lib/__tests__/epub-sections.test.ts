@@ -133,4 +133,16 @@ describe('chapters from an EPUB', () => {
     expect(chapters.filter((c) => c.bookIndex === 2).map((c) => c.title)).toEqual(['three: 1', 'three: 2', 'three: 3', 'three: 4']);
     expect(chapters.every((c) => c.text.startsWith(['one', 'two', 'three'][c.bookIndex!]))).toBe(true);
   });
+
+  it('names a numbered chapter after whoever it follows, but not after a poem', async () => {
+    const story = `<p>${'The station spun slowly around them. '.repeat(400)}</p>`;
+    const chapters = await book([
+      { name: 'a', html: `<p>Chapter One</p><p>Holden</p>${story}` },
+      { name: 'b', html: `<p>Chapter Two</p><p>The old stones of this road</p><p>have rung with iron</p>${story}` },
+      { name: 'c', html: `<p>Chapter Three</p>${story}` },
+    ], [['Chapter 1', 'a.html'], ['Chapter 2', 'b.html'], ['Chapter 3', 'c.html']]);
+    expect(titles(chapters)[0]).toMatch(/^Chapter (One|1): Holden$/);
+    expect(titles(chapters)[1]).toMatch(/^Chapter (Two|2)$/);
+    expect(titles(chapters)[2]).toMatch(/^Chapter (Three|3)$/);
+  });
 });

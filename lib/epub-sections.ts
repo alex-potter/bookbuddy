@@ -71,8 +71,10 @@ export function openingTitle(html: string): string | undefined {
   const body = html.replace(/^[\s\S]*?<body[^>]*>/i, '').slice(0, 6000);
   const blocks = body.split(/<\/(?:p|div|h[1-6]|blockquote|li)>/i).map((b) => plain(b.replace(/<br\b[^>]*>/gi, ' '))).filter(Boolean).slice(0, 5);
   const isTitle = (t: string | undefined) => !!t && t.length <= 80 && !/[.!?,;:]["”’']?$/.test(t);
-  let [first, second] = blocks;
-  if (/^chapter$/i.test(first ?? '') && BARE_NUMBER.test(second ?? '')) [first, second] = [`${first} ${second}`, blocks[2]];
+  let [first, second, third] = blocks;
+  if (/^chapter$/i.test(first ?? '') && BARE_NUMBER.test(second ?? '')) [first, second, third] = [`${first} ${second}`, blocks[2], blocks[3]];
+  // Two short lines in a row are a poem at the head of the chapter.
+  const isNamed = isTitle(second) && !(third && third.length < 60 && !/[.!?]["”’']?$/.test(third));
   if (!first || first.length > 80) return undefined;
   if (!CHAPTER.test(first)) {
     // Just a name in bold over the text: "Embers Falling on Dry Grass".
@@ -80,7 +82,20 @@ export function openingTitle(html: string): string | undefined {
     return isTitle(first) && (second?.length ?? 0) > 120 && /<(b|strong)\b|class="[^"]*(bold|title|head)/i.test(markup) ? first : undefined;
   }
   const named = first.replace(/^(chapter)\s+(\S+)$/i, (_, word: string, n: string) => `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${n}`);
-  return named !== first || /^(prologue|epilogue|chapter\s+\S+)$/i.test(first) ? (isTitle(second) ? `${named}: ${second}` : named) : first;
+  return named !== first || /^(prologue|epilogue|chapter\s+\S+)$/i.test(first) ? (isNamed ? `${named}: ${second}` : named) : first;
+}
+
+/**
+ * Add the chapter's own name to a title that is only a number, from the lines above the
+ * story: "Chapter 1" becomes "Chapter 1: Holden". Verse there is an epigraph, not a name.
+ */
+export function withName(title: string, text: string): string {
+  if (!/^\s*(chapter\s+\S+|prologue|epilogue|interlude)\s*$/i.test(title)) return title;
+  const lines = text.slice(0, 3000).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6);
+  const at = lines.findIndex((l) => l.length < 40 && (CHAPTER.test(l) || /^interlude\b/i.test(l)));
+  const [name, story] = [lines[at + 1], lines[at + 2]];
+  const isName = at >= 0 && name && name.length <= 60 && /^\p{Lu}/u.test(name) && !/[.!?,;:]["”’']?$/.test(name) && (story?.length ?? 0) > 100;
+  return isName ? `${title.trim()}: ${name}` : title;
 }
 
 function cut(html: string, cuts: Array<{ at: number; title: string }>): Piece[] {
