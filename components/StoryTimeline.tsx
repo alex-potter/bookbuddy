@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisResult, BookContainer, ChapterEvent, ReadingPosition, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
@@ -23,6 +25,7 @@ interface StoryTimelineProps {
 }
 
 export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, currentResult, onResultEdit, readingPosition, onSetReadingPosition, onClose, onJumpToChapter, container }: StoryTimelineProps) {
+  useBackToClose(onClose);
   const currentRef = useRef<HTMLDivElement>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [selectedArc, setSelectedArc] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
 
   // Scroll current chapter into view on mount
   useEffect(() => {
-    currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    currentRef.current?.scrollIntoView({ block: 'center' });
   }, []);
 
   function buildLegacyEvent(snap: Snapshot, prevResult?: AnalysisResult): { summary: string; characters: string[]; locations: string[]; arcNames: string[] } {
@@ -147,11 +150,11 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                       {/* Chapter header */}
                       <div className="relative pl-8 mb-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-medium text-ink-dim bg-paper px-1.5 py-0.5 rounded">
-                            {container ? getDisplayLabel(container, snap.index) : `Ch ${snap.index + 1}`}
-                          </span>
+                          {container && container.books.length > 1 && (
+                            <span className="text-[11px] font-medium text-ink-dim bg-paper px-1.5 py-0.5 rounded">{getDisplayLabel(container, snap.index)}</span>
+                          )}
                           <span className="text-sm font-semibold text-ink truncate">
-                            {chapterTitles[snap.index] ?? `Chapter ${snap.index + 1}`}
+                            {normalizeTitle(chapterTitles[snap.index] ?? `Chapter ${snap.index + 1}`)}
                           </span>
                         </div>
                       </div>

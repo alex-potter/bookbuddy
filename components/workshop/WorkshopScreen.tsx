@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import { accept } from '@/lib/file-types';
 import type { AnalysisResult, EbookChapter, ParsedEbook, QueueJob, Snapshot, StoredBookState, BookContainer, BookFilter } from '@/types';
@@ -71,6 +72,7 @@ const TABS: { key: WorkshopTab; label: string }[] = [
 ];
 
 export default function WorkshopScreen(props: WorkshopScreenProps) {
+  useBackToClose(props.onClose);
   const [activeTab, setActiveTab] = useState<WorkshopTab>('chapters');
   const [showSettings, setShowSettings] = useState(false);
   const [showStructureEditor, setShowStructureEditor] = useState(false);

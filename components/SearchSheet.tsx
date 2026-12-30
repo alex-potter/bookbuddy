@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useRef, useState } from 'react';
 import type { Character, NarrativeArc } from '@/types';
 import type { AggregatedCharacter, AggregatedLocation, AggregatedArc } from '@/lib/aggregate-entities';
@@ -97,6 +98,7 @@ function matchesQuery(item: SearchResult, query: string): boolean {
 }
 
 export default function SearchSheet({ isOpen, onClose, onEntitySelect, characters, locations, arcs }: Props) {
+  useBackToClose(onClose, isOpen);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<SheetView>('results');
   const [selected, setSelected] = useState<SearchResult | null>(null);

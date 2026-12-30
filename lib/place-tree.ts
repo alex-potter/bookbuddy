@@ -15,6 +15,7 @@ export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlemen
 export const PLACE_LINKS = ['next to', 'route to', 'visible from', 'north of', 'south of', 'east of', 'west of', 'above', 'below'];
 
 const key = (name: string) => name.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
+export { key as placeKey };
 const namesOf = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])];
 
 /** Find a place by name, then by an alias that belongs to only one of them. */

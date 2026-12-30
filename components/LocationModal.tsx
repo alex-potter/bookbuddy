@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { renameWhereabouts } from '@/lib/place-tree';
 import { useEffect, useState } from 'react';
 import type { AnalysisResult, LocationInfo, LocationRelationship, Snapshot } from '@/types';
@@ -56,6 +58,7 @@ interface Props {
 }
 
 export default function LocationModal({ locationName, snapshots, chapterTitles, currentResult, onResultEdit, onClose, currentChapterIndex, onEntityClick }: Props) {
+  useBackToClose(() => { if (mode !== 'view') setMode('view'); else onClose(); });
   const [tab, setTab] = useState<'overview' | 'timeline'>('overview');
   const [mode, setMode] = useState<EditMode>('view');
 
@@ -571,7 +574,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                       <li key={i} className="pl-5 pb-6 last:pb-0 relative">
                         <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-border border border-border" />
                         <p className="text-[11px] font-semibold text-ink-dim mb-2">
-                          Ch. {entry.chapterIndex + 1}{chapterTitles?.[entry.chapterIndex] ? ` — ${chapterTitles[entry.chapterIndex]}` : ''}
+                          {normalizeTitle(chapterTitles?.[entry.chapterIndex] ?? `Chapter ${entry.chapterIndex + 1}`)}
                         </p>
                         {entry.locationEvents && (
                           <p className="text-sm text-ink leading-relaxed mb-2">{entry.locationEvents}</p>

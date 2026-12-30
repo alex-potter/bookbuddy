@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import type { AnalysisResult, Character, CharacterRelationship, Snapshot } from '@/types';
 import { applyCharacterReconciliation, updateArcReferences } from '@/lib/reconcile';
@@ -31,6 +33,8 @@ interface TimelineEntry {
   chapterTitle: string;
   recentEvents: string;
   location?: string;
+  /** Places before the last one, if they moved during the chapter. */
+  before: string[];
   interactions: string[];
 }
 
@@ -87,6 +91,7 @@ interface Props {
 }
 
 export default function CharacterModal({ character, snapshots, chapterTitles, currentResult, onResultEdit, onClose, currentChapterIndex, onEntityClick, onChapterJump }: Props) {
+  useBackToClose(() => { if (mode !== 'view') setMode('view'); else onClose(); });
   const [tab, setTab] = useState<'overview' | 'timeline'>('overview');
   const [mode, setMode] = useState<EditMode>('view');
   const [draft, setDraft] = useState<DraftCharacter>(() => charToDraft(character));
@@ -137,6 +142,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
         chapterTitle: chapterTitles?.[snap.index] ?? `Chapter ${snap.index + 1}`,
         recentEvents: ch.recentEvents,
         location: ch.currentLocation || undefined,
+        before: ch.stops?.slice(0, -1) ?? [],
         interactions,
       });
     }
@@ -589,10 +595,10 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                           onClick={() => onChapterJump(idx)}
                           className="min-h-8 text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
                         >
-                          {character.lastSeen}
+                          {normalizeTitle(character.lastSeen)}
                         </button>
                       ) : (
-                        <p className="text-sm text-ink">{character.lastSeen || '—'}</p>
+                        <p className="text-sm text-ink">{character.lastSeen ? normalizeTitle(character.lastSeen) : '—'}</p>
                       );
                     })()}
                   </div>
@@ -643,10 +649,10 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                       <li key={i} className="pl-5 pb-6 last:pb-0 relative">
                         <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-paper-dark border border-border" />
                         <p className="text-[11px] font-semibold text-ink-dim mb-1">
-                          Ch. {entry.chapterIndex + 1} — {entry.chapterTitle}
+                          {normalizeTitle(entry.chapterTitle)}
                         </p>
                         {entry.location && entry.location !== 'Unknown' && (
-                          <p className="text-[11px] text-ink-dim mb-1">At <button
+                          <p className="mb-1 text-[13px] text-ink-soft">{entry.before.length ? `${entry.before.join(' → ')} → ` : 'At '}<button
                             onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', entry.location!); }}
                             className={onEntityClick ? 'min-h-8 text-left hover:underline cursor-pointer' : ''}
                             disabled={!onEntityClick}

@@ -21,10 +21,10 @@ export default function WelcomeBanner() {
   };
 
   const steps = [
-    { label: 'Upload an EPUB', detail: 'Tap to choose a file' },
-    { label: 'Pick your chapter', detail: 'Select how far you\u2019ve read' },
-    { label: 'Hit Analyze', detail: 'AI reads only what you\u2019ve read' },
-    { label: 'Explore your dashboard', detail: 'Characters, locations, arcs, and more' },
+    { label: 'Open your book', detail: 'Any EPUB without copy protection' },
+    { label: 'Say how far you\u2019ve read', detail: 'Nothing past that is ever shown' },
+    { label: 'See who is where', detail: 'Tap anyone to follow them. Tap Recap if you dozed off' },
+    { label: 'Tap \u201cI\u2019ve read it\u201d after each chapter', detail: 'The map catches up with you' },
   ];
 
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { Fragment, useRef, useState, useEffect, useCallback } from 'react';
 import { motion, useMotionValue, useTransform, animate, PanInfo } from 'framer-motion';
 import type { EbookChapter, Snapshot } from '@/types';
@@ -15,13 +16,17 @@ interface PullUpSheetProps {
   visibleChapterOrders?: Set<number> | null;
 }
 
-const PEEK_HEIGHT = 56;
+const PEEK_HEIGHT = 68;
 
 export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapterSelect, visibleChapterOrders }: PullUpSheetProps) {
   const [snap, setSnap] = useState<SnapPoint>('peek');
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const here = useRef<HTMLButtonElement>(null);
+  const isOpen = snap !== 'peek';
+  useEffect(() => { if (isOpen) here.current?.scrollIntoView({ block: 'start' }); }, [isOpen]);
+  useBackToClose(() => setSnap('peek'), isOpen);
   const initialY = typeof window !== 'undefined' ? window.innerHeight * 0.85 - PEEK_HEIGHT : 624;
   const y = useMotionValue(initialY);
 
@@ -164,19 +169,17 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
                         </div>
                       )}
                       <button
+                        ref={isCurrent ? here : undefined}
                         onClick={() => handleChapterTap(idx)}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors ${
+                        className={`w-full text-left min-h-11 px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors ${
                           isCurrent ? 'bg-rust/10' : 'hover:bg-paper-dark'
                         }`}
                       >
-                        <span className={`tabular-nums text-xs w-8 text-right flex-shrink-0 ${isCurrent ? 'text-rust font-bold' : 'text-ink-dim'}`}>
-                          {idx + 1}
-                        </span>
                         <span className={`text-sm truncate flex-1 ${isCurrent ? 'text-rust font-medium' : 'text-ink'}`}>
-                          {ch.title}
+                          {normalizeTitle(ch.title)}
                         </span>
                         {hasSnapshot && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-teal flex-shrink-0" title="Snapshot" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal flex-shrink-0" aria-label="Read" />
                         )}
                       </button>
                     </Fragment>

@@ -7,6 +7,7 @@
  * synchronous listing on the "My Books" tab.  Actual state lives in IDB.
  */
 
+import { shareUnchanged } from './share-unchanged';
 import type { StoredBookState, SavedBookEntry } from '@/types';
 
 const DB_NAME = 'bookbuddy-state';
@@ -69,6 +70,20 @@ function updateIndex(title: string, author: string, lastAnalyzedIndex: number, c
   writeIndex(entries);
 }
 
+const LAST_KEY = 'bookbuddy::last-open';
+
+/** The book to reopen when the app starts. `null` when the reader leaves it. */
+export function rememberOpenBook(book: { title: string; author: string } | null): void {
+  try { if (book) localStorage.setItem(LAST_KEY, JSON.stringify(book)); else localStorage.removeItem(LAST_KEY); } catch { /* only a convenience */ }
+}
+
+export function lastOpenBook(): { title: string; author: string } | null {
+  try {
+    const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null');
+    return last && readIndex().some((e) => e.title === last.title && e.author === last.author) ? last : null;
+  } catch { return null; }
+}
+
 function removeFromIndex(title: string, author: string) {
   writeIndex(readIndex().filter((e) => !(e.title === title && e.author === author)));
 }
@@ -109,7 +124,7 @@ export async function saveBookState(title: string, author: string, state: Stored
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STATE_STORE, 'readwrite');
-    tx.objectStore(STATE_STORE).put(state, dbKey(title, author));
+    tx.objectStore(STATE_STORE).put({ ...state, snapshots: shareUnchanged(state.snapshots ?? []) }, dbKey(title, author));
     tx.oncomplete = () => {
       updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
       syncChannel?.postMessage({ type: 'state', title, author });

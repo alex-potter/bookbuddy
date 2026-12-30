@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EbookChapter, BookContainer } from '@/types';
-import { normalizeTitle } from '@/lib/normalize-title';
+import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { getDisplayLabel, displayChapterNumber, findBookForChapter } from '@/lib/series';
 
 interface Props {
@@ -160,7 +160,7 @@ interface RangePickerProps {
 /** Uses the phone's own picker, which handles long lists better than anything custom. */
 function RangePicker({ chapters, visible, start, end, onStart, onEnd }: RangePickerProps) {
   const options = chapters.flatMap((ch, i) => visible && !visible.has(i) && i !== start && i !== end ? [] : [
-    <option key={ch.id} value={i}>{`${i + 1}. ${normalizeTitle(ch.title)}`}</option>,
+    <option key={ch.id} value={i}>{normalizeTitle(ch.title)}</option>,
   ]);
   return (
     <div className="space-y-2">
@@ -551,7 +551,7 @@ export default function ChapterSelector({
         <p className="mt-1.5 text-xs text-center text-ink-dim">Re-upload EPUB to analyze</p>
       )}
       {!busy && !metaOnly && lastAnalyzedIndex !== null && lastAnalyzedIndex >= 0 && lastAnalyzedIndex < currentIndex && (
-        <p className="mt-1.5 text-xs text-center text-ink-dim">Ch.{lastAnalyzedIndex + 2}–{currentIndex + 1} · chapter by chapter</p>
+        <p className="mt-1.5 text-xs text-center text-ink-dim">From “{shortTitle(chapters[lastAnalyzedIndex + 1]?.title ?? '')}”, one chapter at a time</p>
       )}
 
       {/* Rebuild */}

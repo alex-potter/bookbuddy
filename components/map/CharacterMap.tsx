@@ -25,6 +25,8 @@ interface Props {
   currentResult?: AnalysisResult;
   onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   onSearch?: () => void;
+  /** Show what happened in a chapter. */
+  onRecap?: (chapter: number) => void;
   /** What the reader can add after the last chapter shown. `count` chapters need analyzing; 0 = none do. */
   next?: { title: string; count: number; needsText?: boolean } | null;
   onNext?: () => void;
@@ -47,6 +49,8 @@ const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, s
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
 const TRAIL_STOPS = 7;
 const GROUP_STOPS = 3;
+/** Chapters after which someone who hasn't appeared again leaves the map. They stay in the list below and in search. */
+const FORGET = { main: Infinity, secondary: 15, minor: 5 };
 
 /** Color belongs to people. Places are neutral and get lighter further in. `level` is 0 for the place filling the screen. */
 const surface = (level: number) => `color-mix(in srgb, var(--map-inner) ${Math.max(0, Math.min(100, 30 + level * 25))}%, var(--map-outer))`;
@@ -74,7 +78,7 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, next, onNext, busy, followed, onFollow,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, busy, followed, onFollow,
 }: Props) {
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const [aspect, setAspect] = useState(PORTRAIT);
@@ -125,6 +129,14 @@ export default function CharacterMap({
   const isOpen = useCallback((n: MapNode, cam: Camera): boolean =>
     n === root || (n.w * cam.k > OPEN_W && n.h * cam.k * cam.tall > OPEN_H && kids(n).length > 0 && isOpen(n.parent!, cam)), [root, kids]);
 
+  // Chapters are counted by those analyzed, since a book can have title pages between them.
+  const onMap = useCallback((name: string) => {
+    const at = frame?.where.get(name);
+    if (!at || !frame || group) return true;
+    const since = ends.filter((i) => frames[i].index > at.seen && frames[i].index <= frame.index).length;
+    return since <= FORGET[cast.find((c) => c.name === name)?.importance ?? 'minor'];
+  }, [frame, frames, ends, group, cast]);
+
   /** Everyone's place on screen, given how far in we are zoomed. */
   const arrange = useCallback((cam: Camera) => {
     const { k } = cam, ky = k * cam.tall;
@@ -132,7 +144,7 @@ export default function CharacterMap({
     const order = selected?.type === 'character' ? [selected.name, ...cast.map((c) => c.name).filter((n) => n !== selected.name)] : cast.map((c) => c.name);
     for (const name of order) {
       const at = frame?.where.get(name);
-      if (!at) continue;
+      if (!at || !(name === (selected?.type === 'character' && selected.name) || onMap(name))) continue;
       const shown = pathTo(at.node).find((n) => !isOpen(n, cam)) ?? at.node;
       groups.set(shown, [...(groups.get(shown) ?? []), name]);
     }
@@ -154,7 +166,7 @@ export default function CharacterMap({
       });
     }
     return spots;
-  }, [frame, cast, selected, isOpen]);
+  }, [frame, cast, selected, isOpen, onMap]);
 
   // ── Movement ───────────────────────────────────────────────────────────────
   const faces = useRef(new Map<string, Spot>());
@@ -296,10 +308,15 @@ export default function CharacterMap({
     });
   }, [person, group, colors, frames, frameIndex]);
 
+  const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
+  const now = allowed.find((s) => s.index === frame?.index)?.result;
+  const summary = now?.summary;
+  const personNow = person && now?.characters.find((c) => c.name === person.name || person.aliases?.includes(c.name));
+  const latest = personNow?.recentEvents;
+  const company = cast.filter((c) => c !== person && whereabouts && onMap(c.name) && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
   const spots = arrange(cam);
   const chapterName = (i: number) => normalizeTitle(chapterTitles[i] ?? `Chapter ${i + 1}`);
   const inChapter = (i: number) => `“${shortTitle(chapterTitles[i] ?? `Chapter ${i + 1}`)}”`;
-  const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
 
   if (!frame || cast.length === 0) {
     return (
@@ -311,7 +328,9 @@ export default function CharacterMap({
   }
 
   const chapterPosition = Math.max(0, ends.findIndex((i) => i >= frameIndex));
-  const railOrder = [...cast].filter((c) => frame.status.has(c.name));
+  // People in this chapter first, then whoever was around most recently.
+  const railOrder = cast.filter((c) => frame.status.has(c.name))
+    .sort((a, b) => (frame.where.get(b.name)?.seen ?? -1) - (frame.where.get(a.name)?.seen ?? -1));
 
   return (
     <FaceColors.Provider value={colors}>
@@ -393,33 +412,35 @@ export default function CharacterMap({
               </span>
             ))}
           </nav>
+          <span className="flex flex-shrink-0 gap-2">
+          {onRecap && (
+            <button data-map-control onClick={() => onRecap(frame.index)} className="pointer-events-auto h-11 rounded-full border border-border bg-paper-raised px-4 text-[13px] font-medium text-ink shadow-sm">Recap</button>
+          )}
           {onSearch && (
             <button data-map-control onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center pointer-events-auto flex-shrink-0 rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
             </button>
           )}
+          </span>
         </div>
       </div>
 
       <div className="flex-shrink-0 border-t border-border bg-paper-raised">
         {/* Always the same height, so the map doesn't jump when someone is selected. */}
-        <div className="flex h-[66px] items-center gap-3 px-4" aria-live="polite">
+        <div className="flex h-[88px] items-center gap-3 px-4" aria-live="polite">
           {person ? (
             <>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] text-ink">
                   <span className="font-semibold">{person.name}</span>
-                  <span className="text-ink-soft">{whereabouts ? (whereabouts.certain && whereabouts.seen === frame.index ? ' is in ' : ' was last in ') : ''}</span>
+                  <span className="text-ink-soft">{whereabouts ? (personNow?.status === 'dead' ? ' died in ' : whereabouts.certain && whereabouts.seen === frame.index ? ' is in ' : ' was last in ') : ''}</span>
                   {whereabouts ? <span className="font-semibold">{whereabouts.node.name}</span> : <span className="text-ink-soft"> · whereabouts unknown</span>}
                 </p>
                 <p className="truncate text-xs text-ink-soft">{whereabouts && [
-                  pathTo(whereabouts.node).slice(0, -1).reverse().slice(0, 2).map((n) => n.name).join(', '),
                   whereabouts.seen === frame.index ? `since ${inChapter(whereabouts.since)}` : `last seen in ${inChapter(whereabouts.seen)}`,
+                  company.length ? `with ${company.join(', ')}` : '',
                 ].filter(Boolean).join(' · ')}</p>
-                <p className="truncate text-xs text-ink-soft">{whereabouts && (() => {
-                  const company = cast.filter((c) => c !== person && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
-                  return company.length ? `With ${company.join(', ')}` : 'Alone here';
-                })()}</p>
+                {latest && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink">{latest}</p>}
               </div>
               <button onClick={() => setDetails({ type: 'character', name: person.name })} className="min-h-10 flex-shrink-0 rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
             </>
@@ -448,7 +469,9 @@ export default function CharacterMap({
               </button>
             </>
           ) : (
-            <p className="text-sm text-ink-soft">Tap someone to find and follow them.</p>
+            <button onClick={() => onRecap?.(frame.index)} disabled={!onRecap || !summary} className="w-full text-left">
+              <span className="line-clamp-3 text-[13px] leading-snug text-ink">{summary || 'Tap someone to find and follow them.'}</span>
+            </button>
           )}
         </div>
 
@@ -488,7 +511,7 @@ export default function CharacterMap({
             <input
               type="range" min={0} max={Math.max(0, ends.length - 1)} value={chapterPosition} disabled={ends.length < 2}
               onChange={(e) => goTo(ends[Number(e.target.value)])} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
-              className="chapter-slider block h-7 w-full"
+              className="chapter-slider block h-9 w-full"
               style={{ '--done': `${ends.length > 1 ? (chapterPosition / (ends.length - 1)) * 100 : 100}%` } as CSSProperties}
             />
           </div>

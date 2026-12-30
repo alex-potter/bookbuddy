@@ -9,7 +9,8 @@ import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
-import { normalizeTitle } from '@/lib/normalize-title';
+import { shareUnchanged } from '@/lib/share-unchanged';
+import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
 import { isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
@@ -21,11 +22,12 @@ import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
-import { listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
+import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
+import RecapSheet from '@/components/RecapSheet';
 import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
@@ -126,7 +128,7 @@ function bestSnapshot(snapshots: Snapshot[], targetIndex: number): Snapshot | nu
 /** Add/replace a snapshot for this index */
 function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisResult, model?: string, appVersion?: string, events?: ChapterEvent[]): Snapshot[] {
   const without = snapshots.filter((s) => s.index !== index);
-  return [...without, { index, result, ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }];
+  return shareUnchanged([...without, { index, result, ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }]);
 }
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -333,6 +335,7 @@ export default function Home() {
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [submitBook, setSubmitBook] = useState<{ title: string; author: string } | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
+  const [recapChapter, setRecapChapter] = useState<number | null>(null);
   const [showChat, setShowChat] = useState(false);
   const [shareLabel, setShareLabel] = useState<'Share' | 'Copied!' | 'Shared!'>('Share');
 
@@ -1103,6 +1106,7 @@ export default function Home() {
     seriesBaseRef.current = initialStored?.lastAnalyzedIndex === -1 ? initialStored.result : null;
     setChapterRangeState(initialStored?.chapterRange ?? null);
     setBook(parsed);
+    rememberOpenBook({ title: parsed.title, author: parsed.author });
     setBookFilter({ mode: 'all' });
     if (initialStored && initialStored.lastAnalyzedIndex >= 0) {
       const bookmark = initialStored.readingBookmark;
@@ -1275,6 +1279,17 @@ export default function Home() {
     });
   }, [incomingUrl, migrationDone, analyzing, rebuilding, handleFile]);
 
+  // Pick up where the reader left off, unless another app just sent a book.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!migrationDone || resumed.current) return;
+    resumed.current = true;
+    const last = lastOpenBook();
+    if (last && !incomingUrl && !bookRef.current) void loadBookFromMeta(last.title, last.author);
+    else if (listSavedBooks().length) setUploadTab('mybooks');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [migrationDone]);
+
   /** Give an imported book its text, keeping the analysis it came with. */
   const epubInputRef = useRef<HTMLInputElement>(null);
   async function addText(file: File) {
@@ -1330,18 +1345,21 @@ export default function Home() {
     return false;
   }
 
-  const analyzeTo = useCallback(async (lastChapter: number) => {
+  /** `from` starts partway in, for someone who picks up a series at a later book. */
+  const analyzeTo = useCallback(async (lastChapter: number, from?: number) => {
     if (!book || needsSetup) return;
 
-    if (!await providerReady(() => analyzeTo(lastChapter))) return;
+    if (!await providerReady(() => analyzeTo(lastChapter, from))) return;
 
     analyzeCancelRef.current = false;
     setAnalyzing(true);
     setAnalyzeError(null);
 
+    const range = from === undefined ? chapterRange : { start: from, end: chapterRange?.end ?? book.chapters.length - 1 };
+    if (from !== undefined) setChapterRange(range);
     const stored = storedRef.current;
-    const rangeStart = chapterRange?.start ?? 0;
-    const rangeEnd = chapterRange?.end ?? (book.chapters.length - 1);
+    const rangeStart = range?.start ?? 0;
+    const rangeEnd = range?.end ?? (book.chapters.length - 1);
     const lastAnalyzed = stored && stored.lastAnalyzedIndex >= 0 ? stored.lastAnalyzedIndex : -1;
     const startIndex = Math.max(lastAnalyzed + 1, rangeStart);
     const endIndex = Math.min(lastChapter, rangeEnd);
@@ -1529,11 +1547,13 @@ export default function Home() {
   }, [book, currentIndex]);
 
   const characters = result?.characters ?? [];
-  const derived = useDerivedEntities(
-    storedRef.current?.snapshots ?? [],
-    result ?? null,
-    visibleSnapshots.length !== (storedRef.current?.snapshots ?? []).length ? visibleSnapshots : undefined,
-  );
+  // The bookmark is the spoiler ceiling. Looking back at an earlier chapter doesn't lower it,
+  // and choosing "Show anyway" on a later one raises it.
+  const lastAnalyzed = storedRef.current?.lastAnalyzedIndex ?? 0;
+  const currentChapterIndex = spoilerDismissedIndex ?? Math.max(0, Math.min(storedRef.current?.readingBookmark ?? lastAnalyzed, lastAnalyzed));
+  /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
+  const readSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= currentChapterIndex), [visibleSnapshots, currentChapterIndex]);
+  const derived = useDerivedEntities(readSnapshots, result ?? null);
 
   // Build last-mentioned-chapter maps from snapshot events (names actually mentioned per chapter),
   // bounded to snapshots at or before the selected chapter.
@@ -1555,14 +1575,7 @@ export default function Home() {
       for (const a of l.aliases ?? []) locAlias.set(a.toLowerCase(), canonical);
     }
 
-    const stored = storedRef.current;
-    const bookmarkCeiling = Math.max(0, Math.min(
-      stored?.readingBookmark ?? stored?.lastAnalyzedIndex ?? 0,
-      stored?.lastAnalyzedIndex ?? 0,
-    ));
-    const ceiling = spoilerDismissedIndex ?? bookmarkCeiling;
-    const relevant = visibleSnapshots.filter((s) => s.index <= ceiling);
-    for (const snap of relevant) {
+    for (const snap of readSnapshots) {
       if (!snap.events?.length) continue;
       for (const ev of snap.events) {
         for (const n of ev.characters ?? []) {
@@ -1580,8 +1593,7 @@ export default function Home() {
       }
     }
     return { charLastMentioned: charMap, locLastMentioned: locMap };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, visibleSnapshots, spoilerDismissedIndex, storedRef.current?.readingBookmark, storedRef.current?.lastAnalyzedIndex]);
+  }, [result, readSnapshots]);
 
   // Fallback for characters when no events recorded that name: parse Character.lastSeen (chapter title).
   const chapterTitleToIndex = useMemo(() => {
@@ -1638,7 +1650,7 @@ export default function Home() {
         {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
         <div className="flex items-end border-b border-border px-2 sm:px-6 pt-4 sm:pt-6 overflow-x-auto scrollbar-none">
           {([
-            { key: 'file', label: 'Upload EPUB' },
+            { key: 'file', label: 'Open a book' },
             { key: 'mybooks', label: `My Books${savedBooks.length > 0 ? ` (${savedBooks.length})` : ''}` },
             { key: 'library', label: 'Library' },
           ] as const).map(({ key, label }) => (
@@ -1646,7 +1658,7 @@ export default function Home() {
               key={key}
               onClick={() => setUploadTab(key)}
               suppressHydrationWarning={key === 'mybooks'}
-              className={`flex-shrink-0 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 transition-colors -mb-px whitespace-nowrap ${
+              className={`min-h-11 flex-shrink-0 px-2.5 sm:px-4 py-2 text-[13px] sm:text-sm font-medium rounded-t-lg border-b-2 transition-colors -mb-px whitespace-nowrap ${
                 uploadTab === key
                   ? 'border-rust text-rust'
                   : 'border-transparent text-ink-dim hover:text-ink'
@@ -1664,8 +1676,8 @@ export default function Home() {
             />
             <button
               onClick={() => setShowSettings(true)}
-              className="text-xs text-ink-dim hover:text-ink transition-colors"
-              title="AI Settings"
+              className="min-h-11 px-2 text-xs text-ink-soft"
+              aria-label="Settings"
             >
               Settings
             </button>
@@ -1687,7 +1699,7 @@ export default function Home() {
               <div className="mb-5 flex items-center gap-3">
                 <label
                   htmlFor="bookbuddy-import"
-                  className="px-3 py-1.5 bg-paper-dark text-ink text-xs font-medium rounded-lg cursor-pointer hover:bg-paper-dark/80 transition-colors border border-border"
+                  className="flex min-h-11 items-center px-3.5 bg-paper-dark text-ink text-[13px] font-medium rounded-lg cursor-pointer hover:bg-paper-dark/80 transition-colors border border-border"
                 >
                   Import .bookbuddy
                 </label>
@@ -1713,27 +1725,6 @@ export default function Home() {
                     <p className="text-xs font-medium text-ink-dim tabular-nums">
                       {savedBooks.length} saved book{savedBooks.length !== 1 ? 's' : ''}
                     </p>
-                    {savedBooks.some((e) => {
-                      const inQueue = queue.some((j) => j.title === e.title && j.author === e.author && (j.status === 'waiting' || j.status === 'running'));
-                      return !inQueue && (e.chapterCount == null || e.lastAnalyzedIndex < e.chapterCount - 1);
-                    }) && (
-                      <button
-                        onClick={() => {
-                          const toAdd = savedBooks.filter((e) => {
-                            const inQueue = queue.some((j) => j.title === e.title && j.author === e.author && (j.status === 'waiting' || j.status === 'running'));
-                            return !inQueue && (e.chapterCount == null || e.lastAnalyzedIndex < e.chapterCount - 1);
-                          });
-                          if (toAdd.length === 0) return;
-                          setQueue((q) => [
-                            ...q,
-                            ...toAdd.map((e) => ({ id: `${e.title}::${e.author}::${Date.now()}`, title: e.title, author: e.author, status: 'waiting' as const })),
-                          ]);
-                        }}
-                        className="text-xs text-ink-dim hover:text-rust transition-colors"
-                      >
-                        + Queue all unfinished
-                      </button>
-                    )}
                   </div>
                   <ul className="space-y-2">
                     {savedBooks.map((entry) => {
@@ -1741,90 +1732,46 @@ export default function Home() {
                       const queuedJob = queue.find((j) => j.title === entry.title && j.author === entry.author && (j.status === 'waiting' || j.status === 'running'));
                       const fullyProcessed = entry.chapterCount != null && entry.lastAnalyzedIndex >= entry.chapterCount - 1;
                       return (
-                        <li key={`${entry.title}::${entry.author}`} className="flex items-center gap-2">
-                          <button
-                            onClick={() => loadBookFromMeta(entry.title, entry.author)}
-                            className="flex-1 text-left px-4 py-3 bg-paper-raised border border-border rounded-xl hover:border-border/60 transition-colors"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="font-medium text-ink truncate">{entry.title}</p>
-                                <p className="text-xs text-ink-soft truncate mt-0.5">{entry.author}</p>
-                              </div>
-                              <div className="flex-shrink-0 text-right">
-                                {analyzed ? (
-                                  <span className="text-xs text-rust/80 tabular-nums">
-                                    Ch. {entry.lastAnalyzedIndex + 1}{entry.chapterCount ? ` / ${entry.chapterCount}` : ''} analyzed
-                                  </span>
-                                ) : (
-                                  <span className="text-xs text-ink-dim tabular-nums">Not analyzed</span>
-                                )}
-                              </div>
-                            </div>
+                        <li key={`${entry.title}::${entry.author}`} className="overflow-hidden rounded-xl border border-border bg-paper-raised">
+                          <button onClick={() => loadBookFromMeta(entry.title, entry.author)} className="block w-full px-4 pb-1 pt-3 text-left">
+                            <span className="block font-serif text-base leading-snug text-ink">{entry.title}</span>
+                            <span className="mt-0.5 block text-[13px] text-ink-soft">
+                              {entry.author} · {!analyzed ? 'Not started' : entry.chapterCount ? `${Math.min(100, Math.round(((entry.lastAnalyzedIndex + 1) / entry.chapterCount) * 100))}% read` : 'Started'}
+                            </span>
                           </button>
-                          {/* Queue button */}
-                          {!fullyProcessed && (
-                            <button
-                              onClick={() => {
-                                if (queuedJob) {
-                                  // Remove from queue
-                                  setQueue((q) => q.filter((j) => j.id !== queuedJob.id));
-                                } else {
-                                  setQueue((q) => [...q, { id: `${entry.title}::${entry.author}::${Date.now()}`, title: entry.title, author: entry.author, status: 'waiting' }]);
-                                }
-                              }}
-                              title={queuedJob ? 'Remove from queue' : 'Add to processing queue'}
-                              className={`flex-shrink-0 p-2 transition-colors text-sm ${queuedJob ? 'text-rust hover:text-danger' : 'text-ink-dim hover:text-rust'}`}
-                            >
-                              {queuedJob ? (queuedJob.status === 'running' ? '◌' : '⏳') : '+'}
-                            </button>
-                          )}
-                          {analyzed && (
-                            <>
-                              <button
-                                onClick={() => setSubmitBook({ title: entry.title, author: entry.author })}
-                                title="Share to Library"
-                                className="flex-shrink-0 p-2 text-ink-dim hover:text-rust transition-colors"
-                              >
-                                ↑
-                              </button>
-                              <button
-                                onClick={() => exportBook(entry.title, entry.author)}
-                                title="Export .bookbuddy"
-                                className="flex-shrink-0 p-2 text-ink-dim hover:text-ink transition-colors"
-                              >
-                                ↓
-                              </button>
-                            </>
-                          )}
-                          {pendingDelete === `${entry.title}::${entry.author}` ? (
-                            <div className="flex items-center gap-1 flex-shrink-0">
-                              <button
-                                onClick={() => {
-                                  deleteBookState(entry.title, entry.author).catch(() => {});
-                                  setPendingDelete(null);
-                                  setMyBooksRev((r) => r + 1);
-                                }}
-                                className="text-xs px-2 py-1 rounded-md bg-danger/15 text-danger hover:bg-danger/25 transition-colors font-medium"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                onClick={() => setPendingDelete(null)}
-                                className="text-xs px-2 py-1 rounded-md text-ink-soft hover:text-ink transition-colors"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setPendingDelete(`${entry.title}::${entry.author}`)}
-                              title="Delete saved data"
-                              className="flex h-11 w-11 items-center justify-center flex-shrink-0 text-ink-dim hover:text-danger transition-colors"
-                            >
-                              ✕
-                            </button>
-                          )}
+                          <div className="flex flex-wrap items-center px-2 pb-1 text-[13px] text-ink-soft">
+                            {pendingDelete === `${entry.title}::${entry.author}` ? (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    deleteBookState(entry.title, entry.author).catch(() => {});
+                                    setPendingDelete(null);
+                                    setMyBooksRev((r) => r + 1);
+                                  }}
+                                  className="min-h-11 px-2 font-semibold text-danger"
+                                >
+                                  Delete this book’s data
+                                </button>
+                                <button onClick={() => setPendingDelete(null)} className="min-h-11 px-2">Cancel</button>
+                              </>
+                            ) : (
+                              <>
+                                {!fullyProcessed && (
+                                  <button
+                                    onClick={() => setQueue((q) => (queuedJob
+                                      ? q.filter((j) => j.id !== queuedJob.id)
+                                      : [...q, { id: `${entry.title}::${entry.author}::${Date.now()}`, title: entry.title, author: entry.author, status: 'waiting' }]))}
+                                    className={`min-h-11 px-2 ${queuedJob ? 'text-rust' : ''}`}
+                                  >
+                                    {queuedJob ? 'Stop analyzing' : 'Analyze it all'}
+                                  </button>
+                                )}
+                                {analyzed && <button onClick={() => setSubmitBook({ title: entry.title, author: entry.author })} className="min-h-11 px-2">Share</button>}
+                                {analyzed && <button onClick={() => exportBook(entry.title, entry.author)} className="min-h-11 px-2">Export</button>}
+                                <button onClick={() => setPendingDelete(`${entry.title}::${entry.author}`)} className="min-h-11 px-2">Delete</button>
+                              </>
+                            )}
+                          </div>
                         </li>
                       );
                     })}
@@ -1847,15 +1794,6 @@ export default function Home() {
   const snapshotIndices = new Set(visibleSnapshots.map((s) => s.index));
   // Whether the displayed result is from a historical snapshot rather than the latest
   const isViewingHistory = viewingSnapshotIndex !== null;
-  const effectiveBookmark = Math.max(0, Math.min(
-    stored?.readingBookmark ?? stored?.lastAnalyzedIndex ?? 0,
-    stored?.lastAnalyzedIndex ?? 0,
-  )); // clamp bookmark to analyzed range
-  // viewingSnapshotIndex is deliberately excluded: the bookmark is the spoiler ceiling.
-  // When viewing a snapshot below the bookmark, panels still show data up to the bookmark.
-  // When viewing beyond the bookmark (spoiler dismissed), spoilerDismissedIndex takes over.
-  const currentChapterIndex = spoilerDismissedIndex ?? effectiveBookmark;
-
   const readingPosition: ReadingPosition | undefined = stored?.readingPosition ?? (
     stored?.readingBookmark != null ? { chapterIndex: stored.readingBookmark } : undefined
   );
@@ -1871,6 +1809,13 @@ export default function Home() {
     chapters: book.chapters.flatMap((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i)) && (!chapterRange || (i >= chapterRange.start && i <= chapterRange.end)) ? [i] : []),
     readable: (i) => !!book.chapters[i].text,
   }) : null;
+  // For the first screen: chapters grouped by book, and the book the chosen chapter is in, unless that's the first.
+  const pickable = (stored?.container?.books ?? []).filter((b) => !b.excluded).map((b) => ({
+    index: b.index, title: b.title,
+    chapters: book.chapters.flatMap((_, i) => (i >= b.chapterStart && i <= b.chapterEnd && !b.excludedChapters.includes(i) ? [i] : [])),
+  })).filter((b) => b.chapters.length);
+  const startBook = pickable.slice(1).find((b) => b.chapters.includes(currentIndex));
+  const upToHere = book.chapters.flatMap((_, i) => (i <= currentIndex && (!visibleChapterOrders || visibleChapterOrders.has(i)) ? [i] : []));
   function addNext() {
     if (!next) return;
     if (next.needsText) return void epubInputRef.current?.click();
@@ -1879,7 +1824,7 @@ export default function Home() {
     else handleChapterChange(next.target);
     if (next.toAnalyze) setCurrentIndex(next.target);
   }
-  const colors = faceColors(castOf(visibleSnapshots.filter((s) => s.index <= currentChapterIndex)));
+  const colors = faceColors(castOf(readSnapshots));
 
   return (
     <FaceColors.Provider value={colors}>
@@ -1916,9 +1861,9 @@ export default function Home() {
       )}
       {showTimeline && book && (
         <StoryTimeline
-          snapshots={visibleSnapshots}
+          snapshots={readSnapshots}
           chapterTitles={book.chapters.map((ch) => ch.title)}
-          currentIndex={viewingSnapshotIndex ?? stored?.lastAnalyzedIndex ?? 0}
+          currentIndex={viewingSnapshotIndex ?? currentChapterIndex}
           currentResult={result ?? undefined}
           onResultEdit={applyResultEdit}
           readingPosition={readingPosition}
@@ -1926,6 +1871,17 @@ export default function Home() {
           onClose={() => setShowTimeline(false)}
           onJumpToChapter={(i) => { handleChapterChange(i); setShowTimeline(false); }}
           container={stored?.container}
+        />
+      )}
+
+      {recapChapter !== null && (
+        <RecapSheet
+          snapshots={readSnapshots}
+          chapterTitles={book.chapters.map((ch) => ch.title)}
+          chapterIndex={recapChapter}
+          onClose={() => setRecapChapter(null)}
+          onPerson={(name) => setSearchEntity({ type: 'character', name })}
+          onAllChapters={() => { setRecapChapter(null); setShowTimeline(true); }}
         />
       )}
 
@@ -1997,7 +1953,7 @@ export default function Home() {
         onOpenWorkshop={() => setShowWorkshop(true)}
         onOpenChat={() => setShowChat(true)}
         onOpenSettings={() => setShowSettings(true)}
-        onChangeBook={() => { setBook(null); setResult(null); storedRef.current = null; seriesBaseRef.current = null; }}
+        onChangeBook={() => { rememberOpenBook(null); setUploadTab('mybooks'); setBook(null); setResult(null); storedRef.current = null; seriesBaseRef.current = null; }}
         onToggleTheme={toggleTheme}
         isDark={isDark}
         hasStoredState={hasStoredState}
@@ -2005,7 +1961,7 @@ export default function Home() {
 
       {/* RecapStrip */}
       {result?.summary && !showMap && (
-        <RecapStrip summary={result.summary} onOpenTimeline={() => setShowTimeline(true)} />
+        <RecapStrip summary={result.summary} onOpen={() => setRecapChapter(currentIndex)} />
       )}
 
       {/* Main scrollable content area */}
@@ -2015,7 +1971,7 @@ export default function Home() {
           <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-rust/10 border border-rust/30 rounded-xl flex-shrink-0">
             <span className="text-rust text-sm flex-shrink-0">&#9888;</span>
             <p className="flex-1 text-sm text-ink-soft">
-              Chapter {currentIndex + 1} is past your bookmark (Ch. {effectiveBookmark + 1}).
+              “{shortTitle(book.chapters[currentIndex]?.title ?? '')}” is past your bookmark, “{shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”.
             </p>
             <button
               onClick={handleDismissSpoiler}
@@ -2041,7 +1997,11 @@ export default function Home() {
               value={currentIndex} onChange={(e) => handleChapterChange(Number(e.target.value))} aria-label="Last chapter you have read"
               className="mt-2 h-12 w-full max-w-xs rounded-lg border border-border bg-paper-raised px-3 text-sm text-ink"
             >
-              {book.chapters.map((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i) || i === currentIndex) && (
+              {pickable.length > 1 ? pickable.map((b) => (
+                <optgroup key={b.index} label={b.title}>
+                  {b.chapters.map((i) => <option key={book.chapters[i].id} value={i}>{normalizeTitle(book.chapters[i].title)}</option>)}
+                </optgroup>
+              )) : book.chapters.map((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i) || i === currentIndex) && (
                 <option key={ch.id} value={i}>{normalizeTitle(ch.title)}</option>
               ))}
             </select>
@@ -2049,8 +2009,22 @@ export default function Home() {
               onClick={() => (isMetaOnly ? epubInputRef.current?.click() : needsSetup ? setShowWorkshop(true) : handleAnalyze())}
               className="min-h-12 w-full max-w-xs rounded-lg bg-rust text-sm font-semibold text-white"
             >
-              {isMetaOnly ? 'Add the EPUB to analyze' : needsSetup ? 'Set up this book' : 'Analyze up to here'}
+              {isMetaOnly ? 'Add the EPUB to analyze' : needsSetup ? 'Set up this book' : startBook ? `Read all ${upToHere.length} chapters` : 'Analyze up to here'}
             </button>
+            {!isMetaOnly && !needsSetup && startBook && (
+              <button
+                onClick={() => analyzeTo(currentIndex, startBook.chapters[0])}
+                className="min-h-12 w-full max-w-xs rounded-lg border border-border bg-paper-raised px-3 py-2 text-sm font-medium text-ink"
+              >
+                Start at “{startBook.title}” ({startBook.chapters.filter((i) => i <= currentIndex).length})
+              </button>
+            )}
+            {!isMetaOnly && !needsSetup && upToHere.length > 5 && (
+              <p className="max-w-xs text-[13px] text-ink-soft">
+                {upToHere.length > 400 ? 'That is more than Gemini’s free tier does in a day (500 requests). ' : ''}
+                Each chapter takes 10 to 40 seconds. You can stop at any time and keep what’s done.
+              </p>
+            )}
           </div>
         )}
 
@@ -2107,7 +2081,7 @@ export default function Home() {
                     <NewCharacterCard
                       key={character.name}
                       character={character}
-                      snapshots={visibleSnapshots}
+                      snapshots={readSnapshots}
                       chapterTitles={book.chapters.map((ch) => ch.title)}
                       currentResult={result}
                       onResultEdit={applyResultEdit}
@@ -2126,7 +2100,7 @@ export default function Home() {
                     key={location.name}
                     location={location}
                     characters={characters}
-                    snapshots={visibleSnapshots}
+                    snapshots={readSnapshots}
                     chapterTitles={book.chapters.map((ch) => ch.title)}
                     currentResult={result}
                     onResultEdit={applyResultEdit}
@@ -2142,7 +2116,7 @@ export default function Home() {
                   <ArcCard
                     key={arc.name}
                     arc={arc}
-                    snapshots={visibleSnapshots}
+                    snapshots={readSnapshots}
                     chapterTitles={book.chapters.map((ch) => ch.title)}
                     currentResult={result}
                     onResultEdit={applyResultEdit}
@@ -2163,7 +2137,7 @@ export default function Home() {
       {showMap && (
         <CharacterMap
           characters={result.characters}
-          snapshots={visibleSnapshots}
+          snapshots={readSnapshots}
           lastChapter={currentChapterIndex}
           chapterIndex={currentIndex}
           chapterTitles={book.chapters.map((ch) => ch.title)}
@@ -2171,6 +2145,7 @@ export default function Home() {
           currentResult={result}
           onResultEdit={applyResultEdit}
           onSearch={() => setShowSearch(true)}
+          onRecap={setRecapChapter}
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
           followed={stored?.followed}
@@ -2188,7 +2163,7 @@ export default function Home() {
       {!showMap && <PullUpSheet
         chapters={book.chapters}
         currentIndex={currentIndex}
-        snapshots={visibleSnapshots}
+        snapshots={readSnapshots}
         onChapterSelect={(i) => handleChapterChange(i)}
         visibleChapterOrders={visibleChapterOrders}
       />}
@@ -2201,11 +2176,11 @@ export default function Home() {
         <ChatPanel
           bookTitle={book.title}
           bookAuthor={book.author}
-          lastAnalyzedIndex={stored.lastAnalyzedIndex}
-          currentChapterTitle={book.chapters[stored.lastAnalyzedIndex]?.title ?? `Chapter ${stored.lastAnalyzedIndex + 1}`}
+          lastAnalyzedIndex={currentChapterIndex}
+          currentChapterTitle={book.chapters[currentChapterIndex]?.title ?? `Chapter ${currentChapterIndex + 1}`}
           totalChapters={visibleChapterOrders?.size ?? book.chapters.length}
-          result={result}
-          snapshots={stored.snapshots ?? []}
+          result={readSnapshots[readSnapshots.length - 1]?.result ?? result}
+          snapshots={readSnapshots}
           chapterTitles={book.chapters.map((ch) => ch.title)}
           onClose={() => setShowChat(false)}
         />
@@ -2233,7 +2208,7 @@ export default function Home() {
         return (
           <CharacterModal
             character={char}
-            snapshots={stored?.snapshots ?? []}
+            snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? applyResultEdit : undefined}
@@ -2250,7 +2225,7 @@ export default function Home() {
         return (
           <LocationModal
             locationName={searchEntity.name}
-            snapshots={stored?.snapshots ?? []}
+            snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? applyResultEdit : undefined}
@@ -2267,7 +2242,7 @@ export default function Home() {
         return (
           <NarrativeArcModal
             arcName={searchEntity.name}
-            snapshots={stored?.snapshots ?? []}
+            snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? applyResultEdit : undefined}

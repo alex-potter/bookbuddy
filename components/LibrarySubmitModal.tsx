@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
 import type { BookBuddyExport, StoredBookState } from '@/types';
@@ -29,6 +30,7 @@ function extractStats(state: StoredBookState): Stats {
 }
 
 export default function LibrarySubmitModal({ title, author, onClose }: Props) {
+  useBackToClose(onClose);
   const [submitted, setSubmitted] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { shortTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import type { BookContainer, BookDefinition } from '@/types';
 import { mergeToSingleBook } from '@/lib/series';
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export default function BookStructureEditor({ container, chapters, onSave, onClose, mode, onReextract, lockedBookIndices }: Props) {
+  useBackToClose(onClose);
   const [books, setBooks] = useState<BookDefinition[]>(() => [...container.books].sort((a, b) => a.index - b.index));
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
   const [expandedBook, setExpandedBook] = useState<number | null>(null);
@@ -253,6 +256,14 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
     onSave({ ...container, books: reindexed, unassignedChapters: newUnassigned });
   }
 
+  /** The first or last chapter that will be read, not the cover or the glossary. */
+  const storyTitle = (book: BookDefinition, end: 'first' | 'last') => {
+    const step = end === 'first' ? 1 : -1;
+    let order = end === 'first' ? book.chapterStart : book.chapterEnd;
+    while (book.excludedChapters.includes(order) && order + step >= book.chapterStart && order + step <= book.chapterEnd) order += step;
+    return shortTitle(getChapterTitle(order));
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
       <div
@@ -264,11 +275,11 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
           <div>
             <h2 className="font-bold text-ink text-base">
               {mode === 'setup'
-                ? (books.length > 1 ? 'Confirm Series Structure' : 'Confirm Book Structure')
-                : (books.length > 1 ? 'Edit Series Structure' : 'Edit Book Structure')}
+                ? (books.length > 1 ? `${books.length} books in this file` : 'Check the chapters')
+                : (books.length > 1 ? 'Books in this series' : 'Chapters in this book')}
             </h2>
             <p className="text-xs text-ink-soft mt-0.5">
-              {books.length} book{books.length !== 1 ? 's' : ''} detected · {unassigned.length} unassigned chapter{unassigned.length !== 1 ? 's' : ''}
+              {books.length > 1 ? 'Untick any you don’t want, and tap one to see its chapters.' : 'Covers, notes and glossaries are left out.'}
             </p>
           </div>
           <button
@@ -330,7 +341,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                     ) : (
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p
-                          className={`text-sm font-medium truncate ${book.excluded ? 'text-ink-soft line-through' : 'text-ink '}`}
+                          className={`line-clamp-2 text-sm font-medium leading-snug ${book.excluded ? 'text-ink-soft line-through' : 'text-ink '}`}
                         >
                           {book.title}
                         </p>
@@ -351,14 +362,11 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       </div>
                     )}
                     <p className={`text-xs mt-0.5 ${book.excluded ? 'text-ink-soft ' : 'text-ink-soft '}`}>
-                      {getChapterTitle(book.chapterStart)} &rarr; {getChapterTitle(book.chapterEnd)}
-                      <span className="ml-2">&middot; {chapterCount} ch.</span>
+                      {chapterCount} chapter{chapterCount === 1 ? '' : 's'}, “{storyTitle(book, 'first')}” to “{storyTitle(book, 'last')}”
                     </p>
                   </div>
                   {isLocked ? (
                     <span className="text-xs text-ok font-medium flex-shrink-0">Confirmed</span>
-                  ) : !book.confirmed ? (
-                    <span className="text-xs text-rust font-medium flex-shrink-0">Unconfirmed</span>
                   ) : null}
                 </div>
 
@@ -374,21 +382,21 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       <div className="flex items-center gap-1 pb-1">
                         <button
                           onClick={() => handleExpandStart(book.index)}
-                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
+                          className="min-h-11 text-xs text-ink-soft px-2"
                           title="Absorb previous chapter"
                         >
                           &#x25B2; Expand start
                         </button>
                         <button
                           onClick={() => handleShrinkStart(book.index)}
-                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
+                          className="min-h-11 text-xs text-ink-soft px-2"
                           title="Release first chapter"
                         >
                           &#x25BC; Shrink start
                         </button>
                       </div>
                     )}
-                    <div className="max-h-40 overflow-y-auto space-y-1">
+                    <div className="max-h-64 overflow-y-auto">
                       {Array.from({ length: book.chapterEnd - book.chapterStart + 1 }, (_, j) => {
                         const order = book.chapterStart + j;
                         const isExcluded = book.excludedChapters.includes(order);
@@ -398,7 +406,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                         return (
                           <label
                             key={order}
-                            className={`flex items-start gap-2 text-xs cursor-pointer group ${isSplittable ? 'hover:bg-rust/10 rounded px-1 -mx-1 py-0.5' : ''}`}
+                            className={`flex min-h-11 items-start gap-3 py-2.5 text-[13px] cursor-pointer ${isSplittable ? 'hover:bg-rust/10 rounded px-1 -mx-1 py-0.5' : ''}`}
                             onClick={(e) => {
                               if (isSplittable) {
                                 e.preventDefault();
@@ -445,14 +453,14 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       <div className="flex items-center gap-1 pt-1">
                         <button
                           onClick={() => handleShrinkEnd(book.index)}
-                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
+                          className="min-h-11 text-xs text-ink-soft px-2"
                           title="Release last chapter"
                         >
                           &#x25B2; Shrink end
                         </button>
                         <button
                           onClick={() => handleExpandEnd(book.index)}
-                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
+                          className="min-h-11 text-xs text-ink-soft px-2"
                           title="Absorb next chapter"
                         >
                           &#x25BC; Expand end
@@ -524,7 +532,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
               onClick={handleConfirmAll}
               className="px-5 py-2 rounded-xl bg-rust text-white text-sm font-medium hover:bg-rust transition-colors"
             >
-              Confirm All &amp; Start
+              Looks right
             </button>
           ) : (
             <button

@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState, useEffect, useRef } from 'react';
 import GeminiKeySetup from './GeminiKeySetup';
 import { loadAiSettings, saveAiSettings, testConnection, diagnoseOllamaConnection, type AiSettings } from '@/lib/ai-client';
@@ -25,6 +26,7 @@ const ANTHROPIC_MODELS = [
 type TestState = 'idle' | 'testing' | 'ok' | 'error' | 'cors-error' | 'unreachable';
 
 export default function SettingsModal({ onClose }: Props) {
+  useBackToClose(onClose);
   const [settings, setSettings] = useState<AiSettings>(loadAiSettings);
   const [saved, setSaved] = useState(false);
   const [testState, setTestState] = useState<TestState>('idle');

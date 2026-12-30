@@ -1,5 +1,7 @@
 'use client';
 
+import { shortTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisResult, Snapshot } from '@/types';
 import { buildChatSystemPrompt, buildCompactChatSystemPrompt } from '@/lib/chat-context';
@@ -32,16 +34,17 @@ async function sendChat(
 }
 
 const SUGGESTIONS = [
-  'Summarise what has happened so far',
-  'Who are the most important characters?',
-  'What are the key locations in the story?',
-  'What are the main conflicts or tensions?',
+  'I dozed off. What happened in the last chapter?',
+  'Remind me of the whole story so far',
+  'Who is everyone, and how do they know each other?',
+  'What is still unresolved?',
 ];
 
 export default function ChatPanel({
   bookTitle, bookAuthor, lastAnalyzedIndex, currentChapterTitle,
   totalChapters, result, snapshots, chapterTitles, onClose,
 }: Props) {
+  useBackToClose(onClose);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -66,10 +69,6 @@ export default function ChatPanel({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -106,16 +105,14 @@ export default function ChatPanel({
     }
   }
 
-  const chaptersRead = lastAnalyzedIndex + 1;
-
   return (
-    <div className="fixed inset-0 z-50 flex flex-col sm:flex-row sm:items-stretch sm:justify-end" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 sm:flex-row sm:items-stretch" onClick={onClose}>
       {/* Backdrop */}
       <div className="hidden sm:block flex-1" />
 
       {/* Panel */}
       <div
-        className="flex flex-col bg-paper-raised border-t sm:border-t-0 sm:border-l border-border w-full sm:w-96 h-[75vh] sm:h-full shadow-2xl"
+        className="flex flex-col bg-paper-raised border-t sm:border-t-0 sm:border-l border-border h-[85dvh] w-full rounded-t-2xl shadow-2xl sm:h-full sm:w-96 sm:rounded-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -123,14 +120,14 @@ export default function ChatPanel({
           <div className="min-w-0">
             <p className="text-sm font-semibold text-ink truncate">Ask about your book</p>
             <p className="text-xs text-ink-dim truncate">
-              {isLocalProvider ? 'On-device AI · ' : 'Spoiler-free · '}knows ch. 1–{chaptersRead} of {totalChapters}
+              {isLocalProvider ? 'On-device AI · ' : 'Spoiler-free · '}knows the story up to “{shortTitle(currentChapterTitle)}”
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             {messages.length > 0 && (
               <button
                 onClick={() => setMessages([])}
-                className="text-xs text-ink-dim hover:text-ink-soft transition-colors"
+                className="min-h-11 px-2 text-xs text-ink-soft"
               >
                 Clear
               </button>
@@ -156,7 +153,7 @@ export default function ChatPanel({
                   <button
                     key={s}
                     onClick={() => handleSend(s)}
-                    className="w-full text-left px-3 py-2 text-xs text-ink-soft bg-paper hover:bg-paper-dark border border-border rounded-lg transition-colors"
+                    className="w-full text-left min-h-11 px-3 py-2 text-sm text-ink-soft bg-paper hover:bg-paper-dark border border-border rounded-lg transition-colors"
                   >
                     {s}
                   </button>
@@ -211,15 +208,16 @@ export default function ChatPanel({
               onKeyDown={handleKeyDown}
               placeholder="Ask about characters, plot, locations…"
               rows={1}
-              className="flex-1 resize-none bg-paper border border-border rounded-xl px-3 py-2 text-sm text-ink placeholder-ink-dim focus:outline-none focus:border-rust max-h-32 overflow-y-auto"
+              className="flex-1 resize-none bg-paper border border-border rounded-xl px-3 py-2.5 text-base text-ink placeholder-ink-dim focus:outline-none focus:border-rust max-h-32 overflow-y-auto"
               style={{ fieldSizing: 'content' } as React.CSSProperties}
             />
             <button
               onClick={() => handleSend()}
+              aria-label="Send"
               disabled={!input.trim() || loading}
-              className="flex-shrink-0 w-9 h-9 rounded-xl bg-rust hover:bg-rust/90 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors"
+              className="flex-shrink-0 h-11 w-11 rounded-xl bg-rust hover:bg-rust/90 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors"
             >
-              ↑
+              <span aria-hidden>↑</span>
             </button>
           </div>
         </div>

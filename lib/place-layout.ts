@@ -7,7 +7,7 @@
  */
 
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { findPlace, isRealPlace } from './place-tree';
+import { isRealPlace, placeKey } from './place-tree';
 
 export interface MapNode {
   id: string;
@@ -169,6 +169,32 @@ export function lineUp<T>(paths: T[][]): T[][] {
   });
 }
 
+// ─── Looking things up ───────────────────────────────────────────────────────
+
+/** Entries by name, then by an alias that only one of them has. Lists here don't change, so each is indexed once. */
+interface Index<T> { byName: Map<string, T>; byAlias: Map<string, T | null> }
+const indexes = new WeakMap<object, Index<unknown>>();
+
+function indexOf<T extends { name: string; aliases?: string[] }>(list: T[], toKey: (s: string) => string): Index<T> {
+  let index = indexes.get(list) as Index<T> | undefined;
+  if (!index) {
+    index = { byName: new Map(), byAlias: new Map() };
+    for (const x of list) {
+      if (!index.byName.has(toKey(x.name))) index.byName.set(toKey(x.name), x);
+      for (const a of new Set(x.aliases?.map(toKey))) index.byAlias.set(a, index.byAlias.has(a) ? null : x);
+    }
+    indexes.set(list, index);
+  }
+  return index;
+}
+
+/** Same as `findPlace`, for lists that are looked at thousands of times. */
+function findPlace(places: LocationInfo[], name: string | undefined): LocationInfo | undefined {
+  if (!name?.trim()) return undefined;
+  const { byName, byAlias } = indexOf(places, placeKey);
+  return byName.get(placeKey(name)) ?? byAlias.get(placeKey(name)) ?? undefined;
+}
+
 // ─── Building ────────────────────────────────────────────────────────────────
 
 const IMPORTANCE = { main: 0, secondary: 1, minor: 2 };
@@ -191,6 +217,8 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
   const latest = sorted[sorted.length - 1]?.result;
   const places = latest?.locations ?? [];
   const cast = group ?? castOf(sorted);
+  const castNames = cast.map((c) => [c.name, ...(c.aliases ?? [])].map(key));
+  const entry = new Map<string, Character>(); // each person's entry in the chapter before
   const visited = new Set<string>();
 
   /** The latest entry for a place, however an earlier chapter named it. */
@@ -229,8 +257,12 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
   const anyBig = places.some(isBig);
 
   // A ship gets one box for each place it has been, and only the current one is shown.
+  const settled = new Map<LocationInfo, MapNode>();
   const nodeFor = (place: LocationInfo, then: LocationInfo[]): MapNode => {
+    const known = settled.get(place);
+    if (known) return known;
     const path = chain(place, then).reverse();
+    const fixed = !path.some((p) => p.moves);
     if (anyBig && !isBig(path[0])) path.unshift({ name: UNPLACED, description: 'The book hasn’t said where these are.' });
     let at = root;
     for (const p of path) {
@@ -243,6 +275,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
       }
       at = next;
     }
+    if (fixed) settled.set(place, at);
     return at;
   };
 
@@ -261,12 +294,22 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
     const where = new Map<string, Whereabouts>();
     const status = new Map<string, Character['status']>();
     const paths = new Map<string, MapNode[]>();
-    for (const now of cast) {
-      const names = new Set([now.name, ...(now.aliases ?? [])].map(key));
-      const c = result.characters.find((x) => key(x.name) === key(now.name)) ?? result.characters.find((x) => names.has(key(x.name)));
+    const { byName } = indexOf(result.characters, key);
+    for (let i = 0; i < cast.length; i++) {
+      const now = cast[i];
+      let c: Character | undefined;
+      for (const n of castNames[i]) if ((c = byName.get(n))) break;
       if (!c) continue;
       status.set(now.name, c.status);
       const last = before.get(now.name);
+      // Most people do nothing in most chapters, and then share one entry with the chapter before.
+      const same = entry.get(now.name) === c;
+      entry.set(now.name, c);
+      if (same && last && appearing && settled.get(last.node.place) === last.node && !castNames[i].some((n) => appearing.has(n))) {
+        where.set(now.name, last);
+        seenNow.set(now.name, c.lastSeen ?? '');
+        continue;
+      }
       const at = c.currentLocation?.trim();
       seenNow.set(now.name, c.lastSeen ?? '');
       // Everyone carries over from chapter to chapter, so being listed doesn't mean being there.

@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import type { Character, NarrativeArc } from '@/types';
 import Face from '@/components/ui/Face';
@@ -15,6 +16,7 @@ interface Props {
 
 /** Choose who the map follows. */
 export default function GroupPicker({ cast, arcs, chosen, onDone, onClose }: Props) {
+  useBackToClose(onClose);
   const [picked, setPicked] = useState(() => new Set(chosen));
   const [query, setQuery] = useState('');
 

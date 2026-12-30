@@ -1,5 +1,6 @@
 'use client';
 
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 
 interface PickerItem {
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export default function EntityPicker({ items, onSelect, onClose, label }: Props) {
+  useBackToClose(onClose);
   const [search, setSearch] = useState('');
 
   const filtered = search.trim()

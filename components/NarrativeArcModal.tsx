@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeTitle } from '@/lib/normalize-title';
+import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import type { AnalysisResult, NarrativeArc, Snapshot } from '@/types';
 import { renameArc, mergeArcs, splitArc, deleteArc } from '@/lib/propagate-edit';
@@ -50,6 +52,7 @@ interface Props {
 }
 
 export default function NarrativeArcModal({ arcName, snapshots, chapterTitles, currentResult, onResultEdit, onClose, currentChapterIndex, onEntityClick }: Props) {
+  useBackToClose(() => { if (mode !== 'view') setMode('view'); else onClose(); });
   const [tab, setTab] = useState<'overview' | 'timeline'>('overview');
   const [mode, setMode] = useState<EditMode>('view');
 
@@ -487,7 +490,7 @@ export default function NarrativeArcModal({ arcName, snapshots, chapterTitles, c
                       <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-border border border-border" />
                       <div className="flex items-center gap-2 mb-1.5">
                         <p className="text-[11px] font-semibold text-ink-dim">
-                          Ch. {entry.chapterIndex + 1}{chapterTitles?.[entry.chapterIndex] ? ` — ${chapterTitles[entry.chapterIndex]}` : ''}
+                          {normalizeTitle(chapterTitles?.[entry.chapterIndex] ?? `Chapter ${entry.chapterIndex + 1}`)}
                         </p>
                         <span className={`text-[11px] px-1.5 py-px rounded border font-medium ${STATUS_BADGE[entry.status] ?? STATUS_BADGE.active}`}>
                           {entry.status}

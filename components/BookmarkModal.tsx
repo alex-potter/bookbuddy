@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment } from 'react';
+import { useBackToClose } from '@/lib/use-back-to-close';
+import { Fragment, useEffect, useRef } from 'react';
 import { normalizeTitle } from '@/lib/normalize-title';
 import BookBuddyIcon from '@/components/BookBuddyIcon';
 import type { EbookChapter } from '@/types';
@@ -17,6 +18,9 @@ interface Props {
 }
 
 export default function BookmarkModal({ chapters, currentBookmark, mode, onSelect, onClose, onShowAll, visibleChapterOrders }: Props) {
+  useBackToClose(onClose);
+  const here = useRef<HTMLButtonElement>(null);
+  useEffect(() => { here.current?.scrollIntoView({ block: 'center' }); }, []);
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${mode === 'import' ? 'bg-paper' : 'bg-black/50'}`} onClick={mode === 'import' ? undefined : onClose}>
       <div
@@ -39,7 +43,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
         <p className="text-xs text-ink-dim mb-3">
           {mode === 'import'
             ? 'Set your reading position to avoid spoilers.'
-            : 'Tap the chapter you\'ve read up to.'}
+            : 'Tap the last chapter you finished.'}
         </p>
 
         {/* Chapter list */}
@@ -79,6 +83,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
                     </div>
                   )}
                   <button
+                    ref={i === currentBookmark ? here : undefined}
                     onClick={() => onSelect(i)}
                     className={`w-full text-left px-3 py-3 text-sm rounded-lg transition-colors truncate ${
                       i === currentBookmark
@@ -86,7 +91,6 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
                         : 'text-ink-soft hover:bg-paper-dark'
                     }`}
                   >
-                    <span className="text-ink-dim mr-1.5 tabular-nums text-xs">{i + 1}.</span>
                     {normalizeTitle(ch.title)}
                   </button>
                 </Fragment>
