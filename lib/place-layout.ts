@@ -374,3 +374,16 @@ export function pathTo(node: MapNode): MapNode[] {
   for (let n: MapNode | null = node; n?.parent; n = n.parent) path.unshift(n);
   return path;
 }
+
+/** The smallest place with at least `share` of these people in it, counting each by weight. */
+export function gatheringPlace(root: MapNode, people: Array<{ node: MapNode; weight: number }>, share: number): MapNode {
+  const total = people.reduce((n, p) => n + p.weight, 0);
+  const inside = new Map<MapNode, number>();
+  for (const { node, weight } of people) for (const n of pathTo(node)) inside.set(n, (inside.get(n) ?? 0) + weight);
+  let top = root;
+  for (let next: MapNode | undefined = root; next;) {
+    top = next;
+    next = top.children.find((c) => total > 0 && (inside.get(c) ?? 0) >= share * total - 1e-9);
+  }
+  return top;
+}

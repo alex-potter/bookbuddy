@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { buildCharacterMap, castOf, divide, lineUp, pathTo, type Box, type MapNode } from '../place-layout';
+import { buildCharacterMap, castOf, divide, gatheringPlace, lineUp, pathTo, type Box, type MapNode } from '../place-layout';
 import { sampleSnapshots } from '../sample-story';
 
 const map = buildCharacterMap(sampleSnapshots);
@@ -51,6 +51,17 @@ describe('moves within a chapter', () => {
     expect(places('Wren')).toEqual(['The Blue Heron', 'The Blue Heron', 'Fenwater', 'Abbey of Reeds']);
     expect(places('Sister Agnes')).toEqual(Array(4).fill('Bell tower'));
     expect(map.frames.filter((f) => f.index === 0)).toHaveLength(1);
+  });
+});
+
+describe('gatheringPlace', () => {
+  it('goes where most of them are, however far away the odd one is', () => {
+    const people = [...ends(map)[7].where].filter(([, w]) => w.seen === 7).map(([, w]) => ({ node: w.node, weight: 1 }));
+    expect(people).toHaveLength(4);
+    const kestrel = people.find((p) => p.node.name === 'Kestrel bridge')!;
+    expect(gatheringPlace(map.root, [kestrel, kestrel, kestrel, { node: map.root.children[0], weight: 1 }], 0.7).name).toBe('Kestrel bridge');
+    expect(gatheringPlace(map.root, people, 1).name).toBe('Ondry');
+    expect(gatheringPlace(map.root, [], 1)).toBe(map.root);
   });
 });
 

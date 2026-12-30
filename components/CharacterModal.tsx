@@ -578,7 +578,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                     {character.currentLocation && character.currentLocation !== 'Unknown' && onEntityClick ? (
                       <button
                         onClick={() => onEntityClick('location', character.currentLocation)}
-                        className="min-h-8 text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
+                        className="min-h-10 text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
                       >
                         {character.currentLocation}
                       </button>
@@ -593,7 +593,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                       return idx != null && idx >= 0 && onChapterJump ? (
                         <button
                           onClick={() => onChapterJump(idx)}
-                          className="min-h-8 text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
+                          className="min-h-10 text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
                         >
                           {normalizeTitle(character.lastSeen)}
                         </button>
@@ -623,7 +623,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                           <div className="flex-1 min-w-0 pt-0.5">
                             <button
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', rel.character); }}
-                              className={`min-h-8 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
+                              className={`min-h-10 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >{rel.character}</button>
                             <span className="text-sm text-ink-dim"> — {rel.relationship}</span>
@@ -654,7 +654,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                         {entry.location && entry.location !== 'Unknown' && (
                           <p className="mb-1 text-[13px] text-ink-soft">{entry.before.length ? `${entry.before.join(' → ')} → ` : 'At '}<button
                             onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', entry.location!); }}
-                            className={onEntityClick ? 'min-h-8 text-left hover:underline cursor-pointer' : ''}
+                            className={onEntityClick ? 'min-h-10 text-left hover:underline cursor-pointer' : ''}
                             disabled={!onEntityClick}
                           >{entry.location}</button></p>
                         )}
@@ -664,7 +664,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                               <button
                                 key={name}
                                 onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', name); }}
-                                className={`min-h-8 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
+                                className={`min-h-10 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
                                 disabled={!onEntityClick}
                               >
                                 {name}

@@ -7,7 +7,7 @@ import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit'
 import { placesAround } from '@/lib/place-tree';
 import EntityPicker from '@/components/EntityPicker';
 import GroupPicker from './GroupPicker';
-import { buildCharacterMap, castOf, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
+import { buildCharacterMap, castOf, gatheringPlace, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
@@ -210,15 +210,20 @@ export default function CharacterMap({
 
   const { camera, size, wake, flyToBox } = useMapCamera(holder, { onTap: tap, onFrame, range });
 
-  /** Frame the smallest place that has everyone in it, to start where the story is. */
+  /** Frame the smallest place that has most of the chapter's people in it, to start where the story is. */
   const overview = useCallback((instant = false) => {
     if (!frame || !size.w) return;
     // People in this chapter come first; a scattered cast would otherwise always mean the whole world.
-    const placed = [...frame.where.values()].filter((w) => isPlaced(pathTo(w.node)[0]));
-    const here = placed.filter((w) => w.seen === frame.index);
-    const paths = (here.length && !group ? here : placed).map((w) => pathTo(w.node));
-    let top = root;
-    for (let i = 0; paths.length && paths.every((path) => path[i] && path[i] === paths[0][i]); i++) top = paths[0][i];
+    const placed = [...frame.where].filter(([, w]) => isPlaced(pathTo(w.node)[0]));
+    const here = placed.filter(([, w]) => w.seen === frame.index && w.certain);
+    const top = gatheringPlace(root, (here.length && !group ? here : placed).map(([name, w]) => ({
+      node: w.node, weight: { main: 3, secondary: 2, minor: 1 }[cast.find((c) => c.name === name)?.importance ?? 'minor'],
+    })), group ? 1 : 0.7);
+    return frameTop(top, instant);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame, size, root, kids, flyToBox, group, cast]);
+  function frameTop(place: MapNode, instant = false) {
+    let top = place;
     if (top !== root && !kids(top).length && top.parent) top = top.parent;
     if (top !== root) return flyToBox(top, { instant });
     const shown = kids(root);
@@ -226,7 +231,7 @@ export default function CharacterMap({
     const [x0, x1] = [Math.min(...shown.map((c) => c.x - c.w / 2)), Math.max(...shown.map((c) => c.x + c.w / 2))];
     const [y0, y1] = [Math.min(...shown.map((c) => c.y - c.h / 2)), Math.max(...shown.map((c) => c.y + c.h / 2))];
     flyToBox({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }, { instant });
-  }, [frame, size, root, kids, flyToBox, group]);
+  }
 
   /** A place with others inside fills the screen; a single room leaves its surroundings in view. */
   const lookAt = useCallback((node: MapNode, instant = false) => {
@@ -380,7 +385,7 @@ export default function CharacterMap({
             return (
               <div
                 key={n.id}
-                className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
+                className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open || room < 34 ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
                 style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)` }}
               >
                 {n.name}

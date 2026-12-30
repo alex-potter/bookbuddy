@@ -41,7 +41,8 @@ export function keepTalkedAbout(updated: Character[], known: Character[], text: 
     // Whoever is new has no earlier place to keep.
     if (!before || isHere({ name: c.name, aliases: [...(c.aliases ?? []), before.name, ...(before.aliases ?? [])] })) return c;
     talkedAbout.add(c.name);
-    return { ...c, currentLocation: before.currentLocation, lastSeen: before.lastSeen, stops: [] };
+    const news = c.status !== before.status;
+    return { ...c, currentLocation: before.currentLocation, lastSeen: before.lastSeen, stops: [], recentEvents: news ? c.recentEvents : before.recentEvents };
   });
   return { characters, talkedAbout };
 }

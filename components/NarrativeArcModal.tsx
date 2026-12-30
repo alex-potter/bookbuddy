@@ -446,7 +446,7 @@ export default function NarrativeArcModal({ arcName, snapshots, chapterTitles, c
                             <Face name={name} size={30} dead={charStatus === 'dead'} />
                             <button
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', name); }}
-                              className={`min-h-8 text-sm text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
+                              className={`min-h-10 text-sm text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >{name}</button>
                             <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ml-auto ${CHAR_STATUS_DOT[charStatus] ?? CHAR_STATUS_DOT.unknown}`} title={charStatus} />
@@ -466,7 +466,7 @@ export default function NarrativeArcModal({ arcName, snapshots, chapterTitles, c
                           <div>
                             <button
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', name); }}
-                              className={`min-h-8 text-sm font-medium text-ink text-left ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
+                              className={`min-h-10 text-sm font-medium text-ink text-left ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >{name}</button>
                             {desc && <p className="text-xs text-ink-dim mt-0.5 leading-relaxed">{desc}</p>}

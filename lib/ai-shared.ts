@@ -148,11 +148,9 @@ TEXT I HAVE READ:
 ${text}
 
 ARC RULES:
-- Identify 3–7 major plot threads (fewer is better — combine closely related threads into one).
-- Each arc should span multiple chapters and drive meaningful story action.
-- Do not create an arc for every scene; only for threads that have clear ongoing stakes.
-- "status": "active" = ongoing, "resolved" = concluded, "dormant" = paused/not mentioned recently.
-- The table of contents above shows the full scope of the book — create arcs broad enough to last, not micro-arcs for individual scenes.
+- An arc follows particular people and what they are trying to do. Name it after that: "Ned looks into Jon Arryn's death", not "The mystery" or "The war".
+- List the 1–4 that this chapter really starts. More will come. Don't make one for every scene.
+- "status": "active" = ongoing, "resolved" = the goal is met or lost, "dormant" = paused.
 
 ${PLACE_RULES}
 
@@ -240,7 +238,7 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 5. When returning an existing character, use their EXACT NAME from KNOWN CHARACTERS or ALSO TRACKED. Do NOT use a shortened form.
 6. ONLY include characters whose name or alias literally appears in the new chapter text. Do NOT hallucinate characters.
 7. For any location appearing in this chapter: include it in "updatedLocations", following the PLACE RULES below.
-8. For narrative arcs: include in "updatedArcs" only those that progressed or are new this chapter. Reuse exact names. Give each part of a split group its own arc.
+8. For narrative arcs: an arc follows particular people and what they are trying to do, and is named after that ("Merry and Pippin escape the orcs", not "The war"). Include in "updatedArcs" those that moved on in this chapter, under their exact names. If this chapter's people are after something no active arc covers, or a group has split up, add a NEW arc for them instead of stretching an old one. Mark an arc "resolved" once its goal is met or lost.
 9. Update the summary to reflect the story as of the current chapter.
 10. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 
@@ -468,7 +466,8 @@ export function mergeDelta(
   for (const updated of delta.updatedArcs ?? []) {
     if (!updated.name) continue;
     const idx = mergedArcs.findIndex((a) => a.name?.toLowerCase() === updated.name.toLowerCase());
-    if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated };
+    // The model lists whoever is in the chapter, so add them to those already in the arc.
+    if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated, characters: [...new Set([...(mergedArcs[idx].characters ?? []), ...(updated.characters ?? [])])] };
     else mergedArcs.push(updated);
   }
   return {

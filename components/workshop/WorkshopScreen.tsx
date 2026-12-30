@@ -65,8 +65,8 @@ interface WorkshopScreenProps {
 
 const TABS: { key: WorkshopTab; label: string }[] = [
   { key: 'chapters', label: 'Chapters' },
-  { key: 'structure', label: 'Structure' },
-  { key: 'entities', label: 'Entities' },
+  { key: 'structure', label: 'Books' },
+  { key: 'entities', label: 'People and places' },
   { key: 'library', label: 'Library' },
   { key: 'settings', label: 'Settings' },
 ];
@@ -102,7 +102,7 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
           </svg>
         </button>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-ink">Workshop</h2>
+          <h2 className="text-lg font-semibold text-ink">Manage book</h2>
           <p className="text-xs tabular-nums text-ink-dim truncate">{props.book.title}</p>
         </div>
       </header>
@@ -159,7 +159,7 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
               className="w-full px-4 py-3 rounded-xl border border-border text-left hover:border-rust/30 transition-colors"
             >
               <span className="text-sm text-ink">
-                {props.stored.container.books.length > 1 ? 'Edit Series Structure' : 'Edit Book Structure'}
+                {props.stored.container.books.length > 1 ? 'Edit books and chapters' : 'Edit chapters'}
               </span>
               <span className="text-xs tabular-nums text-ink-dim ml-2">
                 {props.stored.container.books.length} book{props.stored.container.books.length !== 1 ? 's' : ''}

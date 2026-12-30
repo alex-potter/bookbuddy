@@ -15,6 +15,11 @@ describe('detectChapterRange', () => {
       .toEqual(['PROLOGUE', 'Chapter 1: A Party', 'Chapter 2: The Past', 'Chapter 1: Meetings', 'Epilogue']);
   });
 
+  it('finds an untitled prologue and skips part pages, covers and unpunctuated numbers', () => {
+    expect(find('Cover Page', 'Dramatis Personae', 'Section 3', '~Book One: Pale', '1 The Hook', '2 A Wish', '3 Practice', 'GLOSSARY'))
+      .toEqual(['Section 3', '1 The Hook', '2 A Wish', '3 Practice']);
+  });
+
   it('keeps unnumbered chapters that sit between numbered ones', () => {
     expect(find('Chapter One', 'Interlude', 'Chapter Two', 'Chapter Three')).toHaveLength(4);
   });

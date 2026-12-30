@@ -135,7 +135,7 @@ export function tidySections(sections: Section[]): Section[] {
       s.continues
       || (fits(last, s, HUGE) && splitFrom(s) !== undefined && splitFrom(s) === splitFrom(last))
       // In a book that names its chapters, an unnamed file carries on the chapter before it.
-      || (mostlyNamed && last.title && i < lastNamed && fits(last, s, HUGE))
+      || (mostlyNamed && last.title && !ASIDE.test(last.title) && i < lastNamed && fits(last, s, HUGE))
       || (areScraps && countWords(last.text) < PACK && fits(last, s)));
     if (belongs) joined[joined.length - 1] = join(last, s);
     else joined.push(s);
@@ -150,6 +150,8 @@ export function tidySections(sections: Section[]): Section[] {
 
 // Never sent to the AI, so there's no need to cut them.
 const REFERENCE = /^\s*(index|glossary|notes|bibliography|appendix|appendices)\b/i;
+/** Pages around a story. Whatever follows one without a name is something else, such as an untitled prologue. */
+const ASIDE = /^\s*(cover|title\s+page|copyright|contents|table\s+of|dedication|epigraph|acknowledge?ments?|dramatis|cast\s+of|maps?\b|praise|also\s+by|about\s+the|(book|part|volume)\s+([ivxlc\d]+|[a-z]+)\b)/i;
 const SCENE_BREAK = /^\s*(?:[*#~•⁂—–-]\s*){1,7}$/;
 
 function cutLong(section: Section): Section[] {

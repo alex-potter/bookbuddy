@@ -25,3 +25,6 @@ export function capitalizedWords(text: string): Set<string> {
   }
   return found;
 }
+
+/** For searching: "eowyn" finds "Éowyn", and "althor" finds "al'Thor". */
+export const plainLetters = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’‘]/g, '').toLowerCase().trim();

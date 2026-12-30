@@ -1,5 +1,6 @@
 'use client';
 
+import { plainLetters } from '@/lib/names';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 import type { Character, NarrativeArc } from '@/types';
@@ -27,8 +28,8 @@ export default function GroupPicker({ cast, arcs, chosen, onDone, onClose }: Pro
   const groups = arcs
     .map((a) => ({ name: a.name, members: [...new Set(a.characters.flatMap((n) => named(n)?.name ?? []))] }))
     .filter((g) => g.members.length > 1);
-  const q = query.toLowerCase().trim();
-  const shown = q ? cast.filter((c) => [c.name, ...(c.aliases ?? [])].some((n) => n.toLowerCase().includes(q))) : cast;
+  const q = plainLetters(query);
+  const shown = q ? cast.filter((c) => [c.name, ...(c.aliases ?? [])].some((n) => plainLetters(n).includes(q))) : cast;
 
   const toggle = (names: string[]) => setPicked((old) => {
     const next = new Set(old);

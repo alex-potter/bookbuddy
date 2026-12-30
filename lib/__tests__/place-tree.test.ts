@@ -58,6 +58,15 @@ describe('checkPlaces', () => {
   const text = 'It was an imposing edifice in Pall Mall.\n\nHe sat down.';
   const check = (extra: Partial<LocationInfo>) => checkPlaces([place('Reform Club', 'site', 'Pall Mall', extra)], text)[0].parentLocation;
 
+  it('needs a region to be mentioned near its parent, and any parent to be named', () => {
+    const text = `The Shire was far away. ${'They walked on. '.repeat(60)}So ended the Emyn Muil. Ithilien, a part of Gondor, lay ahead. The tower stood dark.`;
+    const parent = (p: LocationInfo) => checkPlaces([{ ...p, parentQuote: 'So ended the Emyn Muil' }], text)[0].parentLocation;
+    expect(parent(place('Emyn Muil', 'region', 'The Shire'))).toBeUndefined();
+    expect(parent(place('Ithilien', 'region', 'Gondor'))).toBe('Gondor');
+    expect(parent(place('Dark tower', 'site', 'Mordor'))).toBeUndefined();
+    expect(parent(place('Dark tower', 'site', 'Ithilien'))).toBe('Ithilien');
+  });
+
   it('keeps a parent only when its quote is in the text', () => {
     expect(check({ parentQuote: 'an imposing edifice in Pall Mall' })).toBe('Pall Mall');
     expect(check({ parentQuote: 'a famous club in Pall Mall' })).toBeUndefined();

@@ -1,11 +1,11 @@
 'use client';
 
+import { plainLetters } from '@/lib/names';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useRef, useState } from 'react';
 import type { Character, NarrativeArc } from '@/types';
 import type { AggregatedCharacter, AggregatedLocation, AggregatedArc } from '@/lib/aggregate-entities';
 
-type SheetView = 'results' | 'preview';
 type EntityType = 'character' | 'location' | 'arc';
 
 interface SearchResult {
@@ -92,26 +92,19 @@ function buildSearchItems(
 
 function matchesQuery(item: SearchResult, query: string): boolean {
   if (!query) return true;
-  const q = query.toLowerCase();
-  if (item.name.toLowerCase().includes(q)) return true;
-  return item.aliases.some((a) => a.toLowerCase().includes(q));
+  const q = plainLetters(query);
+  return [item.name, ...item.aliases].some((n) => plainLetters(n).includes(q));
 }
 
 export default function SearchSheet({ isOpen, onClose, onEntitySelect, characters, locations, arcs }: Props) {
   useBackToClose(onClose, isOpen);
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<SheetView>('results');
-  const [selected, setSelected] = useState<SearchResult | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   // Reset state when sheet opens + body scroll lock
   useEffect(() => {
     if (isOpen) {
       setQuery('');
-      setView('results');
-      setSelected(null);
-      setTimeout(() => inputRef.current?.focus(), 100);
       document.body.style.overflow = 'hidden';
     }
     return () => {
@@ -125,7 +118,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
   const isDragging = useRef(false);
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
+    touchStartY.current = touchCurrentY.current = e.touches[0].clientY;
     isDragging.current = true;
   };
 
@@ -153,25 +146,15 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
   if (!isOpen) return null;
 
   const allItems = buildSearchItems(characters, locations, arcs);
-  const filtered = allItems.filter((item) => matchesQuery(item, query));
+  // Before anything is typed, the most important people, who are usually who the reader wants.
+  const filtered = query ? allItems.filter((item) => matchesQuery(item, query)) : allItems.filter((item) => item.type === 'character').slice(0, 12);
 
   // Sort: characters first, then locations, then arcs; alpha within each group
   const typeOrder: Record<EntityType, number> = { character: 0, location: 1, arc: 2 };
-  filtered.sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
+  if (query) filtered.sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
 
   const handleResultTap = (item: SearchResult) => {
-    setSelected(item);
-    setView('preview');
-  };
-
-  const handleBack = () => {
-    setView('results');
-    setSelected(null);
-  };
-
-  const handleViewDetails = () => {
-    if (!selected) return;
-    onEntitySelect(selected.type, selected.name);
+    onEntitySelect(item.type, item.name);
   };
 
   return (
@@ -185,44 +168,35 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
       {/* Sheet */}
       <div
         ref={sheetRef}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
         className="fixed inset-x-0 bottom-0 z-50 flex flex-col bg-paper-raised rounded-t-2xl shadow-2xl transition-transform duration-300"
-        style={{ maxHeight: '70vh' }}
+        style={{ maxHeight: '80dvh' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag handle */}
-        <div className="flex justify-center pt-3 pb-1">
+        {/* Only the handle drags the sheet, or scrolling the results back up would close it. */}
+        <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="flex touch-none justify-center pb-3 pt-3">
           <div className="h-1 w-10 rounded-full bg-border" />
         </div>
 
-        {view === 'results' ? (
-          <>
             {/* Search input */}
             <div className="px-4 pb-3">
               <input
-                ref={inputRef}
                 type="search"
-                placeholder="Search characters, locations, arcs…"
+                placeholder="Search people, places and storylines"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full text-sm px-3 py-2 rounded-lg border bg-paper outline-none transition-colors border-border text-ink placeholder-ink-dim focus:border-rust"
+                className="w-full text-base min-h-11 px-3 rounded-lg border bg-paper outline-none transition-colors border-border text-ink placeholder-ink-dim focus:border-rust"
               />
             </div>
 
             {/* Results list */}
             <div className="flex-1 overflow-y-auto px-3 pb-4">
               {allItems.length === 0 && (
-                <p className="text-sm text-ink-dim text-center py-8">No entities to search yet</p>
-              )}
-              {allItems.length > 0 && !query && (
-                <p className="text-sm text-ink-dim text-center py-8">Type to search…</p>
+                <p className="text-sm text-ink-dim text-center py-8">Nobody to search for yet</p>
               )}
               {allItems.length > 0 && query && filtered.length === 0 && (
                 <p className="text-sm text-ink-dim text-center py-8">No matches found</p>
               )}
-              {query && filtered.map((item) => (
+              {filtered.map((item) => (
                 <button
                   key={`${item.type}-${item.name}`}
                   onClick={() => handleResultTap(item)}
@@ -234,107 +208,10 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                       {TYPE_BADGE[item.type].label}
                     </span>
                   </div>
-                  <p className="text-[11px] text-ink-dim line-clamp-1 mt-0.5">{item.description}</p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-ink-soft">{[item.currentLocation !== 'Unknown' && item.currentLocation, item.description].filter(Boolean).join(' · ')}</p>
                 </button>
               ))}
             </div>
-          </>
-        ) : (
-          /* Preview card */
-          <div className="flex-1 overflow-y-auto px-4 pb-4">
-            {/* Back button */}
-            <button
-              onClick={handleBack}
-              className="flex items-center gap-1 text-sm text-ink-soft mb-3 active:text-ink"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="h-4 w-4">
-                <path fillRule="evenodd" d="M9.78 4.22a.75.75 0 0 1 0 1.06L7.06 8l2.72 2.72a.75.75 0 1 1-1.06 1.06L5.47 8.53a.75.75 0 0 1 0-1.06l3.25-3.25a.75.75 0 0 1 1.06 0Z" clipRule="evenodd" />
-              </svg>
-              Back to results
-            </button>
-
-            {selected && (
-              <div className="rounded-xl border border-border p-4">
-                {/* Header */}
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-base font-semibold text-ink">{selected.name}</span>
-                  <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_BADGE[selected.type].className}`}>
-                    {TYPE_BADGE[selected.type].label}
-                  </span>
-                </div>
-
-                {/* Character preview */}
-                {selected.type === 'character' && (
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2">
-                      {selected.status && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_BADGE_STYLES[selected.status]}`}>
-                          {selected.status.charAt(0).toUpperCase() + selected.status.slice(1)}
-                        </span>
-                      )}
-                      {selected.importance && (
-                        <span className="text-xs text-ink-soft capitalize">{selected.importance}</span>
-                      )}
-                    </div>
-                    {selected.currentLocation && (
-                      <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs">Location </span>
-                        {selected.currentLocation}
-                      </p>
-                    )}
-                    <p className="text-ink-soft line-clamp-3">{selected.description}</p>
-                  </div>
-                )}
-
-                {/* Location preview */}
-                {selected.type === 'location' && (
-                  <div className="space-y-2 text-sm">
-                    {selected.parentLocation && (
-                      <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs">Part of </span>
-                        {selected.parentLocation}
-                      </p>
-                    )}
-                    {selected.arc && (
-                      <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs">Arc </span>
-                        {selected.arc}
-                      </p>
-                    )}
-                    <p className="text-ink-soft line-clamp-3">{selected.description}</p>
-                  </div>
-                )}
-
-                {/* Arc preview */}
-                {selected.type === 'arc' && (
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2">
-                      {selected.arcStatus && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full border ${ARC_STATUS_STYLES[selected.arcStatus]}`}>
-                          {selected.arcStatus.charAt(0).toUpperCase() + selected.arcStatus.slice(1)}
-                        </span>
-                      )}
-                      {selected.characterCount !== undefined && (
-                        <span className="text-xs text-ink-soft">
-                          {selected.characterCount} character{selected.characterCount !== 1 ? 's' : ''}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-ink-soft line-clamp-3">{selected.description}</p>
-                  </div>
-                )}
-
-                {/* View Details button */}
-                <button
-                  onClick={handleViewDetails}
-                  className="mt-4 w-full py-2 rounded-lg bg-rust text-white text-sm font-medium active:scale-[0.98] transition-transform"
-                >
-                  View Details
-                </button>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </>
   );

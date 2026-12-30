@@ -1,5 +1,6 @@
 'use client';
 
+import { plainLetters } from '@/lib/names';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useState } from 'react';
 
@@ -22,9 +23,9 @@ export default function EntityPicker({ items, onSelect, onClose, label }: Props)
 
   const filtered = search.trim()
     ? items.filter((item) => {
-        const q = search.toLowerCase();
-        return item.name.toLowerCase().includes(q)
-          || (item.aliases ?? []).some((a) => a.toLowerCase().includes(q));
+        const q = plainLetters(search);
+        return plainLetters(item.name).includes(q)
+          || (item.aliases ?? []).some((a) => plainLetters(a).includes(q));
       })
     : items;
 

@@ -5,6 +5,7 @@ interface Section { title: string; text: string }
 // A title page or part heading, not worth a request to the AI.
 const SHORT = 500;
 const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*([.:)—–-]|$)|\d{1,3}\s+(?=\D))/i;
+const UNTITLED = /^section\s+\d+$/i;
 const OPENING = /^\s*(prologue|prelude)\b/i;
 const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
 const FRONT = /^\s*(cover\b|acknowledge?ments?|fore\s*word|preface|introduction\s+(by|to)|dedication|epigraph|title\s+page|about\s+the|author'?s?\s+note|(a\s+)?note\s+(on|from|by|to)|copyright|contents|table\s+of\s+contents|cast\s+of\s+characters|dramatis\s+personae|maps?\b|list\s+of|praise\s+for|also\s+by|(books|works)\s+by)/i;
@@ -28,6 +29,10 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
     // The book numbers its chapters, so trust that.
     start = first;
     end = last;
+    // An untitled prologue sits right before the first chapter, perhaps with a part page or a poem between.
+    for (let i = first - 1; i >= 0 && (UNTITLED.test(sections[i].title) || isShort(sections[i])); i--) {
+      if (UNTITLED.test(sections[i].title) && wordsIn(sections[i]) >= 800) start = i;
+    }
     for (let i = first - 1; i >= 0; i--) if (OPENING.test(sections[i].title)) start = i;
     for (let i = last + 1; i < sections.length; i++) if (CLOSING.test(sections[i].title)) end = i;
   } else {

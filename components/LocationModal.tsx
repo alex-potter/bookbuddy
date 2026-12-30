@@ -526,7 +526,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', c.name); }}
-                                className={`min-h-8 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
+                                className={`min-h-10 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                                 disabled={!onEntityClick}
                               >{c.name}</button>
                               <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[c.status] ?? STATUS_DOT.unknown}`} />
@@ -549,7 +549,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                         <li key={r.location}>
                           <button
                             onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', r.location); }}
-                            className={`min-h-8 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
+                            className={`min-h-10 text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                             disabled={!onEntityClick}
                           >{r.location}</button>
                           <p className="text-xs text-ink-soft mt-0.5 leading-snug">{r.relationship}</p>
@@ -584,7 +584,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                             <button
                               key={c.name}
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', c.name); }}
-                              className={`min-h-8 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
+                              className={`min-h-10 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >
                               <span className={`w-1 h-1 rounded-full flex-shrink-0 ${STATUS_DOT[c.status] ?? STATUS_DOT.unknown}`} />

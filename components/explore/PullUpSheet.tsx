@@ -2,7 +2,7 @@
 
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { Fragment, useRef, useState, useEffect, useCallback } from 'react';
-import { motion, useMotionValue, useTransform, animate, PanInfo } from 'framer-motion';
+import { motion, useDragControls, useMotionValue, useTransform, animate, PanInfo } from 'framer-motion';
 import type { EbookChapter, Snapshot } from '@/types';
 import { normalizeTitle } from '@/lib/normalize-title';
 
@@ -29,6 +29,7 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
   useBackToClose(() => setSnap('peek'), isOpen);
   const initialY = typeof window !== 'undefined' ? window.innerHeight * 0.85 - PEEK_HEIGHT : 624;
   const y = useMotionValue(initialY);
+  const controls = useDragControls();
 
   const snapshotSet = new Set(snapshots.map((s) => s.index));
 
@@ -110,16 +111,20 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
           marginBottom: 56,
         }}
         drag="y"
+        dragListener={false}
+        dragControls={controls}
         dragConstraints={{ top: 0, bottom: fullH - PEEK_HEIGHT }}
         dragElastic={0.1}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex justify-center pt-2 pb-1 cursor-grab active:cursor-grabbing flex-shrink-0">
+        {/* The handle and title drag the sheet; the list below them scrolls. */}
+        <div onPointerDown={(e) => controls.start(e)} className="flex flex-shrink-0 touch-none justify-center pb-1 pt-2">
           <div className="w-10 h-1 rounded-full bg-border" />
         </div>
 
         <div
-          className="px-4 pb-2 flex items-center justify-between flex-shrink-0"
+          className="px-4 pb-2 flex touch-none items-center justify-between flex-shrink-0"
+          onPointerDown={(e) => controls.start(e)}
           onClick={() => setSnap(snap === 'peek' ? 'half' : 'peek')}
         >
           <div className="min-w-0">

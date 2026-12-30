@@ -101,7 +101,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
           <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-paper flex items-center justify-center text-rust">
             <BookBuddyIcon className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-bold text-ink flex-1">Story Timeline</h2>
+          <h2 className="text-lg font-bold text-ink flex-1">The story so far</h2>
           <button
             onClick={onClose}
             className="flex h-11 w-11 items-center justify-center text-ink-dim hover:text-ink transition-colors"
@@ -182,7 +182,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                             />
 
                             {/* Summary */}
-                            <p className="text-sm text-ink-soft leading-relaxed">
+                            <p className={`text-sm text-ink leading-relaxed ${onSetReadingPosition ? 'pr-8' : ''}`}>
                               {ev.summary}
                             </p>
 
@@ -193,7 +193,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                                   <button
                                     key={`char-${name}`}
                                     onClick={(e) => { e.stopPropagation(); setSelectedCharacter(name); }}
-                                    className="min-h-8 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-paper text-ink hover:bg-paper-dark transition-colors"
+                                    className="min-h-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-paper text-ink hover:bg-paper-dark transition-colors"
                                   >
                                     <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" />
@@ -205,7 +205,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                                   <button
                                     key={`arc-${name}`}
                                     onClick={(e) => { e.stopPropagation(); setSelectedArc(name); }}
-                                    className="min-h-8 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rust/10 text-rust hover:bg-rust/10 transition-colors"
+                                    className="min-h-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rust/10 text-rust hover:bg-rust/10 transition-colors"
                                   >
                                     {name}
                                   </button>
@@ -214,7 +214,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                                   <button
                                     key={`loc-${name}`}
                                     onClick={(e) => { e.stopPropagation(); setSelectedLocation(name); }}
-                                    className="min-h-8 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-paper text-ink-soft hover:bg-paper-dark transition-colors"
+                                    className="min-h-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-paper text-ink-soft hover:bg-paper-dark transition-colors"
                                   >
                                     <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />

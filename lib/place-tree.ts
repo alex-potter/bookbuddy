@@ -7,6 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote } from './find-quote';
+import { nameParts } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -55,14 +56,36 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   return similarNames(a, b);
 }
 
-/** Clean the model's place entries, dropping parents that no quote in the text supports. */
+/** A region this many words from any mention of its parent wasn't placed there by the text. */
+const NEARBY = 100;
+
+/** Where a text mentions a place, counted in words. */
+function mentionsIn(text: string): (name: string) => number[] {
+  const words = (text.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []).map((w) => w.replace(/'s$/, ''));
+  return (name) => {
+    const parts = nameParts(name);
+    const wanted = new Set(parts.length ? parts : key(name).split(' '));
+    return words.flatMap((w, i) => (wanted.has(w) || (w.includes('-') && w.split('-').some((x) => wanted.has(x))) ? [i] : []));
+  };
+}
+
+/** Clean the model's place entries, dropping parents that the text doesn't support. */
 export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[] {
   const paragraphs = text.split(/\n\s*\n/);
+  const mentions = mentionsIn(text);
+  // A scene can spend pages in a city's streets without naming the city again, but
+  // for a whole region the quote alone proves little: it is often just about the region.
+  const isSupported = (name: string, parent: string, size?: PlaceSize) => {
+    const at = mentions(parent);
+    if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
+    return at.length > 0 || size === 'room';
+  };
   return places.map(({ parentLocation, parentQuote, size, moves, ...place }) => ({
     ...place,
     ...(size && PLACE_SIZES.includes(size) ? { size } : {}),
     ...(moves ? { moves } : {}),
     ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && parentQuote && findQuote(paragraphs, parentQuote) >= 0
+      && isSupported(place.name, parentLocation, size)
       ? { parentLocation: parentLocation.trim(), parentQuote }
       : {}),
   }));

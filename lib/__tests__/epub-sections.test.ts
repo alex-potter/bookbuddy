@@ -56,6 +56,11 @@ describe('chapters from an EPUB', () => {
     expect(countWords(chapters[0].text)).toBeGreaterThan(1700);
   });
 
+  it('does not hide an untitled prologue in the cast list before it', async () => {
+    const files = [{ name: 'cast', html: `<h1>Dramatis Personae</h1>${prose(300)}` }, { name: 'pro', html: prose(2000) }, ...[1, 2, 3].map((n) => ({ name: `c${n}`, html: `<h1>Chapter ${n}</h1>${prose(900)}` }))];
+    expect(titles(await book(files))).toEqual(['Dramatis Personae', 'Section 2', 'Chapter 1', 'Chapter 2', 'Chapter 3']);
+  });
+
   it('keeps unnamed chapters apart, but packs single pages together', async () => {
     const unnamed = (count: number, words: number) => book(Array.from({ length: count }, (_, i) => ({ name: `p${i}`, html: prose(words) })));
     expect(await unnamed(25, 2500)).toHaveLength(25);
