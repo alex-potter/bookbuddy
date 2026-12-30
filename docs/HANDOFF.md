@@ -51,13 +51,15 @@ Still to watch with real chapters:
 4. **Early mistakes.** A place's first size and kind stick. Only its parent can be corrected by hand.
 5. **Storage.** Every chapter stores a full copy of everything. Earthsea's 67 chapters take 6 MB.
 
-### Next idea: stops within a chapter
+### Ask first: stops within a chapter
+
+**Don't build this yet.** The user wants to see how big the gap is first. After the first Lord of the Rings chapters are analyzed with Gemini, compare the places people pass through in the text with the one place the map shows for each of them. "Three Is Company" is a good chapter for it, since the hobbits travel all through it. Show the user what was missed, chapter by chapter, and ask whether to go ahead.
 
 Keep the book's own chapters as the unit: readers think in them, and they are the spoiler boundary. The real loss is that the map only keeps where people are when a chapter *ends*, so a chapter that travels through four places shows one.
 
 Proposal: in the same request, ask for each character's places in order (`stops`, at most about 5, each a listed place), ending with `currentLocation`. The trail and slider could then show movement inside a chapter. It costs a longer reply, not more requests.
 
-Do this only after the current rules have been scored, and score it as its own change. Then check:
+If they say yes, do it only after the current rules have been scored, and score it as its own change. Then check:
 
 - Long chapters (over 60,000 characters) are already sent in parts, and each part's result is kept in the snapshot's `events`. The map doesn't use that yet.
 - Books with very short chapters spend one request on each. If that proves wasteful when catching up, send several short ones together but still save a result for each chapter.
@@ -74,7 +76,7 @@ It opens as one book: the prologue and 62 chapters. Five are over 60,000 charact
 - A static build deletes `.next`, which breaks a running dev server. Build in a copy with `NEXT_PUBLIC_CAPACITOR=true NEXT_PUBLIC_MOBILE=true npx next build --webpack`, copy `out/` back, then `npx cap sync android`.
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
-- The Galaxy has the version from 23:37 on 2026-12-29, without "Add EPUB" or following a group, and `The Kestrel (sample).bookbuddy` is in its Downloads.
+- The Galaxy has the build from 23:45 on 2026-12-29, with everything up to following a group. `The Kestrel (sample).bookbuddy` is in its Downloads.
 
 ## Not checked
 
