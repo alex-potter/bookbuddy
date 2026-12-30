@@ -310,6 +310,20 @@ export function levenshtein(a: string, b: string): number {
 
 const nameWords = (name: string) => name.toLowerCase().split(/[\s,.]+/).filter((w) => w && w !== 'the');
 
+const TITLES = new Set('mr mrs ms miss dr doctor sir lord lady master mistress captain colonel professor squire farmer king queen prince princess uncle aunt father mother brother sister old young'.split(' '));
+
+/** First names an entry is known to have used with this surname: "Old Odo Proudfoot" gives "odo". */
+const firstNames = (e: { name: string; aliases?: string[] }, surname: string) =>
+  [e.name, ...(e.aliases ?? [])].map(nameWords)
+    .filter((w) => w[w.length - 1] === surname)
+    .flatMap((w) => w.slice(0, -1).filter((x) => !TITLES.has(x)).slice(0, 1));
+
+/** Relatives: both have a first name with this surname, and none in common. */
+function areRelatives(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }, surname: string): boolean {
+  const [fa, fb] = [firstNames(a, surname), firstNames(b, surname)];
+  return fa.length > 0 && fb.length > 0 && !fa.some((n) => fb.includes(n));
+}
+
 /**
  * Whether two entries are the same person or place. Sharing a word isn't enough:
  * relatives share surnames, and "Jim's mother" is not "Jim's father".
@@ -321,7 +335,7 @@ function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string
 
   // One main name contains the other: "Livesey" and "Dr. Livesey"
   const [short, long] = [nameWords(a.name), nameWords(b.name)].sort((x, y) => x.length - y.length);
-  if (short.join('').length >= 4 && short.every((w) => long.includes(w))) return true;
+  if (short.join('').length >= 4 && short.every((w) => long.includes(w)) && !areRelatives(a, b, short[short.length - 1])) return true;
 
   // A one-letter spelling difference
   const [na, nb] = [norm(a.name), norm(b.name)];

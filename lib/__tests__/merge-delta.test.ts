@@ -22,8 +22,15 @@ describe('mergeDelta', () => {
     expect(merge(person('The Captain', ['the brown old seaman']), person('Taylor', ['old Taylor']))).toHaveLength(2);
   });
 
+  it('keeps relatives apart when one is listed by surname', () => {
+    expect(merge(person('Proudfoot', ['Old Odo Proudfoot', 'Odo Proudfoot']), person('Sancho Proudfoot'))).toHaveLength(2);
+  });
+
   it.each([
     [person('Livesey'), person('Dr. Livesey')],
+    [person('Proudfoot', ['Old Odo Proudfoot']), person('Odo Proudfoot')],
+    [person('Trelawney', ['Squire Trelawney']), person('John Trelawney')],
+    [person('Frodo', ['Frodo my lad']), person('Frodo Baggins')],
     [person('The Captain', ['Bill']), person('Billy Bones', ['Bill'])],
     [person('Trelawney'), person('Trelawny')],
   ])('joins two forms of one name', (a, b) => {
