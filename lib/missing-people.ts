@@ -18,7 +18,7 @@ const ACTS = new RegExp(`^(?:${SPEECH}|nodded|shook|looked|turned|smiled|laughed
 const TITLE = /^(?:Mr|Mrs|Ms|Dr|Miss|Sir|Ser|Lord|Lady|Captain|Master|Mistress|Uncle|Aunt|King|Queen|Prince|Princess|Sergeant|Corporal|Commander|Admiral|Detective)$/;
 
 /** How often each capitalized word in the text says or does something. */
-function actors(text: string): Map<string, { word: string; acts: number }> {
+export function actors(text: string): Map<string, { word: string; acts: number }> {
   const result = new Map<string, { word: string; acts: number }>();
   const afterThe = new Map<string, number>();
   const lower = new Map<string, number>();

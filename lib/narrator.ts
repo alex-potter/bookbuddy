@@ -5,25 +5,47 @@
  */
 
 import type { Character } from '@/types';
+import { actors } from './missing-people';
 import { nameParts } from './names';
 
-/** Things a narrator does. Characters who think "I must not fear" in someone else's story don't "nod" or "walk". */
-const DOES = /\bI (?:said|asked|answered|replied|told|nodded|shook|looked|turned|smiled|laughed|frowned|shrugged|glanced|stared|sat|stood|walked|ran|stepped|went|came|took|gave|held|pulled|pushed|lifted|raised|reached|grabbed|drew|put|felt|saw|heard|watched|leaned|followed|opened|closed|found|waited|woke|slept|got)\b/g;
+/** A narrator tells in the past: "I walked", "I was". Characters who think in someone else's story do it in the present: "I must not fear". */
+const TELLS = /\bI (?:\p{Ll}{2,}ed|was|wasn['’]t|had|hadn['’]t|did|didn['’]t|could|couldn['’]t|said|told|shook|sat|stood|ran|went|came|took|gave|held|drew|put|felt|saw|heard|found|woke|slept|got|knew|thought|made|left|began|spoke|kept|let|caught|fell|threw|rose|led|met|brought|spent|read)(?![\p{L}])/gu;
+
+/** The text without what people say. A quotation that isn't closed goes on to the end of its paragraph. British books use ‘single’ marks. */
+const withoutSpeech = (text: string) => text.split(/\n\s*\n/).map((p) => p.replace(/[“"][^”"]*(?:[”"]|$)/g, ' ').replace(/(^|[\s—–(])‘(?:[^’]|’(?=\p{L}))*(?:’|$)/gu, '$1')).join('\n');
+
+/** How often in 1000 words. In 12 series, chapters told by "I" had 8 to 70 and nearly all others less than 4. */
+const LEAST = 7;
 
 /** Whether the text is told in the first person: the narrator acts, outside of what people say. */
 export function isFirstPerson(text: string): boolean {
-  // A quotation that isn't closed goes on to the end of its paragraph.
-  const told = text.split(/\n\s*\n/).map((p) => p.replace(/[“"][^”"]*(?:[”"]|$)/g, ' ')).join('\n');
+  const told = withoutSpeech(text);
   const words = told.split(/\s+/).length;
-  const does = told.match(DOES)?.length ?? 0;
-  return does >= 4 && (does * 1000) / words >= 2.5;
+  const tells = told.match(TELLS)?.length ?? 0;
+  return tells >= 4 && (tells * 1000) / words >= LEAST;
 }
 
 export const NARRATOR = 'Narrator';
 const isPlaceholder = (name: string) => /^(the )?(unnamed )?narrator$/i.test(name.trim());
 
-/** The marked narrator of a first-person text, if the reply has one. A mark in any other text is a mistake. */
-export const narratorOf = (people: Character[]): Character | undefined => people.find((c) => c.narrator) ?? people.find((c) => isPlaceholder(c.name));
+const RANK = { main: 0, secondary: 1, minor: 2 };
+
+/**
+ * The narrator of a first-person text, if the reply lists them. Models often forget the mark, and asking
+ * costs a request, but an important person whom the telling never has say or do anything is the narrator:
+ * "Landers nodded", but never "Bob nodded".
+ */
+export function narratorOf(people: Character[], text = ''): Character | undefined {
+  const marked = people.find((c) => c.narrator) ?? people.find((c) => isPlaceholder(c.name));
+  if (marked || !text) return marked;
+  const acting = actors(withoutSpeech(text));
+  const unnamed = people.filter((c) => {
+    const parts = nameParts(c.name);
+    return c.importance !== 'minor' && parts.length > 0 && !parts.some((w) => acting.has(w));
+  }).sort((a, b) => RANK[a.importance] - RANK[b.importance]);
+  // Two equally important people leave it open.
+  return unnamed.length && RANK[unnamed[0].importance] !== RANK[unnamed[1]?.importance ?? 'minor'] ? unnamed[0] : undefined;
+}
 
 /** Once a narrator gets a name, use it for the "Narrator" of earlier chapters, unless that was someone else. */
 export function nameNarrator<T extends { characters: Character[]; arcs?: Array<{ characters: string[] }> }>(known: T, narrator: Character | undefined): T {

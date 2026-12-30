@@ -431,7 +431,7 @@ function groundInText(delta: ChapterDelta, title: string, text: string, before: 
   const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
   const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
   const listedPeople = sanitizeEntityNames(delta.updatedCharacters);
-  const teller = isFirstPerson(text) ? narratorOf(listedPeople) : undefined;
+  const teller = isFirstPerson(text) ? narratorOf(listedPeople, text) : undefined;
   const named = separateListed(validateCharactersAgainstText(listedPeople.filter((c) => c !== teller), text).validated);
   // The narrator needn't be named in the chapter, but a name nobody has given yet is the model's own knowledge.
   const isKnown = !!teller && (before.characters.some((c) => c.name.toLowerCase() === teller.name.toLowerCase()) || validateCharactersAgainstText([teller], text).validated.length > 0);

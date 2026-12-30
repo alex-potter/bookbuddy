@@ -8,6 +8,7 @@ it('knows a story told by someone who says "I" from one where people only say or
   expect(isFirstPerson('I walked down to the inn. The captain nodded.\n\nI sat by the fire. “Rum,” he said. I told him no, and I stood up.')).toBe(true);
   expect(isFirstPerson('“I walked. I sat. I stood. I told him,” said Holden.\n\n“I went home. I slept. I woke,” he added.\n\nHe left.')).toBe(false);
   expect(isFirstPerson('Paul stared. I must not fear. I will face my fear. I will permit it to pass.')).toBe(false);
+  expect(isFirstPerson('‘I walked. I sat. I stood, and I didn’t say why. I told him,’ said Frodo. ‘I went home.’')).toBe(false);
   // A speech of several paragraphs leaves its quotation marks open.
   expect(isFirstPerson('“I walked. I sat.\n\n“I stood. I went home.\n\n“I slept,” said Gandalf.')).toBe(false);
 });
@@ -28,4 +29,12 @@ it('finds who the reply marked, or called the narrator', () => {
   expect(narratorOf([person('A'), person('B', true)])?.name).toBe('B');
   expect(narratorOf([person('A'), person('The narrator')])?.name).toBe('The narrator');
   expect(narratorOf([person('A')])).toBeUndefined();
+});
+
+it('works out who the narrator is when the reply does not say', () => {
+  const text = 'I walked in. Landers looked up.\n\n“Bob,” Landers said, “sit down. Kevin called.”\n\nI sat.';
+  const cast = [person('Dr. Landers'), person('Bob'), { ...person('Kevin'), importance: 'secondary' } as Character];
+  expect(narratorOf(cast, text)?.name).toBe('Bob');
+  expect(narratorOf([person('Bob'), person('Kevin')], text)).toBeUndefined();
+  expect(narratorOf([person('Dr. Landers')], text)).toBeUndefined();
 });
