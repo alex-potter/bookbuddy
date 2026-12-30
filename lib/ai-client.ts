@@ -15,6 +15,7 @@ import { askForMissing,
   sanitizeEntityNames,
 } from './ai-shared';
 import { missingPeople } from './missing-people';
+import { keepTalkedAbout } from './talked-about';
 import { checkPlaces, clearStops, finishStops, formatPlaces } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
@@ -427,7 +428,9 @@ export async function analyzeChapterClient(
   let accumulated = previousResult && clearStops(previousResult);
   const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
     const grounded = groundInText(delta, chunk.text);
-    const characters = grounded.updatedCharacters ?? [];
+    const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
+    grounded.updatedCharacters = updated;
+    const characters = updated.filter((c) => !talkedAbout.has(c.name));
     const locations = grounded.updatedLocations ?? [];
     onEvent?.({
       summary: grounded.summary ?? '',

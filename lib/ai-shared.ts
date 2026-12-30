@@ -339,7 +339,7 @@ function areRelatives(a: { name: string; aliases?: string[] }, b: { name: string
  * Whether two entries are the same person or place. Sharing a word isn't enough:
  * relatives share surnames, and "Jim's mother" is not "Jim's father".
  */
-function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }): boolean {
+export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }): boolean {
   const norm = (n: string) => n.toLowerCase().trim();
   const namesA = new Set([a.name, ...(a.aliases ?? [])].map(norm).filter(Boolean));
   if ([b.name, ...(b.aliases ?? [])].some((n) => namesA.has(norm(n)))) return true;

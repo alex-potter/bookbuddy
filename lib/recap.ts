@@ -37,14 +37,16 @@ export function chapterRecap(snapshots: Snapshot[], index: number): ChapterRecap
     const mentions = parts.flatMap((p) => { const m = find(p.characterSnapshots ?? [], character); return m ? [m] : []; });
     // Everyone carries over from chapter to chapter, so being listed doesn't mean being in this one.
     const present = parts.length ? mentions.length > 0 : !before || before.lastSeen !== character.lastSeen || before.recentEvents !== character.recentEvents;
-    if (!present) return [];
+    const died = character.status === 'dead' && !!before && before.status !== 'dead';
+    // News of a death counts, even if they weren't there.
+    if (!present && !died) return [];
     const told = [...new Set(mentions.map((m) => m.recentEvents?.trim()).filter(Boolean))];
     return [{
       character,
-      path: character.stops ?? [character.currentLocation].filter(isRealPlace),
+      path: !present ? [] : character.stops ?? [character.currentLocation].filter(isRealPlace),
       events: told.join(' ') || character.recentEvents || '',
       isNew: !before,
-      died: character.status === 'dead' && !!before && before.status !== 'dead',
+      died,
     }];
   });
   people.sort((a, b) => Number(b.died) - Number(a.died) || (RANK[a.character.importance] ?? 2) - (RANK[b.character.importance] ?? 2) || b.events.length - a.events.length);
