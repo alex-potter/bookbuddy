@@ -33,6 +33,10 @@ Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (
 
 On Android, a book can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
 
+### Updates of the Android app
+
+The app looks for a newer GitHub release once a day (`lib/app-update.ts`, `components/UpdateNotice.tsx`), and `AppUpdatePlugin.java` downloads it, checks GitHub's SHA-256, the package and the signing key, and opens Android's installer. So every release must be marked latest, be called `vX.Y.Z`, have a higher version, one `.apk`, and be signed with the same key. Its "What's new" shows the `###` headings and `- ` lines of the release notes. Google Play forbids this, so a Play version needs it taken out.
+
 ### Snapshot system
 
 Analysis is incremental. The first chapter produces a full `AnalysisResult` (characters, locations, arcs, summary). Subsequent chapters produce deltas merged via `mergeDelta` in `lib/ai-shared.ts`. Each snapshot is stored by chapter index, allowing rollback to any prior state. `lib/share-unchanged.ts` points unchanged entries at the previous chapter's object, which IndexedDB then stores once; keep it in every path that adds or saves snapshots.

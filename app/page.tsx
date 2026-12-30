@@ -38,6 +38,7 @@ import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
 import DoubtSheet, { questionFor } from '@/components/DoubtSheet';
 import ReportSheet from '@/components/ReportSheet';
+import UpdateNotice from '@/components/UpdateNotice';
 import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
@@ -1734,6 +1735,7 @@ export default function Home() {
     const savedBooks = listSavedBooks();
     return (
       <main className="min-h-dvh flex flex-col bg-paper">
+        <UpdateNotice />
         {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
         {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
         <div className="flex items-end border-b border-border px-2 sm:px-6 pt-4 sm:pt-6 overflow-x-auto scrollbar-none">
@@ -1922,6 +1924,7 @@ export default function Home() {
   return (
     <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
+      <UpdateNotice />
       {/* Modals — unchanged */}
       {showDoubts && stored && (
         <DoubtSheet

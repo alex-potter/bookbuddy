@@ -69,4 +69,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To install its own updates from GitHub (AppUpdatePlugin). Google Play doesn't allow that, so take both out for a Play version. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

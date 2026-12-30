@@ -7,6 +7,8 @@ import { loadAiSettings, saveAiSettings, testConnection, diagnoseOllamaConnectio
 import type { ModelInfo, DownloadProgress } from '@/lib/llama-plugin';
 import type { ModelEntry } from '@/lib/local-llm';
 import ReadMoreSheet from './ReadMoreSheet';
+import { VersionLine } from './UpdateNotice';
+import { canUpdate } from '@/lib/app-update';
 import { forgetLimits } from '@/lib/gemini-usage';
 import { GEMINI_MODELS } from '@/lib/llm-requests';
 import { OLLAMA_PREFERRED_CTX } from '@/lib/text-budget';
@@ -665,6 +667,7 @@ export default function SettingsModal({ onClose }: Props) {
         >
           {saved ? 'Saved ✓' : 'Save Settings'}
         </button>
+        <VersionLine native={canUpdate()} />
       </div>
     </div>
   );

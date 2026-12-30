@@ -135,7 +135,7 @@ Prebuilt APKs are published on the [**Releases page**](https://github.com/alex-p
 2. When Android warns about installing from an unknown source, allow it for your browser (**Settings → Apps → *your browser* → Install unknown apps**)
 3. Open the downloaded APK and tap **Install**
 
-Updates are not automatic — check the Releases page periodically, or **Watch → Custom → Releases** on the GitHub repo to get notified.
+From version 0.0.25 the app tells you when there is a new version and installs it when you tap **Update**. The first time, Android asks you to allow BookBuddy to install apps. You can also look yourself under **Settings → Check for updates**.
 
 The APK ships with the on-device llama.cpp engine bundled, so chat can run fully offline once you download a model in **Settings**. Analyzing chapters needs one of the other providers; Gemini's free tier is the default.
 
