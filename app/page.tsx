@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
+import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
@@ -139,7 +140,7 @@ function bestSnapshot(snapshots: Snapshot[], targetIndex: number): Snapshot | nu
 /** Add/replace a snapshot for this index */
 function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisResult, model?: string, appVersion?: string, events?: ChapterEvent[]): Snapshot[] {
   const without = snapshots.filter((s) => s.index !== index);
-  return shareUnchanged([...without, { index, result, ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }]);
+  return shareUnchanged([...without, { index, result, analyzedAt: today(), ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }]);
 }
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';

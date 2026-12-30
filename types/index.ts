@@ -123,6 +123,7 @@ export interface Snapshot {
   result: AnalysisResult;
   events?: ChapterEvent[];
   model?: string;        // model used to analyze this chapter (e.g. "qwen2.5:14b", "claude-haiku-4-5")
+  analyzedAt?: string;   // the day it was analyzed (e.g. "2026-12-30")
   appVersion?: string;   // Cast Atlas version that processed this chapter (e.g. "0.1.0")
 }
 
@@ -181,8 +182,21 @@ export interface SavedBookEntry {
   chapterCount?: number;
 }
 
+/** What a shared book was made with (lib/made-with.ts). */
+export interface MadeWith {
+  model?: string;
+  /** Chapters by each model. */
+  models?: Record<string, number>;
+  chapters: number;
+  /** First and last day of analyzing. */
+  from?: string;
+  to?: string;
+  appVersion?: string;
+}
+
 export interface BookExport {
   version: 3;
+  madeWith?: MadeWith;
   title: string;
   author: string;
   container: BookContainer;

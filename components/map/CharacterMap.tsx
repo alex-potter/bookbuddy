@@ -87,7 +87,7 @@ interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; a
 export default function CharacterMap({
   characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, onShare, checks = 0, onCheck, bookTitle, busy, followed, onFollow,
 }: Props) {
-  const { invited, answer } = useShareInvite(bookTitle, !!onShare);
+  const { invited, answer } = useShareInvite(bookTitle, !!onShare, snapshots);
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const [aspect, setAspect] = useState(PORTRAIT);
   const everyone = useMemo(() => castOf(allowed), [allowed]);
@@ -518,7 +518,7 @@ export default function CharacterMap({
             <>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold text-ink">You finished it!</p>
-                <p className="text-xs leading-snug text-ink-soft">Share the map with other readers? It holds none of the book’s text.</p>
+                <p className="text-xs leading-snug text-ink-soft">{invited === 'better' ? 'Your map comes from a better model than the library’s. Share it with other readers?' : 'Share the map with other readers? It holds none of the book’s text.'}</p>
               </div>
               <span className="flex flex-shrink-0 gap-1.5">
                 <button onClick={answer} className="rounded-full px-2.5 text-[13px] text-ink-soft">Not now</button>

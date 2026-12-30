@@ -4,6 +4,7 @@ import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
 import { isAppleTouch } from '@/lib/pwa/install-prompt';
+import { madeWith, modelName } from '@/lib/made-with';
 import { saveFile } from '@/lib/save-file';
 import { withoutBookText } from '@/lib/share-book';
 import type { StoredBookState } from '@/types';
@@ -15,6 +16,7 @@ interface Props {
 }
 
 interface Stats {
+  made: ReturnType<typeof madeWith>;
   chaptersAnalyzed: number;
   characters: number;
   locations: number;
@@ -23,6 +25,7 @@ interface Stats {
 
 function extractStats(state: StoredBookState): Stats {
   return {
+    made: madeWith(state.snapshots),
     chaptersAnalyzed: state.snapshots.length,
     characters: state.result?.characters?.length ?? 0,
     locations: state.result?.locations?.length ?? 0,
@@ -80,6 +83,8 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
 - **Chapters analyzed:** ${stats?.chaptersAnalyzed ?? 'unknown'}
 - **Characters:** ${stats?.characters ?? 'unknown'}
 - **Locations:** ${stats?.locations ?? 'unknown'}
+- **Model:** ${stats?.made.model ?? 'unknown'}
+- **Analyzed:** ${stats?.made.to ?? 'unknown'}
 
 ## Attach File
 
@@ -113,6 +118,7 @@ or click **Attach files** below.
             <div>
               <p className="text-sm font-medium text-ink">{title}</p>
               <p className="text-xs text-ink-soft">{author}</p>
+              {stats?.made.model && <p className="mt-1 text-xs text-ink-soft">Made with {modelName(stats.made.model)}{stats.made.to ? `, ${new Date(`${stats.made.to}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>}
             </div>
 
             {stats && (

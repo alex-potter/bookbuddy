@@ -30,3 +30,6 @@ graphify-out/
 
 # Books for the chapter test, downloaded by npm run eval:chapters:download
 eval/chapters/cache/
+
+# Made by scripts/library-index.js
+public/library.json

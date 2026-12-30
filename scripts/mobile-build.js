@@ -33,6 +33,9 @@ function listPwaFiles() {
   return files;
 }
 
+// The website lists what each shared book was made with; the Android app reads that list online.
+if (!isCapacitor) execSync('node scripts/library-index.js', { stdio: 'inherit', cwd: root });
+
 // Clear Next.js cache to prevent stale references
 fs.rmSync(path.join(root, '.next'), { recursive: true, force: true });
 

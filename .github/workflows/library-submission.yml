@@ -227,7 +227,12 @@ jobs:
             let prBody = `## Library Submission\n\n`;
             prBody += `- **Title:** ${TITLE}\n`;
             prBody += `- **Author:** ${AUTHOR}\n`;
-            prBody += `- **Path:** \`${TARGET_PATH}\`\n\n`;
+            // What it was made with, next to the one it would replace.
+            const made = (text) => { const m = JSON.parse(text).madeWith; return m ? `${m.model ?? 'unknown model'}, ${m.chapters} chapters, ${m.to ?? 'no date'}` : 'unknown'; };
+            prBody += `- **Path:** \`${TARGET_PATH}\`\n`;
+            prBody += `- **Made with:** ${made(content.toString('utf8'))}\n`;
+            if (IS_DUPLICATE === 'true') prBody += `- **Now in the library:** ${made(fs.readFileSync(TARGET_PATH, 'utf8'))}\n`;
+            prBody += `\n`;
             if (IS_DUPLICATE === 'true') {
               prBody += `> **Note:** This updates an existing book in the library.\n\n`;
             }

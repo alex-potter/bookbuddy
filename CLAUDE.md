@@ -109,6 +109,8 @@ The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns
 
 `books/` on `main` is the public library, which the app lists through GitHub. Shared files hold none of the book's text: every export goes through `withoutBookText` (`lib/share-book.ts`), so add any new field that quotes the book there. Only finished books belong in it, and we want every finished book there: the map invites the reader to share when `isFinished` (`lib/next-chapter.ts`) and the library lacks it (`components/map/useShareInvite.ts`).
 
+Each snapshot records its `model` and `analyzedAt`, and an export sums them up in `madeWith` (`lib/made-with.ts`). `scripts/library-index.js` lists those of the shared books in `library.json` when the website is built, and a reader who finishes a book the library has is asked to share only if theirs `isBetter`: a stronger model by `modelStrength`, no chapters missing. A book counts as its weakest model that did a tenth of it. New versions of known families rank by themselves; add a new family there. A newer date alone doesn't count.
+
 The Library tab also offers public-domain books (`lib/public-books.ts`). They come from Standard Ebooks' GitHub pages, because a static site can't download from Project Gutenberg.
 
 ### Recap
