@@ -2091,8 +2091,6 @@ export default function Home() {
           currentResult={result}
           onResultEdit={applyResultEdit}
           onSearch={() => setShowSearch(true)}
-          parentArcs={stored?.container.books[0]?.parentArcs}
-          locationAliasMap={derived.locationAliasMap}
         />
       )}
 

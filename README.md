@@ -20,7 +20,7 @@ Drop in an EPUB, tell BookBuddy how far you've read, and it builds a living dash
 - **Characters** — relationships, status, current location, recent events
 - **Map** — see where every character is, chapter by chapter, on a zoomable map built from the text
 - **Arcs** — every plot thread tracked through the chapters, including arcs that span an entire series
-- **Timeline & journeys** — see who was where, when
+- **Timeline** — what happened in each chapter
 - **Chat** — ask spoiler-free questions about anything in the read range
 - **Bookmarks** — scrub to any past chapter and the dashboard rewinds with you
 

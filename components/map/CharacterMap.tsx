@@ -1,13 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { AnalysisResult, Character, ParentArc, PlaceSize, Snapshot } from '@/types';
+import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import { buildCharacterMap, isPlaced, pathTo, type Circle, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
-import SubwayMap from '@/components/SubwayMap';
 import { useMapCamera, type Camera } from './useMapCamera';
 
 interface Props {
@@ -21,8 +20,6 @@ interface Props {
   currentResult?: AnalysisResult;
   onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   onSearch?: () => void;
-  parentArcs?: ParentArc[];
-  locationAliasMap?: Map<string, string>;
 }
 
 type Selection = { type: 'character'; name: string } | { type: 'place'; id: string } | null;
@@ -88,7 +85,7 @@ function Face({ name, color, size, dead, faint, selected, extra }: {
 }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, parentArcs, locationAliasMap,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch,
 }: Props) {
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
   const map = useMemo(() => buildCharacterMap(allowed), [allowed]);
@@ -115,12 +112,8 @@ export default function CharacterMap({
     tell.current = setTimeout(() => onChapterChange(frames[next].index), 350);
   };
 
-  // Kept stable: the journeys view lays itself out again whenever this changes.
-  const soFar = useMemo(() => allowed.filter((s) => frame && s.index <= frame.index), [allowed, frame]);
-
   const [selected, setSelected] = useState<Selection>(null);
   const [details, setDetails] = useState<Details>(null);
-  const [view, setView] = useState<'places' | 'journeys'>('places');
 
   // ── What to draw ───────────────────────────────────────────────────────────
   const kids = useCallback((n: MapNode) => n.children.filter((c) => frame?.visible.has(c.id)), [frame]);
@@ -244,7 +237,7 @@ export default function CharacterMap({
     else overview(instant);
   // Selecting someone doesn't move the camera by itself: tapping a face on the map shouldn't.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, size, map, view]);
+  }, [frame, size, map]);
   useEffect(() => { wake(); }, [selected, wake]);
 
   // ── Drawing ────────────────────────────────────────────────────────────────
@@ -305,99 +298,80 @@ export default function CharacterMap({
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:pl-16">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {view === 'journeys' ? (
-          <div className="h-full overflow-auto bg-paper pt-12">
-            <SubwayMap
-              snapshots={soFar} currentCharacters={characters} currentLocations={currentResult?.locations}
-              locationAliasMap={locationAliasMap} parentArcs={parentArcs}
-              onCharacterClick={(name) => setDetails({ type: 'character', name })}
-              onLocationClick={(name) => setDetails({ type: 'location', name })}
-              onArcClick={(name) => setDetails({ type: 'arc', name })}
-            />
-          </div>
-        ) : (
-          <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
-            <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
-              {drawn.map((n) => {
-                const [color, percent] = TINT[n.place.size ?? 'site'];
-                const chosen = place === n || whereabouts?.node === n;
-                return (
-                  <circle
-                    key={n.id} cx={sx(n.x)} cy={sy(n.y)} r={n.r * cam.k}
-                    fill={`color-mix(in srgb, var(${color}) ${percent}%, var(--paper))`}
-                    stroke={chosen ? 'var(--rust)' : `color-mix(in srgb, var(${color}) 45%, var(--border))`}
-                    strokeWidth={chosen ? 2.5 : 1.25}
-                    strokeDasharray={n.place.moves || !n.place.size ? '6 5' : undefined}
-                  />
-                );
-              })}
-              {trail.slice(1).map((to, i) => {
-                const from = trail[i];
-                const [x0, y0, x1, y1] = [sx(from.seats.x), sy(from.seats.y), sx(to.seats.x), sy(to.seats.y)];
-                const bend = 0.18;
-                return (
-                  <g key={i} opacity={0.3 + (0.6 * (i + 1)) / trail.length}>
-                    <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke="var(--rust)" strokeWidth={2.5} strokeDasharray="1 7" strokeLinecap="round" />
-                    <circle cx={x0} cy={y0} r={4} fill="var(--rust)" />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {labelled.map((n) => {
-              const r = n.r * cam.k;
-              const open = isOpen(n, cam.k);
-              const feet = Math.max(-Infinity, ...[...spots.values()].filter((s) => s.ax === n.x && s.ay === n.y).map((s) => s.oy + s.size / 2));
-              const y = open ? sy(n.y) - r : sy(n.y) + (feet > -Infinity ? Math.min(r - 9, feet + 13) : 0);
-              if (r < 30 || y < -8) return null;
+        <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
+          <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
+            {drawn.map((n) => {
+              const [color, percent] = TINT[n.place.size ?? 'site'];
+              const chosen = place === n || whereabouts?.node === n;
               return (
-                <div
-                  key={n.id}
-                  className={`pointer-events-none absolute left-0 top-0 text-center font-serif leading-[1.1] ${open ? 'truncate rounded-full border border-border bg-paper-raised px-2 py-0.5 text-xs text-ink-soft' : 'line-clamp-2 text-ink'}`}
-                  style={{ maxWidth: open ? r * 1.4 : r * 1.65, fontSize: open ? undefined : Math.max(10, Math.min(15, r * 0.25)), transform: `translate(${sx(n.x)}px, ${y}px) translate(-50%, -50%)` }}
-                >
-                  {n.name}
-                </div>
+                <circle
+                  key={n.id} cx={sx(n.x)} cy={sy(n.y)} r={n.r * cam.k}
+                  fill={`color-mix(in srgb, var(${color}) ${percent}%, var(--paper))`}
+                  stroke={chosen ? 'var(--rust)' : `color-mix(in srgb, var(${color}) 45%, var(--border))`}
+                  strokeWidth={chosen ? 2.5 : 1.25}
+                  strokeDasharray={n.place.moves || !n.place.size ? '6 5' : undefined}
+                />
               );
             })}
-
-            {[...cast].reverse().map((c) => {
-              const s = faces.current.get(c.name);
-              if (!s || s.alpha < 0.03) return null;
-              const x = sx(s.ax) + s.ox, y = sy(s.ay) + s.oy;
-              if (x < -40 || y < -40 || x > size.w + 40 || y > size.h + 40) return null;
-              const at = frame.where.get(c.name);
+            {trail.slice(1).map((to, i) => {
+              const from = trail[i];
+              const [x0, y0, x1, y1] = [sx(from.seats.x), sy(from.seats.y), sx(to.seats.x), sy(to.seats.y)];
+              const bend = 0.18;
               return (
-                <div key={c.name} className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: s.alpha, zIndex: person === c ? 2 : 1 }}>
-                  <Face name={c.name} color={colors.get(c.name)!} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={person === c} extra={spots.get(c.name)?.extra} />
-                </div>
+                <g key={i} opacity={0.3 + (0.6 * (i + 1)) / trail.length}>
+                  <path d={`M${x0} ${y0} Q${(x0 + x1) / 2 + (y1 - y0) * bend} ${(y0 + y1) / 2 - (x1 - x0) * bend} ${x1} ${y1}`} fill="none" stroke="var(--rust)" strokeWidth={2.5} strokeDasharray="1 7" strokeLinecap="round" />
+                  <circle cx={x0} cy={y0} r={4} fill="var(--rust)" />
+                </g>
               );
             })}
-          </div>
-        )}
+          </svg>
+
+          {labelled.map((n) => {
+            const r = n.r * cam.k;
+            const open = isOpen(n, cam.k);
+            const feet = Math.max(-Infinity, ...[...spots.values()].filter((s) => s.ax === n.x && s.ay === n.y).map((s) => s.oy + s.size / 2));
+            const y = open ? sy(n.y) - r : sy(n.y) + (feet > -Infinity ? Math.min(r - 9, feet + 13) : 0);
+            if (r < 30 || y < -8) return null;
+            return (
+              <div
+                key={n.id}
+                className={`pointer-events-none absolute left-0 top-0 text-center font-serif leading-[1.1] ${open ? 'truncate rounded-full border border-border bg-paper-raised px-2 py-0.5 text-xs text-ink-soft' : 'line-clamp-2 text-ink'}`}
+                style={{ maxWidth: open ? r * 1.4 : r * 1.65, fontSize: open ? undefined : Math.max(10, Math.min(15, r * 0.25)), transform: `translate(${sx(n.x)}px, ${y}px) translate(-50%, -50%)` }}
+              >
+                {n.name}
+              </div>
+            );
+          })}
+
+          {[...cast].reverse().map((c) => {
+            const s = faces.current.get(c.name);
+            if (!s || s.alpha < 0.03) return null;
+            const x = sx(s.ax) + s.ox, y = sy(s.ay) + s.oy;
+            if (x < -40 || y < -40 || x > size.w + 40 || y > size.h + 40) return null;
+            const at = frame.where.get(c.name);
+            return (
+              <div key={c.name} className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: s.alpha, zIndex: person === c ? 2 : 1 }}>
+                <Face name={c.name} color={colors.get(c.name)!} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={person === c} extra={spots.get(c.name)?.extra} />
+              </div>
+            );
+          })}
+        </div>
 
         <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
-          {view === 'places' ? (
-            <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
-              <button onClick={() => showPlace(root)} className="min-h-9 flex-shrink-0 px-2.5 text-ink-soft">All</button>
-              {crumbs.slice(-2).map((n, i) => (
-                <span key={n.id} className="flex min-w-0 items-center">
-                  <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
-                  <button onClick={() => showPlace(n)} className={`min-h-9 max-w-[7.5rem] truncate px-2 font-serif ${n === centre ? 'text-rust' : 'text-ink-soft'}`}>{n.name}</button>
-                </span>
-              ))}
-            </nav>
-          ) : <span />}
-          <div data-map-control className="pointer-events-auto flex flex-shrink-0 gap-1.5">
-            <button onClick={() => setView(view === 'places' ? 'journeys' : 'places')} className="min-h-9 rounded-full border border-border bg-paper-raised px-3 text-xs text-ink-soft shadow-sm">
-              {view === 'places' ? 'Journeys' : 'Places'}
+          <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
+            <button onClick={() => showPlace(root)} className="min-h-9 flex-shrink-0 px-2.5 text-ink-soft">All</button>
+            {crumbs.slice(-2).map((n, i) => (
+              <span key={n.id} className="flex min-w-0 items-center">
+                <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
+                <button onClick={() => showPlace(n)} className={`min-h-9 max-w-[7.5rem] truncate px-2 font-serif ${n === centre ? 'text-rust' : 'text-ink-soft'}`}>{n.name}</button>
+              </span>
+            ))}
+          </nav>
+          {onSearch && (
+            <button data-map-control onClick={onSearch} aria-label="Search" className="pointer-events-auto flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
             </button>
-            {onSearch && (
-              <button onClick={onSearch} aria-label="Search" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
-                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
