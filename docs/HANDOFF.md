@@ -2,9 +2,36 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
+## START HERE (session ended 2026-12-30, about 14:00 Pacific, in the middle of this)
+
+Task in progress, asked for by the user: see how the app does with **Harry Potter** (many people and rooms in one huge building) and **Dune** (rooms, cities, planets, space). Both are in `test_books/`. Then add finished books to the library.
+
+**Done and committed on `feat/character-map`, not on `main` and in no release:** commit 1670d51. Rooms people pass through are kept (`addWhereabouts`), "Hogwarts" isn't the Hogwarts Express, a quote's source isn't a chapter name, a Kindle collection's contents list gives its books, and a prompt rule asks for rooms in big buildings. One scoring run was in the normal range (rooms1 in the scratch folder); **run it once more**, since The Secret Garden's recall was 68.
+
+**Read so far, with that code** (states in `~/.cache/bookbuddy-work`):
+- `hp-state.json`: The Sorcerer's Stone, complete (17 chapters). Harry's path is right room by room.
+- `dune-state.json`: Dune, stopped partway. Places nest well (Arrakis > Arrakeen > government mansion > rooms; Caladan apart).
+- `book.sh hp 2 18` and `book.sh dune 10 57` read on from there. Delete a state file to start over. `txt/dune.json` has its chapters renamed by hand to "Chapter 1" to "Chapter 48", as on the book's contents page: don't parse it again without redoing that.
+
+**Bugs found, decided on, not written yet:**
+1. **"Mr. Dursley" and "Mrs. Dursley" are merged**, as any married couple would be: `isSameEntity` in `lib/ai-shared.ts` takes the one extra letter for a spelling. Compare the names without titles, and never join two with opposing titles (Mr/Mrs, Lord/Lady, Uncle/Aunt, King/Queen).
+2. **Fred and George are merged.** The model lists both but gives each the other's name as an alias. If one reply lists two people, drop aliases that are the other's name, unless the names share a part (Tyrion / Tyrion Lannister). Checked on eight readings: it only affects the twins.
+3. **Paul is called "Muad'Dib" from chapter 1**, because of the quote above it (Paul 47 times in the text, Muad'Dib twice). Rule: when two names have nothing in common, keep the one the chapter's text uses most. Strider must still become Aragorn. `mergeDelta` also always takes the longer name; it should only do that when the names share a part.
+4. Arc names can end in "[new]" too; only active, resolved and dormant are stripped.
+5. Room names are clumsy on the map ("Hogwarts castle grounds unused classroom" inside Hogwarts). Show them without the words their surrounding places already have.
+6. Shops in Diagon Alley came back without their street in this run, though an earlier run had it. Check whether the new prompt rule costs parents.
+
+**Then:** fix these with tests, read both books again (they were read with the bugs), run `findDoubtful` on them (`dq.mts <state> <book json>` in the scratch folder), correct by hand, publish with `publish1.mts` into `books/`, and release.
+
+**Free requests:** both Gemini models still answered at 13:30. Don't suggest cycling keys.
+
+**Waiting on GitHub:** the website fixes for iPhones are on `main` but were not live at the end of the session, because GitHub Actions was delayed (runs 52835444606 and 52836971880). When it is live, check with `~/.cache/bookbuddy-work/webkit` (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 node live.js`), then **tell the user, who is waiting to test on a real iPhone**: the Home Screen icon, the notch and home bar, picking a file, Export, and whether books survive closing the app.
+
+**Waiting on the user:** whether Play Protect still says "Harmful app blocked" with v0.0.27, and whether they saw it before v0.0.25 (when the updater was added); whether they backed up `~/.config/bookbuddy-signing`.
+
 ## Where things are
 
-- Everything is on `main`, which publishes the public site. `feat/character-map` is at the same commit.
+- `main` publishes the public site and has everything up to v0.0.27. `feat/character-map` is ahead with the work above.
 - Goal, in the user's words: accurate tracking of locations and events for characters in complex stories (Lord of the Rings, The Expanse, Malazan, Wheel of Time, Game of Thrones), free, for people who fall asleep, forget, and have kids.
 - Touch and portrait only. No map images. No users yet, so old saved books don't matter.
 - `CLAUDE.md` explains how each part works. `/map-preview` on the dev server shows the map with an invented story.
