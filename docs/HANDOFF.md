@@ -8,26 +8,9 @@ Written 2026-12-29. Delete this file once the work below is done.
 - Direction: show where every character is, chapter by chapter. No map images. Touch and portrait only. `CLAUDE.md` covers the place tree, the map, open-with and the visual style.
 - `/map-preview` on the dev server shows the map with an invented story.
 
-## 1. Score the place rules (not done)
+## 1. Score the place rules (done 2026-12-30)
 
-The final `PLACE_RULES` prompt (shortened again on 2026-12-29) in `lib/ai-shared.ts` has never been scored: Gemini's 500 free requests a day ran out. The limit resets at midnight Pacific.
-
-Run at most two books at once:
-
-```bash
-npm run eval -- --provider gemini --book treasure-island
-npm run eval -- --provider gemini --book wizard-of-oz
-```
-
-| | Precision / recall | `inside` right, wrong, missed | `linked` right, wrong |
-|---|---|---|---|
-| Before, first three books | 97 / 78 | 0, 0, 27 | 32, 12 |
-| Before, eighty-days | 92 / 86 | 0, 0, 15 | 9, 13 |
-| First version of the rules, treasure-island + wizard-of-oz | 98 / 93 | 8, 2, 10 | 32, 2 |
-
-One run each, so a few points is noise. The rules were then changed so that moved places get a new parent, "not placed" ones get filled in later, and compass directions aren't invented. One treasure-island run of an in-between version placed only 2 of 9.
-
-Tune only on those two books. When they look good, run `secret-garden` and `eighty-days` (held out: don't tune on their mistakes), then put the results in `eval/README.md`.
+Results are in `eval/README.md`. The rules stay as they are. They helped Eighty Days but not The Secret Garden, which is held out, so don't tune on its mistakes.
 
 ## 2. Long stories, read a chapter at a time
 
@@ -65,6 +48,16 @@ If they say yes, do it only after the current rules have been scored, and score 
 - Books with very short chapters spend one request on each. If that proves wasteful when catching up, send several short ones together but still save a result for each chapter.
 
 ## 3. The Lord of the Rings test
+
+Chapters 1 to 3 were analyzed with Gemini on 2026-12-30:
+
+- The place tree is right: Bag End in Hobbiton in the Shire, Crickhollow in Buckland.
+- Chapter 3 shows Frodo, Sam and Pippin going straight from Bag End to Woodhall. The Tookland, the fir-wood camp, the Woody End and the hollow tree are missing. In chapter 1 the party field is missing, and in chapter 2 the Green Dragon, where Sam starts. This is the gap to show the user before building stops.
+- "Proudfoot" (Odo) and Sancho Proudfoot were joined by `isSameEntity`. Fixed.
+- "Sandyman" (the miller) and Ted Sandyman, his son, are still joined. Their names alone can't tell them apart.
+- After chapter 1, Gandalf and Sam were at "Bagshot Row", which isn't on the place list (it has "Number 3 Bagshot Row"). Gandalf had really just left Bag End.
+
+Next: chapter 4 onwards.
 
 In `test_books/` (ignored by git), use **"The Lord of the Rings - John Ronald Reuel Tolkien.epub"**. The other two files are damaged.
 

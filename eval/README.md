@@ -44,6 +44,21 @@ The gain didn't carry over to the held-out book, so fact checking stays off by d
 
 Before the merge fix, the browser path combined different people who shared a word in their names. Over two runs of the held-out book the fix went from 103 right, 14 wrong, 36 missed to 128, 8, 20.
 
+### Place rules
+
+Same model, 2026-12-30, with the final `PLACE_RULES`. Totals are over the runs shown; precision and recall are given for each run.
+
+| Book | Runs | Precision / recall | `inside` right, wrong, missed | `linked` right, wrong |
+|---|---|---|---|---|
+| Treasure Island (tuned on) | 2 | 100 / 84, 100 / 78 | 6, 0, 12 | 21, 0 |
+| Wizard of Oz (tuned on) | 2 | 97 / 92, 97 / 89 | 9, 0, 9 | 33, 3 |
+| Eighty Days (held out), before | 1 | 92 / 86 | 0, 0, 15 | 9, 13 |
+| Eighty Days (held out), after | 2 | 93 / 91, 93 / 91 | 16, 0, 14 | 44, 0 |
+| The Secret Garden (held out), before | 3 | 98 / 78, 94 / 84, 93 / 79 | 0, 0, 27 | 39, 17 |
+| The Secret Garden (held out), after | 3 | 98 / 72, 96 / 73, 98 / 78 | 0, 2, 27 | 21, 24 |
+
+The gain carried over to Eighty Days but not to The Secret Garden, where fewer characters were linked to a place and recall was about 6 points lower. Its "before" runs used the older code (3068dd7) on the same day, because scores for that book vary a lot from run to run.
+
 Tried and dropped:
 
 - **More thinking** (`medium` or `high`; the default is `minimal`): more than twice as many wrong answers on the tuning books.
