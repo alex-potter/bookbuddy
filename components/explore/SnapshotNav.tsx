@@ -42,7 +42,7 @@ export default function SnapshotNav({ snapshots, chapters, viewingSnapshotIndex,
         disabled={pos <= 0 || playing}
         className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-base text-ink-soft hover:text-ink hover:bg-paper-dark disabled:opacity-30 disabled:cursor-default transition-colors"
       >&#8249;</button>
-      <span className="flex-1 text-center truncate px-1 font-serif text-sm">
+      <span className="flex-1 text-center truncate px-1 text-sm">
         {atLatest
           ? <><span className="font-semibold text-ink">ch.{(snap?.index ?? 0) + 1} — {chTitle}</span> <span className="text-xs text-ink-dim">(latest)</span></>
           : <><span className="text-xs text-ink-dim">Viewing </span><span className="font-semibold text-ink">ch.{snap.index + 1} — {chTitle}</span> <span className="text-xs text-ink-dim">({pos + 1}/{snaps.length})</span></>
@@ -57,7 +57,7 @@ export default function SnapshotNav({ snapshots, chapters, viewingSnapshotIndex,
       <select
         value={playSpeed}
         onChange={(e) => setPlaySpeed(Number(e.target.value))}
-        className="text-xs bg-transparent text-ink-dim border-none outline-none cursor-pointer hover:text-ink transition-colors font-mono"
+        className="text-xs bg-transparent text-ink-dim border-none outline-none cursor-pointer hover:text-ink transition-colors tabular-nums"
       >
         <option value={3000}>Slow</option>
         <option value={2000}>Normal</option>

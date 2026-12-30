@@ -69,7 +69,7 @@ export default function BottomNav({ activeTab, onChange }: BottomNavProps) {
             }`}
           >
             {icon}
-            <span className="text-[10px] font-medium">{label}</span>
+            <span className="text-[11px] font-medium">{label}</span>
             {active && <span className="w-1 h-1 rounded-full bg-rust" />}
           </button>
         );

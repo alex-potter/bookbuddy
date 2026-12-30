@@ -93,47 +93,47 @@ or click **Attach files** below.
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
       <div
-        className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl w-full max-w-md p-6 space-y-5"
+        className="bg-paper-raised border border-border rounded-2xl w-full max-w-md p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-stone-900 dark:text-zinc-100 text-base">Share to Library</h2>
-          <button onClick={onClose} className="text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors text-lg leading-none">✕</button>
+          <h2 className="font-bold text-ink text-base">Share to Library</h2>
+          <button onClick={onClose} className="text-ink-soft hover:text-ink transition-colors text-lg leading-none">✕</button>
         </div>
 
         {!submitted ? (
           <>
             <div>
-              <p className="text-sm font-medium text-stone-800 dark:text-zinc-200">{title}</p>
-              <p className="text-xs text-stone-400 dark:text-zinc-500">{author}</p>
+              <p className="text-sm font-medium text-ink">{title}</p>
+              <p className="text-xs text-ink-soft">{author}</p>
             </div>
 
             {stats && (
               <div className="grid grid-cols-2 gap-3">
-                <div className="bg-stone-50 dark:bg-zinc-800/50 rounded-lg px-3 py-2">
-                  <p className="text-xs text-stone-400 dark:text-zinc-500">Chapters analyzed</p>
-                  <p className="text-sm font-medium text-stone-800 dark:text-zinc-200">{stats.chaptersAnalyzed}{stats.chapterCount > 0 ? ` / ${stats.chapterCount}` : ''}</p>
+                <div className="bg-paper-raised rounded-lg px-3 py-2">
+                  <p className="text-xs text-ink-soft">Chapters analyzed</p>
+                  <p className="text-sm font-medium text-ink">{stats.chaptersAnalyzed}{stats.chapterCount > 0 ? ` / ${stats.chapterCount}` : ''}</p>
                 </div>
-                <div className="bg-stone-50 dark:bg-zinc-800/50 rounded-lg px-3 py-2">
-                  <p className="text-xs text-stone-400 dark:text-zinc-500">Characters</p>
-                  <p className="text-sm font-medium text-stone-800 dark:text-zinc-200">{stats.characters}</p>
+                <div className="bg-paper-raised rounded-lg px-3 py-2">
+                  <p className="text-xs text-ink-soft">Characters</p>
+                  <p className="text-sm font-medium text-ink">{stats.characters}</p>
                 </div>
-                <div className="bg-stone-50 dark:bg-zinc-800/50 rounded-lg px-3 py-2">
-                  <p className="text-xs text-stone-400 dark:text-zinc-500">Locations</p>
-                  <p className="text-sm font-medium text-stone-800 dark:text-zinc-200">{stats.locations}</p>
+                <div className="bg-paper-raised rounded-lg px-3 py-2">
+                  <p className="text-xs text-ink-soft">Locations</p>
+                  <p className="text-sm font-medium text-ink">{stats.locations}</p>
                 </div>
-                <div className="bg-stone-50 dark:bg-zinc-800/50 rounded-lg px-3 py-2">
-                  <p className="text-xs text-stone-400 dark:text-zinc-500">Story arcs</p>
-                  <p className="text-sm font-medium text-stone-800 dark:text-zinc-200">{stats.arcs}</p>
+                <div className="bg-paper-raised rounded-lg px-3 py-2">
+                  <p className="text-xs text-ink-soft">Story arcs</p>
+                  <p className="text-sm font-medium text-ink">{stats.arcs}</p>
                 </div>
               </div>
             )}
 
-            <p className="text-xs text-stone-400">Only analysis data is shared — no EPUB text or personal data.</p>
+            <p className="text-xs text-ink-soft">Only analysis data is shared — no EPUB text or personal data.</p>
 
             <button
               onClick={handleSubmit}
-              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-amber-500 text-zinc-900 hover:bg-amber-400 transition-colors"
+              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
             >
               Prepare Submission
             </button>
@@ -142,23 +142,23 @@ or click **Attach files** below.
           <>
             <div className="text-center space-y-2">
               <p className="text-2xl">✓</p>
-              <h3 className="font-semibold text-stone-800 dark:text-zinc-200">Almost there!</h3>
+              <h3 className="font-semibold text-ink">Almost there!</h3>
             </div>
 
-            <ol className="space-y-3 text-sm text-stone-600 dark:text-zinc-400">
+            <ol className="space-y-3 text-sm text-ink-soft">
               <li className="flex gap-2">
-                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-amber-500/15 text-amber-500 text-xs font-bold flex items-center justify-center">1</span>
-                <span>A <code className="text-xs bg-stone-100 dark:bg-zinc-800 px-1 rounded">.zip</code> file was downloaded to your device</span>
+                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">1</span>
+                <span>A <code className="text-xs bg-paper-dark px-1 rounded">.zip</code> file was downloaded to your device</span>
               </li>
               <li className="flex gap-2">
-                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-amber-500/15 text-amber-500 text-xs font-bold flex items-center justify-center">2</span>
+                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">2</span>
                 <span>A GitHub issue opened in a new tab — attach the zip file there</span>
               </li>
             </ol>
 
             <button
               onClick={onClose}
-              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-amber-500 text-zinc-900 hover:bg-amber-400 transition-colors"
+              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
             >
               Done
             </button>

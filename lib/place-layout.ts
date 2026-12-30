@@ -141,16 +141,23 @@ function layOut(node: MapNode, box: Box, aspect: number): void {
 
 const IMPORTANCE = { main: 0, secondary: 1, minor: 2 };
 
+/** Everyone in the latest of these chapters, most prominent first. */
+export function castOf(snapshots: Snapshot[]): Character[] {
+  const sorted = [...snapshots].sort((a, b) => a.index - b.index);
+  const latest = sorted[sorted.length - 1]?.result;
+  // Analyses often call many people "main", so whoever turns up in more chapters goes first.
+  const seenIn = new Map<string, Set<string>>();
+  for (const s of sorted) for (const c of s.result.characters) if (c.lastSeen) seenIn.set(key(c.name), (seenIn.get(key(c.name)) ?? new Set()).add(c.lastSeen));
+  const chapters = (c: Character) => Math.max(...[c.name, ...(c.aliases ?? [])].map((n) => seenIn.get(key(n))?.size ?? 0));
+  return [...(latest?.characters ?? [])].sort((a, b) => (IMPORTANCE[a.importance] ?? 2) - (IMPORTANCE[b.importance] ?? 2) || chapters(b) - chapters(a));
+}
+
 /** `aspect` is the shape of the screen, which every place's box stays as close to as it can. */
 export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT): CharacterMapData {
   const sorted = [...snapshots].sort((a, b) => a.index - b.index);
   const latest = sorted[sorted.length - 1]?.result;
   const places = latest?.locations ?? [];
-  // Analyses often call many people "main", so whoever turns up in more chapters goes first.
-  const seenIn = new Map<string, Set<string>>();
-  for (const s of sorted) for (const c of s.result.characters) if (c.lastSeen) seenIn.set(key(c.name), (seenIn.get(key(c.name)) ?? new Set()).add(c.lastSeen));
-  const chapters = (c: Character) => Math.max(...[c.name, ...(c.aliases ?? [])].map((n) => seenIn.get(key(n))?.size ?? 0));
-  const cast = [...(latest?.characters ?? [])].sort((a, b) => (IMPORTANCE[a.importance] ?? 2) - (IMPORTANCE[b.importance] ?? 2) || chapters(b) - chapters(a));
+  const cast = castOf(sorted);
 
   /** The latest entry for a place, however an earlier chapter named it. */
   const current = (name: string, then: LocationInfo[]): LocationInfo => {

@@ -28,28 +28,28 @@ export default function WelcomeBanner() {
   ];
 
   return (
-    <div className="relative max-w-sm mx-auto mb-6 p-5 rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+    <div className="relative max-w-sm mx-auto mb-6 p-5 rounded-2xl border border-border bg-paper-raised">
       <button
         onClick={dismiss}
-        className="absolute top-3 right-3 text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors text-lg leading-none"
+        className="absolute top-3 right-3 text-ink-soft hover:text-ink transition-colors text-lg leading-none"
         aria-label="Dismiss"
       >
         &#10005;
       </button>
 
-      <h3 className="text-sm font-semibold text-stone-800 dark:text-zinc-200 mb-3">
+      <h3 className="text-sm font-semibold text-ink mb-3">
         Getting started
       </h3>
 
       <ol className="space-y-3">
         {steps.map((step, i) => (
           <li key={i} className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 text-xs font-bold flex items-center justify-center mt-0.5">
+            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-rust/10 text-rust text-xs font-bold flex items-center justify-center mt-0.5">
               {i + 1}
             </span>
             <div>
-              <p className="text-sm font-medium text-stone-700 dark:text-zinc-300">{step.label}</p>
-              <p className="text-xs text-stone-500 dark:text-zinc-500">{step.detail}</p>
+              <p className="text-sm font-medium text-ink">{step.label}</p>
+              <p className="text-xs text-ink-soft">{step.detail}</p>
             </div>
           </li>
         ))}

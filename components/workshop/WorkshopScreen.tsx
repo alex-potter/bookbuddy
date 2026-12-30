@@ -99,8 +99,8 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
           </svg>
         </button>
         <div className="min-w-0">
-          <h2 className="font-serif text-lg font-semibold text-ink">Workshop</h2>
-          <p className="text-xs font-mono text-ink-dim truncate">{props.book.title}</p>
+          <h2 className="text-lg font-semibold text-ink">Workshop</h2>
+          <p className="text-xs tabular-nums text-ink-dim truncate">{props.book.title}</p>
         </div>
       </header>
 
@@ -155,10 +155,10 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
               onClick={() => setShowStructureEditor(true)}
               className="w-full px-4 py-3 rounded-xl border border-border text-left hover:border-rust/30 transition-colors"
             >
-              <span className="text-sm font-serif text-ink">
+              <span className="text-sm text-ink">
                 {props.stored.container.books.length > 1 ? 'Edit Series Structure' : 'Edit Book Structure'}
               </span>
-              <span className="text-xs font-mono text-ink-dim ml-2">
+              <span className="text-xs tabular-nums text-ink-dim ml-2">
                 {props.stored.container.books.length} book{props.stored.container.books.length !== 1 ? 's' : ''}
               </span>
             </button>
@@ -194,7 +194,7 @@ export default function WorkshopScreen(props: WorkshopScreenProps) {
               onClick={() => setShowSettings(true)}
               className="w-full px-4 py-3 rounded-xl border border-border text-left hover:border-rust/30 transition-colors"
             >
-              <span className="text-sm font-serif text-ink">AI Provider Settings</span>
+              <span className="text-sm text-ink">AI Provider Settings</span>
             </button>
           </div>
         )}
@@ -222,7 +222,7 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
         placeholder="Search library..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-dim font-serif focus:outline-none focus:border-rust mb-4"
+        className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-dim focus:outline-none focus:border-rust mb-4"
       />
       <div className="space-y-2">
         {filtered.map((book) => {
@@ -239,11 +239,11 @@ function WorkshopLibrary({ savedBooks, currentBookTitle, onLoadBook, onDeleteBoo
             >
               <BookCoverGradient title={book.title} className="w-10 flex-shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className={`text-sm font-serif font-medium truncate ${isCurrent ? 'text-rust' : 'text-ink'}`}>
+                <p className={`text-sm font-medium truncate ${isCurrent ? 'text-rust' : 'text-ink'}`}>
                   {book.title}
                 </p>
-                <p className="text-xs font-mono text-ink-dim">{book.author}</p>
-                <div className="flex gap-3 mt-1 text-xs font-mono text-ink-dim">
+                <p className="text-xs tabular-nums text-ink-dim">{book.author}</p>
+                <div className="flex gap-3 mt-1 text-xs tabular-nums text-ink-dim">
                   {book.lastAnalyzedIndex >= 0 && (
                     <span>Ch. {book.lastAnalyzedIndex + 1}{book.chapterCount ? `/${book.chapterCount}` : ''}</span>
                   )}

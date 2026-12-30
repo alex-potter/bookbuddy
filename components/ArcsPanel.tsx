@@ -24,9 +24,9 @@ interface Props {
 }
 
 const STATUS_CONFIG = {
-  active:   { label: 'Active',   dot: 'bg-amber-500',   badge: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
-  dormant:  { label: 'Dormant',  dot: 'bg-stone-400',   badge: 'bg-stone-100 dark:bg-zinc-800 text-stone-400 dark:text-zinc-500 border-stone-200 dark:border-zinc-700' },
-  resolved: { label: 'Resolved', dot: 'bg-emerald-500', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
+  active:   { label: 'Active',   dot: 'bg-rust',   badge: 'bg-rust/10 text-rust border-rust/30' },
+  dormant:  { label: 'Dormant',  dot: 'bg-ink-dim',   badge: 'bg-paper-dark text-ink-soft border-border ' },
+  resolved: { label: 'Resolved', dot: 'bg-ok', badge: 'bg-ok/10 text-ok border-ok/30' },
 };
 
 export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResult, onResultEdit, arcChapterMap: arcChapterMapProp, currentChapterIndex, parentArcs, onUpdateParentArcs, staleBooks, onRegroupArcs, container }: Props) {
@@ -56,8 +56,8 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
         <span className="text-5xl opacity-20">📖</span>
-        <p className="text-stone-500 dark:text-zinc-400 font-medium">No narrative arcs yet</p>
-        <p className="text-sm text-stone-400 dark:text-zinc-600 max-w-xs">
+        <p className="text-ink-soft font-medium">No narrative arcs yet</p>
+        <p className="text-sm text-ink-soft max-w-xs">
           Arcs are extracted as you analyze chapters. Re-analyze chapters with the latest model to populate this view.
         </p>
       </div>
@@ -95,13 +95,13 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
       <div key={arc.name} className="relative group">
         <button
           onClick={() => setSelectedArc(arc.name)}
-          className="w-full text-left rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 hover:border-stone-300 dark:hover:border-zinc-700 hover:shadow-sm transition-all cursor-pointer"
+          className="w-full text-left rounded-xl border border-border bg-paper-raised p-4 space-y-3 hover:border-border hover:shadow-sm transition-all cursor-pointer"
         >
           {/* Header row */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span className={`flex-shrink-0 w-2.5 h-2.5 rounded-full ${cfg.dot} ${arc.status === 'active' ? 'animate-pulse' : ''}`} />
-              <h3 className="font-semibold text-stone-800 dark:text-zinc-100 text-sm leading-snug">{arc.name}</h3>
+              <h3 className="font-semibold text-ink text-sm leading-snug">{arc.name}</h3>
             </div>
             <span className={`flex-shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full border ${cfg.badge}`}>
               {cfg.label}
@@ -109,7 +109,7 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
           </div>
 
           {/* Summary */}
-          <p className="text-sm text-stone-500 dark:text-zinc-400 leading-relaxed">{arc.summary}</p>
+          <p className="text-sm text-ink-soft leading-relaxed">{arc.summary}</p>
 
           {/* Characters involved */}
           {arc.characters.length > 0 && (
@@ -121,7 +121,7 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
                   tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); handleEntityClick('character', name); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); handleEntityClick('character', name); } }}
-                  className="text-[11px] px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700 hover:underline cursor-pointer"
+                  className="text-[11px] px-2 py-0.5 rounded-full bg-paper-dark text-ink-soft border border-border hover:underline cursor-pointer"
                 >
                   {name}
                 </span>
@@ -132,13 +132,13 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
           {/* Chapter span bar */}
           {chapters.length > 0 && totalChapters > 1 && (
             <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-stone-400 dark:text-zinc-600">
+              <div className="flex justify-between text-[11px] text-ink-soft">
                 <span>{firstCh !== null ? (container ? getDisplayLabel(container, firstCh) : (chapterTitles[firstCh] ?? `Ch. ${firstCh + 1}`)) : '—'}</span>
                 {lastCh !== firstCh && lastCh !== null && (
                   <span>{container ? getDisplayLabel(container, lastCh) : (chapterTitles[lastCh] ?? `Ch. ${lastCh + 1}`)}</span>
                 )}
               </div>
-              <div className="w-full h-1.5 bg-stone-100 dark:bg-zinc-800 rounded-full overflow-hidden relative">
+              <div className="w-full h-1.5 bg-paper-dark rounded-full overflow-hidden relative">
                 <div
                   className={`absolute top-0 h-full rounded-full ${cfg.dot} opacity-60`}
                   style={{
@@ -164,7 +164,7 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
           <div className="absolute top-3 right-12 z-10">
             <button
               onClick={(e) => { e.stopPropagation(); setMoveArc(moveArc === arc.name ? null : arc.name); }}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded text-stone-400 hover:text-stone-600 dark:text-zinc-600 dark:hover:text-zinc-400 transition-all"
+              className="opacity-0 group-hover:opacity-100 p-1 rounded text-ink-soft hover:text-ink-soft transition-all"
               title="Move to another group"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -172,19 +172,19 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
               </svg>
             </button>
             {moveArc === arc.name && (
-              <div className="absolute top-8 right-0 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px] z-20">
+              <div className="absolute top-8 right-0 bg-paper-raised border border-border rounded-lg shadow-lg py-1 min-w-[160px] z-20">
                 {parentArcs.filter((pa) => !pa.children.includes(arc.name)).map((pa) => (
                   <button
                     key={pa.name}
                     onClick={(e) => { e.stopPropagation(); handleMoveArc(arc.name, pa.name); }}
-                    className="w-full text-left px-3 py-1.5 text-xs text-stone-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800"
+                    className="w-full text-left px-3 py-1.5 text-xs text-ink-soft hover:bg-paper-dark "
                   >
                     {pa.name}
                   </button>
                 ))}
                 <button
                   onClick={(e) => { e.stopPropagation(); handleMoveArcToNew(arc.name); }}
-                  className="w-full text-left px-3 py-1.5 text-xs text-amber-500 hover:bg-stone-100 dark:hover:bg-zinc-800 border-t border-stone-100 dark:border-zinc-800"
+                  className="w-full text-left px-3 py-1.5 text-xs text-rust hover:bg-paper-dark border-t border-border "
                 >
                   + New group...
                 </button>
@@ -280,13 +280,13 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
     )}
     <div className="space-y-4">
       {staleBooks && staleBooks.length > 0 && onRegroupArcs && (
-        <div className="mb-4 px-4 py-3 rounded-xl border border-amber-300/50 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 flex items-center justify-between gap-3">
-          <p className="text-xs text-amber-700 dark:text-amber-400">
+        <div className="mb-4 px-4 py-3 rounded-xl border border-rust/50 bg-rust/10 flex items-center justify-between gap-3">
+          <p className="text-xs text-rust">
             Book structure changed for {staleBooks.join(', ')}. Arc groupings may be outdated.
           </p>
           <button
             onClick={onRegroupArcs}
-            className="flex-shrink-0 text-xs font-medium text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 transition-colors"
+            className="flex-shrink-0 text-xs font-medium text-rust hover:text-rust transition-colors"
           >
             Re-group arcs
           </button>
@@ -310,7 +310,7 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
             const cfg = STATUS_CONFIG[bestStatus];
 
             return (
-              <div key={pa.name} className="rounded-xl border border-stone-200 dark:border-zinc-800 overflow-hidden">
+              <div key={pa.name} className="rounded-xl border border-border overflow-hidden">
                 {/* Parent header */}
                 <button
                   onClick={() => setCollapsedGroups((prev) => {
@@ -318,11 +318,11 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
                     next.has(pa.name) ? next.delete(pa.name) : next.add(pa.name);
                     return next;
                   })}
-                  className="w-full text-left px-4 py-3 flex items-center gap-3 bg-stone-50 dark:bg-zinc-900/50 hover:bg-stone-100 dark:hover:bg-zinc-800/50 transition-colors"
+                  className="w-full text-left px-4 py-3 flex items-center gap-3 bg-paper-raised hover:bg-paper-dark transition-colors"
                 >
                   <svg
                     width="12" height="12" viewBox="0 0 12 12" fill="currentColor"
-                    className={`text-stone-400 dark:text-zinc-600 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}
+                    className={`text-ink-soft transition-transform ${isCollapsed ? '' : 'rotate-90'}`}
                   >
                     <path d="M4 2l4 4-4 4" />
                   </svg>
@@ -330,7 +330,7 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
                   {editingGroupName === pa.name ? (
                     <input
                       autoFocus
-                      className="text-sm font-semibold bg-transparent border-b border-amber-500 outline-none text-stone-800 dark:text-zinc-100"
+                      className="text-sm font-semibold bg-transparent border-b border-rust outline-none text-ink "
                       value={editNameValue}
                       onChange={(e) => setEditNameValue(e.target.value)}
                       onBlur={() => handleRenameGroup(pa.name, editNameValue)}
@@ -339,25 +339,25 @@ export default function ArcsPanel({ arcs, snapshots, chapterTitles, currentResul
                     />
                   ) : (
                     <span
-                      className="text-sm font-semibold text-stone-800 dark:text-zinc-100 cursor-text"
+                      className="text-sm font-semibold text-ink cursor-text"
                       onDoubleClick={(e) => { e.stopPropagation(); setEditingGroupName(pa.name); setEditNameValue(pa.name); }}
                     >
                       {pa.name}
                     </span>
                   )}
-                  <span className="text-[11px] text-stone-400 dark:text-zinc-600">
+                  <span className="text-[11px] text-ink-soft">
                     {childArcs.length} arc{childArcs.length !== 1 ? 's' : ''}
                   </span>
                   {isCollapsed && pa.summary && (
-                    <span className="ml-auto text-xs text-stone-400 dark:text-zinc-600 truncate max-w-[200px]">{pa.summary}</span>
+                    <span className="ml-auto text-xs text-ink-soft truncate max-w-[200px]">{pa.summary}</span>
                   )}
                 </button>
 
                 {/* Expanded children */}
                 {!isCollapsed && (
-                  <div className="p-3 space-y-3 bg-white dark:bg-zinc-900">
+                  <div className="p-3 space-y-3 bg-paper-raised">
                     {pa.summary && (
-                      <p className="text-xs text-stone-400 dark:text-zinc-500 leading-relaxed px-1">{pa.summary}</p>
+                      <p className="text-xs text-ink-soft leading-relaxed px-1">{pa.summary}</p>
                     )}
                     {childArcs.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]).map((arc) => renderArcCard(arc, true))}
                   </div>

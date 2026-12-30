@@ -219,7 +219,7 @@ export default function SettingsModal({ onClose }: Props) {
                       setDetectedCtx(null);
                       detectContextLength(undefined, m);
                     }}
-                    className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${settings.model === m ? 'border-amber-500/50 bg-amber-500/10 text-amber-400' : 'border-border text-ink-dim hover:border-ink-soft hover:text-ink-soft'}`}
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${settings.model === m ? 'border-rust/50 bg-rust/10 text-rust' : 'border-border text-ink-dim hover:border-ink-soft hover:text-ink-soft'}`}
                   >
                     {m}
                   </button>
@@ -237,7 +237,7 @@ export default function SettingsModal({ onClose }: Props) {
                       setSettings((prev) => ({ ...prev, ollamaContextLength: undefined }));
                       setSaved(false);
                     }}
-                    className="text-[10px] text-amber-400 hover:text-amber-300 transition-colors"
+                    className="text-[11px] text-rust hover:text-rust transition-colors"
                   >
                     Reset to default
                   </button>
@@ -255,7 +255,7 @@ export default function SettingsModal({ onClose }: Props) {
                     setSettings((prev) => ({ ...prev, ollamaContextLength: val }));
                     setSaved(false);
                   }}
-                  className="flex-1 accent-amber-500"
+                  className="flex-1 accent-rust"
                 />
                 <input
                   type="number"
@@ -273,10 +273,10 @@ export default function SettingsModal({ onClose }: Props) {
                   className="w-24 bg-paper border border-border rounded-lg px-2 py-1.5 text-xs text-ink text-right font-mono focus:outline-none focus:border-rust"
                 />
               </div>
-              <p className="mt-1 text-[10px] text-ink-dim">
+              <p className="mt-1 text-[11px] text-ink-dim">
                 {detectingCtx ? 'Checking model…' : `${detectError ? 'Could not check this model. ' : ''}Default: ${(detectedCtx ?? OLLAMA_PREFERRED_CTX).toLocaleString()}. Lower it if you run out of memory; higher values split chapters less.`}
                 {settings.ollamaContextLength && detectedCtx && settings.ollamaContextLength !== detectedCtx && (
-                  <span className="ml-1 text-amber-500/70">(overridden)</span>
+                  <span className="ml-1 text-rust/70">(overridden)</span>
                 )}
               </p>
             </div>
@@ -289,7 +289,7 @@ export default function SettingsModal({ onClose }: Props) {
                 className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink transition-colors"
               >
                 <span>Ollama Setup Guide</span>
-                <span className="text-[10px]">{guideOpen ? '▲' : '▼'}</span>
+                <span className="text-[11px]">{guideOpen ? '▲' : '▼'}</span>
               </button>
               {guideOpen && (
                 <div className="px-3 pb-3 space-y-2 text-xs text-ink-soft">
@@ -338,7 +338,7 @@ export default function SettingsModal({ onClose }: Props) {
                   href="https://console.anthropic.com/settings/keys"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] text-amber-400 hover:text-amber-300 transition-colors"
+                  className="text-[11px] text-rust hover:text-rust transition-colors"
                 >
                   Get a key →
                 </a>
@@ -360,7 +360,7 @@ export default function SettingsModal({ onClose }: Props) {
                   <button
                     key={m.id}
                     onClick={() => set('model', m.id)}
-                    className={`w-full text-left px-3 py-2 rounded-lg border text-sm transition-colors ${settings.model === m.id ? 'border-amber-500/50 bg-amber-500/10 text-amber-300' : 'border-border text-ink-soft hover:border-ink-soft'}`}
+                    className={`w-full text-left px-3 py-2 rounded-lg border text-sm transition-colors ${settings.model === m.id ? 'border-rust/50 bg-rust/10 text-rust' : 'border-border text-ink-soft hover:border-ink-soft'}`}
                   >
                     <span className="font-mono text-xs">{m.id.split('-').slice(0, 3).join('-')}</span>
                     <span className="ml-2 text-xs text-ink-dim">{m.label}</span>
@@ -390,7 +390,7 @@ export default function SettingsModal({ onClose }: Props) {
                 {GEMINI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
             </div>
-            <p className="text-[10px] text-ink-dim">
+            <p className="text-[11px] text-ink-dim">
               Free tier — no credit card required. Google may use free-tier content to improve its products. Your key is stored on this device only.
             </p>
           </div>
@@ -410,7 +410,7 @@ export default function SettingsModal({ onClose }: Props) {
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <span className="text-[10px] text-ink-dim self-center">Quick setup:</span>
+              <span className="text-[11px] text-ink-dim self-center">Quick setup:</span>
               {[
                 { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
                 { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free' },
@@ -423,7 +423,7 @@ export default function SettingsModal({ onClose }: Props) {
                     set('openaiCompatibleUrl', preset.url);
                     set('model', preset.model);
                   }}
-                  className="px-2 py-0.5 text-[10px] rounded-full border border-border text-ink-soft hover:bg-paper transition-colors"
+                  className="px-2 py-0.5 text-[11px] rounded-full border border-border text-ink-soft hover:bg-paper transition-colors"
                 >
                   {preset.name}
                 </button>
@@ -466,7 +466,7 @@ export default function SettingsModal({ onClose }: Props) {
         {settings.provider === 'local' && (
           <div className="space-y-3">
             {freeSpace !== null && (
-              <p className="text-[10px] text-ink-dim">
+              <p className="text-[11px] text-ink-dim">
                 Free space: {freeSpace > 1024 * 1024 * 1024
                   ? `${(freeSpace / (1024 * 1024 * 1024)).toFixed(1)} GB`
                   : `${(freeSpace / (1024 * 1024)).toFixed(0)} MB`}
@@ -484,14 +484,14 @@ export default function SettingsModal({ onClose }: Props) {
                     key={entry.id}
                     className={`rounded-lg border p-3 transition-colors ${
                       isSelected
-                        ? 'border-amber-500/50 bg-amber-500/10'
+                        ? 'border-rust/50 bg-rust/10'
                         : 'border-border'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-ink">{entry.name}</p>
-                        <p className="text-[10px] text-ink-dim">
+                        <p className="text-[11px] text-ink-dim">
                           {entry.sizeLabel} · {entry.description}
                         </p>
                       </div>
@@ -501,13 +501,13 @@ export default function SettingsModal({ onClose }: Props) {
                             {!isSelected && (
                               <button
                                 onClick={() => set('localModel', entry.fileName)}
-                                className="px-2 py-1 text-[10px] rounded border border-border text-ink-soft hover:border-amber-500/50 hover:text-amber-400 transition-colors"
+                                className="px-2 py-1 text-[11px] rounded border border-border text-ink-soft hover:border-rust/50 hover:text-rust transition-colors"
                               >
                                 Select
                               </button>
                             )}
                             {isSelected && (
-                              <span className="px-2 py-1 text-[10px] text-amber-400">Active</span>
+                              <span className="px-2 py-1 text-[11px] text-rust">Active</span>
                             )}
                             <button
                               onClick={async () => {
@@ -521,7 +521,7 @@ export default function SettingsModal({ onClose }: Props) {
                                   setLocalError(e instanceof Error ? e.message : 'Delete failed');
                                 }
                               }}
-                              className="px-2 py-1 text-[10px] rounded border border-red-300 dark:border-red-800 text-red-400 hover:bg-red-500/10 transition-colors"
+                              className="px-2 py-1 text-[11px] rounded border border-danger/40 text-danger hover:bg-danger/10 transition-colors"
                             >
                               Delete
                             </button>
@@ -534,7 +534,7 @@ export default function SettingsModal({ onClose }: Props) {
                               setDownloading(null);
                               setDownloadProgress(null);
                             }}
-                            className="px-2 py-1 text-[10px] rounded border border-red-300 dark:border-red-800 text-red-400 hover:bg-red-500/10 transition-colors"
+                            className="px-2 py-1 text-[11px] rounded border border-danger/40 text-danger hover:bg-danger/10 transition-colors"
                           >
                             Cancel
                           </button>
@@ -563,7 +563,7 @@ export default function SettingsModal({ onClose }: Props) {
                                 setDownloadProgress(null);
                               }
                             }}
-                            className="px-2 py-1 text-[10px] rounded border border-border text-ink-soft hover:border-amber-500/50 hover:text-amber-400 transition-colors"
+                            className="px-2 py-1 text-[11px] rounded border border-border text-ink-soft hover:border-rust/50 hover:text-rust transition-colors"
                           >
                             Download
                           </button>
@@ -576,11 +576,11 @@ export default function SettingsModal({ onClose }: Props) {
                       <div className="mt-2">
                         <div className="h-1.5 rounded-full bg-paper-dark overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                            className="h-full rounded-full bg-rust transition-all duration-300"
                             style={{ width: `${Math.round((downloadProgress.bytesDownloaded / downloadProgress.totalBytes) * 100)}%` }}
                           />
                         </div>
-                        <p className="text-[10px] text-ink-dim mt-1">
+                        <p className="text-[11px] text-ink-dim mt-1">
                           {(downloadProgress.bytesDownloaded / (1024 * 1024)).toFixed(0)} / {(downloadProgress.totalBytes / (1024 * 1024)).toFixed(0)} MB
                           ({Math.round((downloadProgress.bytesDownloaded / downloadProgress.totalBytes) * 100)}%)
                         </p>
@@ -592,10 +592,10 @@ export default function SettingsModal({ onClose }: Props) {
             </div>
 
             {localError && (
-              <p className="text-xs text-red-400 text-center">{localError}</p>
+              <p className="text-xs text-danger text-center">{localError}</p>
             )}
 
-            <p className="text-[10px] text-ink-dim text-center">
+            <p className="text-[11px] text-ink-dim text-center">
               Chat only — book analysis requires a cloud provider.
               <br />Models run entirely on your device. No data is sent anywhere.
             </p>
@@ -613,15 +613,15 @@ export default function SettingsModal({ onClose }: Props) {
             {testState === 'testing' ? 'Testing…' : 'Test connection'}
           </button>
           {testState === 'ok' && (
-            <p className="mt-1.5 text-xs text-emerald-400 text-center">✓ Connected — model replied: &ldquo;{testMsg}&rdquo;</p>
+            <p className="mt-1.5 text-xs text-ok text-center">✓ Connected — model replied: &ldquo;{testMsg}&rdquo;</p>
           )}
           {testState === 'cors-error' && (
             <div className="mt-1.5 text-center space-y-1">
-              <p className="text-xs text-red-400">✗ {testMsg}</p>
+              <p className="text-xs text-danger">✗ {testMsg}</p>
               {!guideOpen && (
                 <button
                   onClick={() => setGuideOpen(true)}
-                  className="text-[11px] text-amber-400 hover:text-amber-300 transition-colors"
+                  className="text-[11px] text-rust hover:text-rust transition-colors"
                 >
                   Show setup guide ↑
                 </button>
@@ -629,10 +629,10 @@ export default function SettingsModal({ onClose }: Props) {
             </div>
           )}
           {testState === 'unreachable' && (
-            <p className="mt-1.5 text-xs text-red-400 text-center">✗ {testMsg}</p>
+            <p className="mt-1.5 text-xs text-danger text-center">✗ {testMsg}</p>
           )}
           {testState === 'error' && (
-            <p className="mt-1.5 text-xs text-red-400 text-center">✗ {testMsg}</p>
+            <p className="mt-1.5 text-xs text-danger text-center">✗ {testMsg}</p>
           )}
         </div>
         )}
@@ -643,11 +643,11 @@ export default function SettingsModal({ onClose }: Props) {
               type="checkbox"
               checked={settings.verifyFacts ?? false}
               onChange={(e) => set('verifyFacts', e.target.checked)}
-              className="mt-0.5 accent-amber-500"
+              className="mt-0.5 accent-rust"
             />
             <span className="text-xs text-ink-soft">
               Check facts against the text (experimental)
-              <span className="block text-[10px] text-ink-dim">Looks for a quote behind each location, death and nickname. Slower, uses more of a free quota, and may not improve results yet.</span>
+              <span className="block text-[11px] text-ink-dim">Looks for a quote behind each location, death and nickname. Slower, uses more of a free quota, and may not improve results yet.</span>
             </span>
           </label>
         )}

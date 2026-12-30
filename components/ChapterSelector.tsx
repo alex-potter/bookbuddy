@@ -99,13 +99,13 @@ function ChapterItem({
     : globalIndex < currentIndex ? '·'
     : '○';
 
-  const color = isExcluded ? 'text-ink-dim/30 cursor-default'
-    : isRebuildingThis ? 'bg-violet-500/10 text-violet-400'
+  const color = isExcluded ? 'text-ink-dim cursor-default'
+    : isRebuildingThis ? 'bg-teal/10 text-teal'
     : isCurrent ? 'bg-paper-dark text-ink font-semibold'
-    : hasSnapshot ? 'text-amber/70 hover:bg-amber-500/10 hover:text-amber'
+    : hasSnapshot ? 'text-rust hover:bg-rust/10 hover:text-rust'
     : isAnalyzed || isLastAnalyzed ? 'text-ink-soft hover:bg-paper'
     : globalIndex <= frontier ? 'text-ink-dim hover:bg-paper'
-    : 'text-ink-dim/40 cursor-default';
+    : 'text-ink-dim cursor-default';
 
   return (
     <div className="flex items-center group">
@@ -118,7 +118,7 @@ function ChapterItem({
         title={hasSnapshot ? 'Snapshot saved' : undefined}
         className={`flex-1 text-left px-2.5 py-1.5 rounded-md text-xs transition-colors ${color}${isBeyondBookmark ? ' opacity-50' : ''}`}
       >
-        <span className="mr-1.5 text-[10px]">{marker}</span>
+        <span className="mr-1.5 text-[11px]">{marker}</span>
         {normalizeTitle(ch.title)}
         {mode === 'location' && (
           <span className="ml-1 text-ink-dim">~{chapterIndexToLocation(globalIndex, chapters).toLocaleString()}</span>
@@ -127,10 +127,10 @@ function ChapterItem({
       {onSetBookmark && (
         <button
           onClick={(e) => { e.stopPropagation(); onSetBookmark(globalIndex === readingBookmark ? null : globalIndex); }}
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[9px] transition-opacity ${
+          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
             globalIndex === readingBookmark
-              ? 'text-amber opacity-100'
-              : 'text-ink-dim/40 hover:text-amber opacity-0 group-hover:opacity-100'
+              ? 'text-rust opacity-100'
+              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
           }`}
           title={globalIndex === readingBookmark ? 'Clear bookmark' : 'Bookmark here'}
         >
@@ -143,10 +143,10 @@ function ChapterItem({
         <button
           onClick={(e) => { e.stopPropagation(); onSetRangeStart(globalIndex); }}
           title="Set as analysis start"
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[9px] transition-opacity ${
+          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
             isRangeStart
-              ? 'text-amber opacity-100'
-              : 'text-ink-dim/40 hover:text-amber opacity-0 group-hover:opacity-100'
+              ? 'text-rust opacity-100'
+              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
           }`}
         >
           ⌞
@@ -156,10 +156,10 @@ function ChapterItem({
         <button
           onClick={(e) => { e.stopPropagation(); onSetRangeEnd(globalIndex); }}
           title="Set as analysis end"
-          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[9px] transition-opacity ${
+          className={`flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] transition-opacity ${
             isRangeEnd
-              ? 'text-amber opacity-100'
-              : 'text-ink-dim/40 hover:text-amber opacity-0 group-hover:opacity-100'
+              ? 'text-rust opacity-100'
+              : 'text-ink-dim hover:text-rust opacity-0 group-hover:opacity-100'
           }`}
         >
           ⌟
@@ -169,7 +169,7 @@ function ChapterItem({
         <button
           onClick={(e) => { e.stopPropagation(); onDeleteSnapshot(globalIndex); }}
           title="Delete this snapshot (and all later ones)"
-          className="flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[9px] opacity-0 group-hover:opacity-100 transition-opacity text-ink-dim/40 hover:text-danger"
+          className="flex-shrink-0 ml-0.5 w-4 h-4 flex items-center justify-center rounded text-[11px] opacity-0 group-hover:opacity-100 transition-opacity text-ink-dim hover:text-danger"
         >
           🗑
         </button>
@@ -286,7 +286,7 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
         onClick={openDropdown}
         className="w-full flex items-center justify-between bg-paper border border-border rounded-lg px-3 py-2.5 text-left focus:outline-none focus:border-rust hover:border-ink-dim transition-colors"
       >
-        <span className="text-sm text-ink truncate min-w-0 font-serif">{displayLabel}</span>
+        <span className="text-sm text-ink truncate min-w-0">{displayLabel}</span>
         <span className="flex-shrink-0 ml-2 text-ink-dim text-xs">▾</span>
       </button>
       <p className="mt-1.5 text-xs text-ink-dim">{subLabel}</p>
@@ -304,7 +304,7 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKey}
               placeholder="Search chapters…"
-              className="w-full bg-paper border border-border rounded-md px-2.5 py-1.5 text-xs text-ink placeholder-ink-dim focus:outline-none focus:border-rust font-serif"
+              className="w-full bg-paper border border-border rounded-md px-2.5 py-1.5 text-xs text-ink placeholder-ink-dim focus:outline-none focus:border-rust "
             />
           </div>
           {/* List */}
@@ -315,7 +315,7 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
               groups.map((group, gi) => (
                 <div key={gi}>
                   {group.label && (
-                    <div className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-dim">{group.label}</div>
+                    <div className="px-2.5 pt-2 pb-0.5 text-[11px] font-semibold text-ink-dim">{group.label}</div>
                   )}
                   {group.items.map((it) => {
                     const isActive = it.globalIndex === currentIndex;
@@ -325,15 +325,15 @@ function ChapterCombobox({ chapters, currentIndex, lastAnalyzedIndex, isOmnibus,
                         key={it.globalIndex}
                         data-active={isActive}
                         onClick={() => select(it.globalIndex)}
-                        className={`w-full text-left px-3 py-1.5 text-xs font-serif transition-colors ${
+                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
                           isActive
-                            ? 'bg-amber-500/10 text-amber font-medium'
+                            ? 'bg-rust/10 text-rust font-medium'
                             : analyzed
-                            ? 'text-amber/60 hover:bg-paper'
+                            ? 'text-rust hover:bg-paper'
                             : 'text-ink hover:bg-paper'
                         }`}
                       >
-                        <span className="text-ink-dim mr-1.5 tabular-nums font-mono">
+                        <span className="text-ink-dim mr-1.5 tabular-nums tabular-nums">
                           {it.chapterNum !== undefined ? `${it.chapterNum}.` : `${it.globalIndex + 1}.`}
                         </span>
                         {it.label}
@@ -455,22 +455,22 @@ export default function ChapterSelector({
     const setupEnd = chapterRange?.end ?? (chapters.length - 1);
     return (
       <div className="flex flex-col h-full">
-        <h2 className="text-sm font-semibold text-ink mb-1 font-serif">Set up your book</h2>
+        <h2 className="text-sm font-semibold text-ink mb-1">Set up your book</h2>
         <p className="text-xs text-ink-dim mb-4">
           Choose which chapters to analyze. Front &amp; back matter have been auto-detected — adjust if needed.
         </p>
 
         {/* Range summary */}
-        <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-1.5 mb-4">
-          <p className="text-[10px] font-semibold text-amber-500 uppercase tracking-wider">Analysis range</p>
+        <div className="p-2.5 rounded-lg border border-rust/30 bg-rust/5 space-y-1.5 mb-4">
+          <p className="text-[11px] font-semibold text-rust">Analysis range</p>
           <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-amber font-bold">Start:</span>
+            <span className="text-rust font-bold">Start:</span>
             <span className="truncate flex-1 min-w-0">
               {normalizeTitle(chapters[setupStart]?.title ?? '') || `Ch. ${setupStart + 1}`}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-amber font-bold">End:</span>
+            <span className="text-rust font-bold">End:</span>
             <span className="truncate flex-1 min-w-0">
               {normalizeTitle(chapters[setupEnd]?.title ?? '') || `Ch. ${setupEnd + 1}`}
             </span>
@@ -486,34 +486,34 @@ export default function ChapterSelector({
               const isEnd = i === setupEnd;
               return (
                 <li key={ch.id} className={`flex items-center gap-1 rounded-md transition-colors ${
-                  isStart || isEnd ? 'bg-amber-500/10' : ''
+                  isStart || isEnd ? 'bg-rust/10' : ''
                 }`}>
-                  <span className={`flex-1 text-xs px-2 py-1.5 truncate font-serif ${
+                  <span className={`flex-1 text-xs px-2 py-1.5 truncate ${
                     isStart || isEnd
-                      ? 'text-amber font-semibold'
+                      ? 'text-rust font-semibold'
                       : inRange
                       ? 'text-ink'
-                      : 'text-ink-dim/40'
+                      : 'text-ink-dim'
                   }`}>
-                    <span className="text-ink-dim mr-1.5 tabular-nums text-[10px] font-mono">{i + 1}.</span>
+                    <span className="text-ink-dim mr-1.5 tabular-nums text-[11px] tabular-nums">{i + 1}.</span>
                     {normalizeTitle(ch.title)}
                   </span>
                   <button
                     onClick={() => handleSetRangeStart(i)}
-                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
                       isStart
-                        ? 'text-amber-500 bg-amber-500/20'
-                        : 'text-ink-dim hover:text-amber hover:bg-amber-500/10'
+                        ? 'text-rust bg-rust/20'
+                        : 'text-ink-dim hover:text-rust hover:bg-rust/10'
                     }`}
                   >
                     Start
                   </button>
                   <button
                     onClick={() => handleSetRangeEnd(i)}
-                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                    className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
                       isEnd
-                        ? 'text-amber-500 bg-amber-500/20'
-                        : 'text-ink-dim hover:text-amber hover:bg-amber-500/10'
+                        ? 'text-rust bg-rust/20'
+                        : 'text-ink-dim hover:text-rust hover:bg-rust/10'
                     }`}
                   >
                     End
@@ -554,7 +554,7 @@ export default function ChapterSelector({
 
       {/* Currently at */}
       <div className="mb-4">
-        <label className="block text-xs font-medium text-ink-dim uppercase tracking-wider mb-2">Currently at</label>
+        <label className="block text-xs font-medium text-ink-dim mb-2">Currently at</label>
         {mode === 'chapter' ? (
           <ChapterCombobox
             chapters={chapters}
@@ -575,16 +575,16 @@ export default function ChapterSelector({
               className="w-full bg-paper border border-border rounded-lg px-3 py-2.5 text-ink text-sm focus:outline-none focus:border-rust"
             />
             <p className="mt-1.5 text-xs text-ink-dim">≈ {normalizeTitle(chapters[currentIndex]?.title ?? '')} · ~{totalLocations.toLocaleString()} total</p>
-            <p className="mt-0.5 text-xs text-ink-dim/50">Approximate (±1 chapter)</p>
+            <p className="mt-0.5 text-xs text-ink-dim">Approximate (±1 chapter)</p>
           </>
         )}
       </div>
 
       {/* Analyze */}
       {analyzing ? (
-        <button onClick={onCancelAnalyze} className="w-full py-2.5 rounded-lg text-sm font-semibold border border-red-800/50 text-red-400 hover:bg-red-950/30 transition-colors">
+        <button onClick={onCancelAnalyze} className="w-full py-2.5 rounded-lg text-sm font-semibold border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
           Cancel
-          {rebuildProgress && <span className="ml-1.5 text-red-600 text-xs">({rebuildProgress.current}/{rebuildProgress.total})</span>}
+          {rebuildProgress && <span className="ml-1.5 text-danger text-xs">({rebuildProgress.current}/{rebuildProgress.total})</span>}
         </button>
       ) : (
         <button
@@ -607,33 +607,33 @@ export default function ChapterSelector({
       {/* Rebuild */}
       <div className="mt-2">
         {rebuilding ? (
-          <button onClick={onCancelRebuild} className="w-full py-2 rounded-lg text-xs font-medium border border-red-800/50 text-red-500 hover:bg-red-950/30 transition-colors">
+          <button onClick={onCancelRebuild} className="w-full py-2 rounded-lg text-xs font-medium border border-danger/50 text-danger hover:bg-danger/30 transition-colors">
             Cancel rebuild
-            {rebuildProgress && <span className="ml-1 text-red-600">({rebuildProgress.current}/{rebuildProgress.total})</span>}
+            {rebuildProgress && <span className="ml-1 text-danger">({rebuildProgress.current}/{rebuildProgress.total})</span>}
           </button>
         ) : (
           <button
             onClick={onRebuild} disabled={busy}
             title="Re-analyze from chapter 1, overwriting existing data"
             className={`w-full py-2 rounded-lg text-xs font-medium border transition-colors ${
-              busy ? 'border-border/50 text-ink-dim/40 cursor-not-allowed' : 'border-border text-ink-dim hover:text-ink hover:border-ink-dim'
+              busy ? 'border-border/50 text-ink-dim cursor-not-allowed' : 'border-border text-ink-dim hover:text-ink hover:border-ink-dim'
             }`}
           >
             Rebuild from scratch
           </button>
         )}
-        {!busy && <p className="mt-1 text-xs text-center text-ink-dim/50">Re-analyze ch.1–{currentIndex + 1} from scratch</p>}
+        {!busy && <p className="mt-1 text-xs text-center text-ink-dim">Re-analyze ch.1–{currentIndex + 1} from scratch</p>}
       </div>
 
       {/* Analysis range */}
       {onSetRange && (
         <div className="mt-3 p-2.5 rounded-lg border border-border bg-paper space-y-1.5">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold text-ink-dim uppercase tracking-wider">Analysis range</p>
+            <p className="text-[11px] font-semibold text-ink-dim">Analysis range</p>
             {chapterRange && (
               <button
                 onClick={() => onSetRange(null)}
-                className="text-[10px] text-ink-dim hover:text-danger transition-colors"
+                className="text-[11px] text-ink-dim hover:text-danger transition-colors"
                 title="Clear range"
               >
                 Clear
@@ -641,30 +641,30 @@ export default function ChapterSelector({
             )}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-amber">⌞</span>
+            <span className="text-rust">⌞</span>
             <span className="truncate flex-1 min-w-0">
               {rangeStart !== undefined
                 ? (normalizeTitle(chapters[rangeStart]?.title ?? '') || `Ch. ${rangeStart + 1}`)
-                : <span className="text-ink-dim/50 italic">First chapter</span>}
+                : <span className="text-ink-dim italic">First chapter</span>}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-            <span className="text-amber">⌟</span>
+            <span className="text-rust">⌟</span>
             <span className="truncate flex-1 min-w-0">
               {rangeEnd !== undefined
                 ? (normalizeTitle(chapters[rangeEnd]?.title ?? '') || `Ch. ${rangeEnd + 1}`)
-                : <span className="text-ink-dim/50 italic">Last chapter</span>}
+                : <span className="text-ink-dim italic">Last chapter</span>}
             </span>
           </div>
-          <p className="text-[10px] text-ink-dim/50">Hover a chapter below to set ⌞ start or ⌟ end</p>
+          <p className="text-[11px] text-ink-dim">Hover a chapter below to set ⌞ start or ⌟ end</p>
           {onProcessBook && chapterRange && (
             <button
               onClick={onProcessBook}
               disabled={busy}
               className={`w-full mt-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 busy
-                  ? 'bg-paper-dark text-ink-dim/40 cursor-not-allowed'
-                  : 'bg-amber-500/15 text-amber hover:bg-amber-500/25 border border-amber-500/30'
+                  ? 'bg-paper-dark text-ink-dim cursor-not-allowed'
+                  : 'bg-rust/15 text-rust hover:bg-rust/25 border border-rust/30'
               }`}
             >
               ⌖ Process entire book
@@ -675,7 +675,7 @@ export default function ChapterSelector({
 
       {/* Chapter list */}
       <div className="mt-5 flex-1 overflow-y-auto">
-        <p className="text-xs font-medium text-ink-dim uppercase tracking-wider mb-2">Chapters</p>
+        <p className="text-xs font-medium text-ink-dim mb-2">Chapters</p>
 
         {isOmnibus ? (
           // If both range boundaries fall within the same book group, promote its
@@ -722,22 +722,22 @@ export default function ChapterSelector({
                   {/* Book header */}
                   <div className={`flex items-center rounded-lg border transition-colors ${
                     isCurrent
-                      ? 'border-amber-500/20 bg-amber-500/5'
+                      ? 'border-rust/20 bg-rust/5'
                       : 'border-border bg-paper/20 hover:bg-paper/40'
                   }`}>
                     <button
                       onClick={() => toggleExpand(bookIdx)}
                       className="flex-1 flex items-center gap-2 px-2.5 py-2 text-left min-w-0"
                     >
-                      <span className={`flex-shrink-0 text-[10px] ${isExpanded ? 'text-ink-soft' : 'text-ink-dim'}`}>
+                      <span className={`flex-shrink-0 text-[11px] ${isExpanded ? 'text-ink-soft' : 'text-ink-dim'}`}>
                         {isExpanded ? '▾' : '▸'}
                       </span>
-                      <span className={`text-xs font-semibold truncate font-serif ${isCurrent ? 'text-amber/80' : 'text-ink-soft'}`}>
+                      <span className={`text-xs font-semibold truncate ${isCurrent ? 'text-rust' : 'text-ink-soft'}`}>
                         {bookTitle}
                       </span>
                     </button>
                     <div className="flex items-center gap-1.5 pr-2 flex-shrink-0">
-                      <span className="text-[10px] text-ink-dim">
+                      <span className="text-[11px] text-ink-dim">
                         {analyzedCount > 0 ? `${analyzedCount}/${items.length}` : `${items.length} ch.`}
                       </span>
                     </div>

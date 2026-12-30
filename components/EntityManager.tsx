@@ -447,12 +447,12 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
             onClick={() => { setEntityTab(t); setExpandedHistorical(null); setSelected(new Set()); setBatchMergeOpen(false); clearProposals(); }}
             className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
               entityTab === t
-                ? 'bg-stone-200 dark:bg-zinc-700 text-stone-900 dark:text-zinc-100'
-                : 'text-stone-400 dark:text-zinc-500 hover:text-stone-600 dark:hover:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800'
+                ? 'bg-paper-dark text-ink '
+                : 'text-ink-soft hover:text-ink-soft hover:bg-paper-dark '
             }`}
           >
             {t.charAt(0).toUpperCase() + t.slice(1)}
-            <span className="ml-1 text-[10px] opacity-60">{counts[t].total}</span>
+            <span className="ml-1 text-[11px] opacity-60">{counts[t].total}</span>
           </button>
         ))}
       </div>
@@ -462,7 +462,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
         <button
           onClick={() => evaluateEntities(entityTab)}
           disabled={proposalStatus === 'loading' || proposalStatus === 'reviewing'}
-          className="text-xs px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 border-violet-300 dark:border-violet-700 text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="text-xs px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 border-teal/40 text-teal hover:bg-teal/10 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {proposalStatus === 'loading' && (
             <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" /></svg>
@@ -472,25 +472,25 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
         <button
           onClick={() => quickScan(entityTab)}
           disabled={proposalStatus === 'loading' || proposalStatus === 'reviewing'}
-          className="text-xs px-3 py-1.5 rounded-lg border transition-colors border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="text-xs px-3 py-1.5 rounded-lg border transition-colors border-rust/40 text-rust hover:bg-rust/10 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Quick Scan
         </button>
         {proposalStatus === 'loading' && evalProgress && (
-          <span className="text-xs text-stone-500 dark:text-zinc-400 flex items-center gap-2">
+          <span className="text-xs text-ink-soft flex items-center gap-2">
             {evalProgress.entityCount != null && (
               <span>Evaluating {evalProgress.entityCount} {evalProgress.entityType}</span>
             )}
-            <span className="text-stone-400 dark:text-zinc-500">{phaseLabels[evalProgress.phase] ?? evalProgress.phase}</span>
-            <span className="tabular-nums text-stone-400 dark:text-zinc-500">{evalProgress.elapsed}s</span>
+            <span className="text-ink-soft">{phaseLabels[evalProgress.phase] ?? evalProgress.phase}</span>
+            <span className="tabular-nums text-ink-soft">{evalProgress.elapsed}s</span>
             <button
               onClick={cancelEvaluate}
-              className="text-xs px-1.5 py-0.5 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+              className="text-xs px-1.5 py-0.5 rounded text-danger hover:bg-danger/10 transition-colors"
             >Cancel</button>
           </span>
         )}
         {proposalStatus === 'error' && proposalError && (
-          <span className="text-xs text-red-500 truncate max-w-[300px]">{proposalError}</span>
+          <span className="text-xs text-danger truncate max-w-[300px]">{proposalError}</span>
         )}
       </div>
 
@@ -504,77 +504,77 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
 
         if (isEmpty) {
           return (
-            <div className="p-6 text-center border border-stone-200 dark:border-zinc-800 rounded-lg">
-              <p className="text-sm text-stone-500 dark:text-zinc-400 mb-3">No suggestions — entities look clean.</p>
-              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 hover:bg-stone-200 dark:hover:bg-zinc-700 transition-colors">Close</button>
+            <div className="p-6 text-center border border-border rounded-lg">
+              <p className="text-sm text-ink-soft mb-3">No suggestions — entities look clean.</p>
+              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md bg-paper-dark text-ink-soft hover:bg-paper-dark transition-colors">Close</button>
             </div>
           );
         }
 
         return (
-          <div className="border border-stone-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+          <div className="border border-border rounded-lg overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between px-3 py-2 bg-stone-50 dark:bg-zinc-900 border-b border-stone-200 dark:border-zinc-800">
-              <span className="text-xs font-medium text-stone-600 dark:text-zinc-400">
+            <div className="flex items-center justify-between px-3 py-2 bg-paper-raised border-b border-border">
+              <span className="text-xs font-medium text-ink-soft">
                 AI Proposals · {proposals.merges.length} merge{proposals.merges.length !== 1 ? 's' : ''}, {proposals.splits.length} split{proposals.splits.length !== 1 ? 's' : ''}
               </span>
               <div className="flex items-center gap-1.5">
-                <button onClick={acceptAll} className="text-[10px] px-2 py-0.5 rounded text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors">Accept All</button>
-                <button onClick={rejectAll} className="text-[10px] px-2 py-0.5 rounded text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors">Reject All</button>
+                <button onClick={acceptAll} className="text-[11px] px-2 py-0.5 rounded text-ok hover:bg-ok/10 transition-colors">Accept All</button>
+                <button onClick={rejectAll} className="text-[11px] px-2 py-0.5 rounded text-danger hover:bg-danger/10 transition-colors">Reject All</button>
               </div>
             </div>
 
             {/* Cards */}
-            <div className="divide-y divide-stone-100 dark:divide-zinc-800 max-h-[420px] overflow-y-auto">
+            <div className="divide-y divide-border max-h-[420px] overflow-y-auto">
               {allItems.map(({ type, item }) => {
                 const isAccepted = acceptedIds.has(item.id);
                 const isRejected = rejectedIds.has(item.id);
-                const borderColor = isAccepted ? 'border-l-emerald-500' : isRejected ? 'border-l-red-400' : 'border-l-transparent';
+                const borderColor = isAccepted ? 'border-l-ok' : isRejected ? 'border-l-danger' : 'border-l-transparent';
                 return (
                   <div key={item.id} className={`flex items-start gap-3 px-3 py-2.5 border-l-[3px] ${borderColor}`}>
                     <div className="flex-1 min-w-0">
                       {type === 'merge' ? (
                         <>
-                          <p className="text-xs font-medium text-stone-700 dark:text-zinc-300 flex items-center flex-wrap gap-1">
+                          <p className="text-xs font-medium text-ink flex items-center flex-wrap gap-1">
                             <span>Merge</span>
                             {(item as MergeProposal).absorbedNames.map((n) => (
-                              <span key={n} className="inline-flex items-center gap-0.5 bg-stone-100 dark:bg-zinc-800 rounded px-1">
+                              <span key={n} className="inline-flex items-center gap-0.5 bg-paper-dark rounded px-1">
                                 <button
                                   onClick={(e) => { e.stopPropagation(); promoteToPrimary(item.id, n); }}
-                                  className="hover:text-violet-600 dark:hover:text-violet-400 cursor-pointer"
+                                  className="hover:text-teal cursor-pointer"
                                   title={`Click to keep "${n}" instead`}
                                 >{n}</button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); removeAbsorbedName(item.id, n); }}
-                                  className="text-stone-400 dark:text-zinc-600 hover:text-red-500 dark:hover:text-red-400 text-[10px] leading-none ml-0.5"
+                                  className="text-ink-soft hover:text-danger text-[11px] leading-none ml-0.5"
                                   title={`Remove "${n}" from this proposal`}
                                 >&times;</button>
                               </span>
                             ))}
                             <span>→</span>
-                            <span className="inline-flex items-center gap-0.5 bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 rounded px-1 font-semibold">
+                            <span className="inline-flex items-center gap-0.5 bg-teal/10 text-teal rounded px-1 font-semibold">
                               {(item as MergeProposal).primaryName}
                             </span>
                           </p>
-                          <p className="text-[11px] text-stone-400 dark:text-zinc-500 mt-0.5">{(item as MergeProposal).reason}</p>
+                          <p className="text-[11px] text-ink-soft mt-0.5">{(item as MergeProposal).reason}</p>
                         </>
                       ) : (
                         <>
-                          <p className="text-xs font-medium text-stone-700 dark:text-zinc-300">
+                          <p className="text-xs font-medium text-ink">
                             Split "{(item as SplitProposal).sourceName}" → "{(item as SplitProposal).newNames[0]}" + "{(item as SplitProposal).newNames[1]}"
                           </p>
-                          <p className="text-[11px] text-stone-400 dark:text-zinc-500 mt-0.5">{(item as SplitProposal).reason}</p>
+                          <p className="text-[11px] text-ink-soft mt-0.5">{(item as SplitProposal).reason}</p>
                         </>
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         onClick={() => toggleAccept(item.id)}
-                        className={`text-[10px] px-2 py-0.5 rounded transition-colors ${isAccepted ? 'bg-emerald-500 text-white' : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'}`}
+                        className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isAccepted ? 'bg-ok text-white' : 'text-ok hover:bg-ok/10 '}`}
                       >Accept</button>
                       <button
                         onClick={() => toggleReject(item.id)}
-                        className={`text-[10px] px-2 py-0.5 rounded transition-colors ${isRejected ? 'bg-red-500 text-white' : 'text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30'}`}
+                        className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isRejected ? 'bg-danger text-white' : 'text-danger hover:bg-danger/10 '}`}
                       >Reject</button>
                     </div>
                   </div>
@@ -583,12 +583,12 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
             </div>
 
             {/* Bottom bar */}
-            <div className="flex items-center justify-end gap-2 px-3 py-2 bg-stone-50 dark:bg-zinc-900 border-t border-stone-200 dark:border-zinc-800">
-              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md text-stone-500 dark:text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Cancel</button>
+            <div className="flex items-center justify-end gap-2 px-3 py-2 bg-paper-raised border-t border-border">
+              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md text-ink-soft hover:bg-paper-dark transition-colors">Cancel</button>
               <button
                 onClick={applyAccepted}
                 disabled={acceptedCount === 0}
-                className="text-xs px-3 py-1.5 rounded-md bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="text-xs px-3 py-1.5 rounded-md bg-teal text-white hover:bg-teal transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >Apply {acceptedCount} accepted</button>
             </div>
           </div>
@@ -602,21 +602,21 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
           placeholder="Search entities..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none transition-colors border-stone-300 dark:border-zinc-700 text-stone-700 dark:text-zinc-300 placeholder-stone-400 dark:placeholder-zinc-600 focus:border-stone-400 dark:focus:border-zinc-500"
+          className="flex-1 text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none transition-colors border-border text-ink placeholder-ink-dim focus:border-border "
         />
-        <label className="flex items-center gap-1.5 text-xs text-stone-400 dark:text-zinc-500 whitespace-nowrap cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft whitespace-nowrap cursor-pointer select-none">
           <input
             type="checkbox"
             checked={showHistorical}
             onChange={(e) => setShowHistorical(e.target.checked)}
-            className="rounded border-stone-300 dark:border-zinc-600"
+            className="rounded border-border "
           />
           Include historical
         </label>
       </div>
 
       {/* Stats line */}
-      <p className="text-xs text-stone-400 dark:text-zinc-500">
+      <p className="text-xs text-ink-soft">
         {c.total} {entityTab} ({c.current} current{c.total - c.current > 0 ? `, ${c.total - c.current} historical-only` : ''})
       </p>
 
@@ -668,23 +668,23 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
 
       {/* Floating action bar */}
       {selected.size > 0 && (
-        <div className="sticky bottom-0 flex items-center gap-3 px-3 py-2.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm border border-stone-200 dark:border-zinc-800 rounded-lg">
-          <span className="text-xs font-medium text-stone-600 dark:text-zinc-400">{selected.size} selected</span>
+        <div className="sticky bottom-0 flex items-center gap-3 px-3 py-2.5 bg-paper-raised/95 backdrop-blur-sm border border-border rounded-lg">
+          <span className="text-xs font-medium text-ink-soft">{selected.size} selected</span>
           <button
             onClick={() => setBatchMergeOpen(true)}
-            className="text-xs px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 transition-colors"
+            className="text-xs px-2.5 py-1 rounded-md bg-teal/10 text-teal hover:bg-teal/20 transition-colors"
           >
             Merge into…
           </button>
           <button
             onClick={handleBatchDelete}
-            className="text-xs px-2.5 py-1 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+            className="text-xs px-2.5 py-1 rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
           >
             Delete
           </button>
           <button
             onClick={() => setSelected(new Set())}
-            className="text-xs px-2.5 py-1 rounded-md text-stone-400 dark:text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+            className="text-xs px-2.5 py-1 rounded-md text-ink-soft hover:bg-paper-dark transition-colors"
           >
             Clear
           </button>
@@ -782,10 +782,10 @@ interface RowProps {
 function Badge({ isCurrent, first, last, titles }: { isCurrent: boolean; first: number; last: number; titles: string[] }) {
   const range = chapterRange(first, last, titles);
   return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border ${
+    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded-full border ${
       isCurrent
-        ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-        : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+        ? 'bg-ok/10 text-ok border-ok/20'
+        : 'bg-rust/10 text-rust border-rust/20'
     }`}>
       {isCurrent ? 'current' : 'historical'}
       {range && <span className="opacity-70">{range}</span>}
@@ -799,13 +799,13 @@ function HistoricalActions({ isExpanded, onMerge, onDelete }: { isExpanded: bool
     <div className="flex items-center gap-2 pl-4 py-1.5">
       <button
         onClick={(e) => { e.stopPropagation(); onMerge(); }}
-        className="text-xs px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 transition-colors"
+        className="text-xs px-2.5 py-1 rounded-md bg-teal/10 text-teal hover:bg-teal/20 transition-colors"
       >
         Merge into...
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="text-xs px-2.5 py-1 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+        className="text-xs px-2.5 py-1 rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
       >
         Delete from all snapshots
       </button>
@@ -819,29 +819,29 @@ function CharacterRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSe
     <div>
       <button
         onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800/60 transition-colors flex items-center gap-3"
+        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
       >
         <input
           type="checkbox"
           checked={isSelected}
           onChange={onToggleSelect}
           onClick={(e) => e.stopPropagation()}
-          className="rounded border-stone-300 dark:border-zinc-600 flex-shrink-0"
+          className="rounded border-border flex-shrink-0"
         />
         <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-stone-800 dark:text-zinc-200">{c.name}</span>
+          <span className="text-sm font-medium text-ink">{c.name}</span>
           {c.aliases.length > 0 && (
-            <span className="ml-1.5 text-[11px] text-stone-400 dark:text-zinc-500">{c.aliases.join(', ')}</span>
+            <span className="ml-1.5 text-[11px] text-ink-soft">{c.aliases.join(', ')}</span>
           )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-[10px] text-stone-400 dark:text-zinc-500 capitalize">{c.importance}</span>
-          <span className={`text-[10px] capitalize ${c.status === 'alive' ? 'text-emerald-500' : c.status === 'dead' ? 'text-red-400' : 'text-stone-400 dark:text-zinc-500'}`}>{c.status}</span>
+          <span className="text-[11px] text-ink-soft capitalize">{c.importance}</span>
+          <span className={`text-[11px] capitalize ${c.status === 'alive' ? 'text-ok' : c.status === 'dead' ? 'text-danger' : 'text-ink-soft '}`}>{c.status}</span>
           <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
           {!isCurrent && (
             <button
               onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-stone-400 dark:text-zinc-500 hover:bg-stone-200 dark:hover:bg-zinc-700 transition-colors"
+              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
               title="Actions"
             >⋯</button>
           )}
@@ -858,28 +858,28 @@ function LocationRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSel
     <div>
       <button
         onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800/60 transition-colors flex items-center gap-3"
+        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
       >
         <input
           type="checkbox"
           checked={isSelected}
           onChange={onToggleSelect}
           onClick={(e) => e.stopPropagation()}
-          className="rounded border-stone-300 dark:border-zinc-600 flex-shrink-0"
+          className="rounded border-border flex-shrink-0"
         />
         <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-stone-800 dark:text-zinc-200">{l.name}</span>
+          <span className="text-sm font-medium text-ink">{l.name}</span>
           {(l.aliases?.length ?? 0) > 0 && (
-            <span className="ml-1.5 text-[11px] text-stone-400 dark:text-zinc-500">{l.aliases!.join(', ')}</span>
+            <span className="ml-1.5 text-[11px] text-ink-soft">{l.aliases!.join(', ')}</span>
           )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          {l.arc && <span className="text-[10px] text-stone-400 dark:text-zinc-500">{l.arc}</span>}
+          {l.arc && <span className="text-[11px] text-ink-soft">{l.arc}</span>}
           <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
           {!isCurrent && (
             <button
               onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-stone-400 dark:text-zinc-500 hover:bg-stone-200 dark:hover:bg-zinc-700 transition-colors"
+              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
               title="Actions"
             >⋯</button>
           )}
@@ -892,33 +892,33 @@ function LocationRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSel
 
 function ArcRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSelect, onClickCurrent, onClickHistorical, onMerge, onDelete }: RowProps & { entry: AggregatedArc }) {
   const { arc: a, isCurrent, firstSeenIndex, lastSeenIndex } = entry;
-  const statusColor = a.status === 'active' ? 'text-amber-400' : a.status === 'resolved' ? 'text-emerald-400' : 'text-stone-400 dark:text-zinc-500';
+  const statusColor = a.status === 'active' ? 'text-rust' : a.status === 'resolved' ? 'text-ok' : 'text-ink-soft ';
   return (
     <div>
       <button
         onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800/60 transition-colors flex items-center gap-3"
+        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
       >
         <input
           type="checkbox"
           checked={isSelected}
           onChange={onToggleSelect}
           onClick={(e) => e.stopPropagation()}
-          className="rounded border-stone-300 dark:border-zinc-600 flex-shrink-0"
+          className="rounded border-border flex-shrink-0"
         />
         <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-stone-800 dark:text-zinc-200">{a.name}</span>
+          <span className="text-sm font-medium text-ink">{a.name}</span>
           {a.characters.length > 0 && (
-            <span className="ml-1.5 text-[11px] text-stone-400 dark:text-zinc-500">{a.characters.join(', ')}</span>
+            <span className="ml-1.5 text-[11px] text-ink-soft">{a.characters.join(', ')}</span>
           )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className={`text-[10px] capitalize ${statusColor}`}>{a.status}</span>
+          <span className={`text-[11px] capitalize ${statusColor}`}>{a.status}</span>
           <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
           {!isCurrent && (
             <button
               onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-stone-400 dark:text-zinc-500 hover:bg-stone-200 dark:hover:bg-zinc-700 transition-colors"
+              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
               title="Actions"
             >⋯</button>
           )}

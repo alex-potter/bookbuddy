@@ -90,7 +90,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
-        className="relative z-10 w-full max-w-2xl max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl font-serif"
+        className="relative z-10 w-full max-w-2xl max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl "
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -164,7 +164,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                             key={evIdx}
                             className={`relative pl-8 cursor-pointer group transition-colors rounded-lg p-3 -ml-3 ${
                               isLastVisible
-                                ? 'bg-amber-50 dark:bg-amber-950/30 ring-1 ring-amber-300 dark:ring-amber-700'
+                                ? 'bg-rust/10 ring-1 ring-rust/40 '
                                 : 'hover:bg-paper'
                             }`}
                             onClick={() => onJumpToChapter(snap.index)}
@@ -173,7 +173,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                             <div
                               className={`absolute left-[5px] top-[18px] w-[10px] h-[10px] rounded-full border-2 ${
                                 isLastVisible
-                                  ? 'bg-amber-400 border-amber-500 dark:bg-amber-500 dark:border-amber-400'
+                                  ? 'bg-rust border-rust '
                                   : 'bg-paper-raised border-border group-hover:border-ink-soft'
                               }`}
                             />
@@ -202,7 +202,7 @@ export default function StoryTimeline({ snapshots, chapterTitles, currentIndex, 
                                   <button
                                     key={`arc-${name}`}
                                     onClick={(e) => { e.stopPropagation(); setSelectedArc(name); }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rust/10 text-rust hover:bg-rust/10 transition-colors"
                                   >
                                     {name}
                                   </button>

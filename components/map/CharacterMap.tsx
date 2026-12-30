@@ -7,6 +7,7 @@ import { buildCharacterMap, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame,
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
+import Face, { FaceColors, faceColors } from '@/components/ui/Face';
 import { TOP_BAR, useMapCamera, type Camera } from './useMapCamera';
 
 interface Props {
@@ -34,14 +35,8 @@ const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, s
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
 const TRAIL_STOPS = 7;
 
-/** Color belongs to people, not places. Dark enough for white letters. */
-const FACE_COLORS = ['#2f6f9f', '#a8482f', '#3d7a4e', '#7a4f9a', '#96650f', '#1f7a7a', '#a63d6b', '#4f5bab', '#6b6f1e', '#8a5a44'];
-const MINOR_COLOR = '#75695a';
-
-/** Places are neutral and get lighter further in. `level` is 0 for the place filling the screen. */
+/** Color belongs to people. Places are neutral and get lighter further in. `level` is 0 for the place filling the screen. */
 const surface = (level: number) => `color-mix(in srgb, var(--map-inner) ${Math.max(0, Math.min(100, 30 + level * 25))}%, var(--map-outer))`;
-
-const initials = (name: string) => name.replace(/^(the|dr\.?|mr\.?|mrs\.?|miss)\s+/i, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 /** Rows of people, centred in a box `w` by `h` pixels. Returns fewer spots than `n` if they don't all fit. */
 function seat(n: number, w: number, h: number, gap: number): Array<{ x: number; y: number }> {
@@ -65,24 +60,6 @@ function titleRoom(name: string, w: number, h: number): number {
 
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
-function Face({ name, color, size, dead, faint, selected, extra }: {
-  name: string; color: string; size: number; dead: boolean; faint: boolean; selected: boolean; extra?: number;
-}) {
-  return (
-    <span
-      className={`relative flex items-center justify-center rounded-full font-semibold text-white select-none ${dead ? 'grayscale' : ''} ${selected ? 'ring-[3px] ring-rust ring-offset-2 ring-offset-paper' : ''}`}
-      style={{
-        width: size, height: size, fontSize: size * 0.36, background: color, opacity: faint || dead ? 0.62 : 1,
-        border: `2px ${faint ? 'dashed' : 'solid'} var(--paper-raised)`, boxShadow: '0 1px 2px rgb(0 0 0 / .25)',
-      }}
-    >
-      {initials(name)}
-      {dead && <span className="absolute -bottom-1 -right-1 flex items-center justify-center rounded-full bg-danger leading-none" style={{ width: size * 0.44, height: size * 0.44, fontSize: size * 0.28 }}>✕</span>}
-      {!!extra && <span className="absolute -right-2 -top-1.5 rounded-full bg-ink px-1 text-[10px] leading-4 text-paper">+{extra}</span>}
-    </span>
-  );
-}
-
 export default function CharacterMap({
   characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch,
 }: Props) {
@@ -90,11 +67,7 @@ export default function CharacterMap({
   const [aspect, setAspect] = useState(PORTRAIT);
   const map = useMemo(() => buildCharacterMap(allowed, aspect), [allowed, aspect]);
   const { frames, root, nodes, cast } = map;
-  const colors = useMemo(() => {
-    // The cast is in order of importance, so the most prominent people get the most distinct colors.
-    let next = 0;
-    return new Map(cast.map((c) => [c.name, c.importance === 'minor' ? MINOR_COLOR : FACE_COLORS[next++ % FACE_COLORS.length]]));
-  }, [cast]);
+  const colors = useMemo(() => faceColors(cast), [cast]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
   const frameFor = useCallback((chapter: number) => {
@@ -300,6 +273,7 @@ export default function CharacterMap({
   const railOrder = [...cast].filter((c) => frame.status.has(c.name));
 
   return (
+    <FaceColors.Provider value={colors}>
     <div className="flex min-h-0 flex-1 flex-col lg:pl-16">
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
@@ -359,7 +333,7 @@ export default function CharacterMap({
             const at = frame.where.get(c.name);
             return (
               <div key={c.name} className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: s.alpha, zIndex: person === c ? 2 : 1 }}>
-                <Face name={c.name} color={colors.get(c.name)!} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={person === c} extra={spots.get(c.name)?.extra} />
+                <Face name={c.name} size={s.size} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={person === c} extra={spots.get(c.name)?.extra} />
               </div>
             );
           })}
@@ -427,7 +401,7 @@ export default function CharacterMap({
             return (
               <li key={c.name} className="flex-shrink-0">
                 <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
-                  <Face name={c.name} color={colors.get(c.name)!} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={false} />
+                  <Face name={c.name} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} selected={false} />
                   <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{firstName(c.name)}</span>
                   <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.name : 'Unknown'}</span>
                 </button>
@@ -462,5 +436,6 @@ export default function CharacterMap({
         <NarrativeArcModal arcName={details.name} snapshots={allowed} chapterTitles={chapterTitles} currentResult={currentResult} onResultEdit={onResultEdit} currentChapterIndex={lastChapter} onClose={() => setDetails(null)} onEntityClick={(type, name) => setDetails({ type, name })} />
       )}
     </div>
+    </FaceColors.Provider>
   );
 }

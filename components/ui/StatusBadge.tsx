@@ -2,29 +2,24 @@
 
 interface StatusBadgeProps {
   status: 'alive' | 'dead' | 'unknown' | 'uncertain' | 'active' | 'resolved' | 'dormant';
-  size?: 'sm' | 'md';
 }
 
-const CONFIG: Record<string, { label: string; dot: string; bg: string }> = {
-  alive:     { label: 'Alive',     dot: 'bg-emerald-500', bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' },
-  dead:      { label: 'Dead',      dot: 'bg-danger',      bg: 'bg-danger/10 text-danger' },
-  unknown:   { label: 'Unknown',   dot: 'bg-ink-dim',     bg: 'bg-ink-dim/10 text-ink-soft' },
-  uncertain: { label: 'Uncertain', dot: 'bg-amber',       bg: 'bg-amber/10 text-amber' },
-  active:    { label: 'Active',    dot: 'bg-teal',        bg: 'bg-teal/10 text-teal' },
-  resolved:  { label: 'Resolved',  dot: 'bg-ink-soft',    bg: 'bg-ink-soft/10 text-ink-soft' },
-  dormant:   { label: 'Dormant',   dot: 'bg-amber',       bg: 'bg-amber/10 text-amber' },
+const CONFIG: Record<StatusBadgeProps['status'], { label: string; dot: string }> = {
+  alive:     { label: 'Alive',        dot: 'bg-ok' },
+  dead:      { label: 'Dead',         dot: 'bg-danger' },
+  unknown:   { label: 'Fate unknown', dot: 'bg-ink-dim' },
+  uncertain: { label: 'Fate unclear', dot: 'bg-amber' },
+  active:    { label: 'Active',       dot: 'bg-rust' },
+  resolved:  { label: 'Resolved',     dot: 'bg-ok' },
+  dormant:   { label: 'Dormant',      dot: 'bg-ink-dim' },
 };
 
-export default function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
-  const cfg = CONFIG[status] ?? CONFIG.unknown;
-  const sizeClasses = size === 'sm'
-    ? 'text-[10px] px-1.5 py-0.5 gap-1'
-    : 'text-xs px-2 py-0.5 gap-1.5';
-
+export default function StatusBadge({ status }: StatusBadgeProps) {
+  const { label, dot } = CONFIG[status] ?? CONFIG.unknown;
   return (
-    <span className={`inline-flex items-center font-mono font-bold uppercase rounded ${sizeClasses} ${cfg.bg}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-      {cfg.label}
+    <span className="inline-flex flex-shrink-0 items-center gap-1.5 text-xs text-ink-soft">
+      <span className={`h-2 w-2 rounded-full ${dot}`} />
+      {label}
     </span>
   );
 }

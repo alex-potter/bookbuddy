@@ -117,8 +117,8 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
           onClick={() => setSnap(snap === 'peek' ? 'half' : 'peek')}
         >
           <div className="min-w-0">
-            <p className="text-xs font-mono text-ink-dim">Ch {currentIndex + 1}</p>
-            <p className="text-sm font-serif font-medium text-ink truncate">
+            <p className="text-xs tabular-nums text-ink-dim">Ch {currentIndex + 1}</p>
+            <p className="text-sm font-medium text-ink truncate">
               {currentChapter?.title ?? `Chapter ${currentIndex + 1}`}
             </p>
           </div>
@@ -139,7 +139,7 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
                   placeholder="Search chapters..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-dim font-serif focus:outline-none focus:border-rust"
+                  className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-dim focus:outline-none focus:border-rust"
                 />
               </div>
             )}
@@ -158,7 +158,7 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
                   return (
                     <Fragment key={ch.id}>
                       {showHeader && ch.bookTitle && (
-                        <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-dim">
+                        <div className="px-3 pt-3 pb-1 text-[11px] font-semibold text-ink-dim">
                           {ch.bookTitle}
                         </div>
                       )}
@@ -168,10 +168,10 @@ export default function PullUpSheet({ chapters, currentIndex, snapshots, onChapt
                           isCurrent ? 'bg-rust/10' : 'hover:bg-paper-dark'
                         }`}
                       >
-                        <span className={`font-mono text-xs w-8 text-right flex-shrink-0 ${isCurrent ? 'text-rust font-bold' : 'text-ink-dim'}`}>
+                        <span className={`tabular-nums text-xs w-8 text-right flex-shrink-0 ${isCurrent ? 'text-rust font-bold' : 'text-ink-dim'}`}>
                           {idx + 1}
                         </span>
-                        <span className={`text-sm font-serif truncate flex-1 ${isCurrent ? 'text-rust font-medium' : 'text-ink'}`}>
+                        <span className={`text-sm truncate flex-1 ${isCurrent ? 'text-rust font-medium' : 'text-ink'}`}>
                           {ch.title}
                         </span>
                         {hasSnapshot && (

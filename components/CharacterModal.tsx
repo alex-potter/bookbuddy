@@ -6,39 +6,10 @@ import { applyCharacterReconciliation, updateArcReferences } from '@/lib/reconci
 import { renameCharacter, mergeCharacters, splitCharacter, deleteCharacter } from '@/lib/propagate-edit';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import EntityPicker from './EntityPicker';
+import Face from './ui/Face';
+import StatusBadge from './ui/StatusBadge';
 
-const STATUS_CONFIG = {
-  alive:     { label: 'Alive',     color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', dot: 'bg-emerald-400' },
-  dead:      { label: 'Dead',      color: 'bg-red-500/10 text-red-400 border-red-500/20',             dot: 'bg-red-400' },
-  unknown:   { label: 'Unknown',   color: 'bg-paper-dark/50 text-ink-soft border-border',          dot: 'bg-ink-dim' },
-  uncertain: { label: 'Uncertain', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20',       dot: 'bg-amber-400' },
-};
-
-const IMPORTANCE_CONFIG = {
-  main:      { label: 'Main',      color: 'bg-rust text-white' },
-  secondary: { label: 'Secondary', color: 'bg-paper-dark text-ink' },
-  minor:     { label: 'Minor',     color: 'bg-paper text-ink-dim' },
-};
-
-function nameColor(name: string): string {
-  const colors = [
-    'bg-rose-500/15 text-rose-400',
-    'bg-sky-500/15 text-sky-400',
-    'bg-violet-500/15 text-violet-400',
-    'bg-emerald-500/15 text-emerald-400',
-    'bg-amber-500/15 text-amber-400',
-    'bg-pink-500/15 text-pink-400',
-    'bg-teal-500/15 text-teal-400',
-    'bg-indigo-500/15 text-indigo-400',
-  ];
-  let hash = 0;
-  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) & 0xffffffff;
-  return colors[Math.abs(hash) % colors.length];
-}
-
-function initials(name: string): string {
-  return name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-}
+const IMPORTANCE_LABEL = { main: 'Main', secondary: 'Supporting', minor: 'Minor' };
 
 /** Returns true if any name/alias/name-part of `c` appears as a whole word in `text` */
 function mentionedIn(text: string, c: { name: string; aliases: string[] }): boolean {
@@ -123,8 +94,6 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
   const [splitB, setSplitB] = useState<DraftCharacter>(() => charToDraft(character));
 
   const canEdit = !!currentResult && !!onResultEdit;
-  const status = STATUS_CONFIG[character.status] ?? STATUS_CONFIG.unknown;
-  const importance = IMPORTANCE_CONFIG[character.importance] ?? IMPORTANCE_CONFIG.minor;
 
   // Build deduplicated event timeline from snapshots
   const timeline: TimelineEntry[] = (() => {
@@ -289,7 +258,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
     return (
       <div className="space-y-4">
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Name</label>
+          <label className="text-xs font-semibold text-ink-dim">Name</label>
           <input
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -297,16 +266,16 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Aliases (comma-separated)</label>
+          <label className="text-xs font-semibold text-ink-dim">Aliases (comma-separated)</label>
           <input
             value={draft.aliases}
             onChange={(e) => setDraft({ ...draft, aliases: e.target.value })}
             className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust"
           />
         </div>
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Importance</label>
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-ink-dim">Importance</label>
             <div className="flex gap-1 mt-1">
               {(['main', 'secondary', 'minor'] as const).map((val) => (
                 <button
@@ -314,7 +283,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                   onClick={() => setDraft({ ...draft, importance: val })}
                   className={`flex-1 text-xs py-1.5 rounded-lg border font-medium transition-colors ${
                     draft.importance === val
-                      ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                      ? 'bg-rust/20 text-rust border-rust/40'
                       : 'border-border text-ink-dim hover:text-ink'
                   }`}
                 >
@@ -324,15 +293,15 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
             </div>
           </div>
           <div className="flex-1">
-            <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Status</label>
+            <label className="text-xs font-semibold text-ink-dim">Status</label>
             <div className="flex gap-1 mt-1">
               {(['alive', 'dead', 'unknown', 'uncertain'] as const).map((val) => (
                 <button
                   key={val}
                   onClick={() => setDraft({ ...draft, status: val })}
-                  className={`flex-1 text-[10px] py-1.5 rounded-lg border font-medium transition-colors ${
+                  className={`flex-1 text-[11px] py-1.5 rounded-lg border font-medium transition-colors ${
                     draft.status === val
-                      ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                      ? 'bg-rust/20 text-rust border-rust/40'
                       : 'border-border text-ink-dim hover:text-ink'
                   }`}
                 >
@@ -343,7 +312,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           </div>
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Current Location</label>
+          <label className="text-xs font-semibold text-ink-dim">Current Location</label>
           <input
             value={draft.currentLocation}
             onChange={(e) => setDraft({ ...draft, currentLocation: e.target.value })}
@@ -351,7 +320,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Description</label>
+          <label className="text-xs font-semibold text-ink-dim">Description</label>
           <textarea
             value={draft.description}
             onChange={(e) => setDraft({ ...draft, description: e.target.value })}
@@ -360,7 +329,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Recent Events</label>
+          <label className="text-xs font-semibold text-ink-dim">Recent Events</label>
           <textarea
             value={draft.recentEvents}
             onChange={(e) => setDraft({ ...draft, recentEvents: e.target.value })}
@@ -371,10 +340,10 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
         {/* Relationships */}
         <div>
           <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Relationships</label>
+            <label className="text-xs font-semibold text-ink-dim">Relationships</label>
             <button
               onClick={() => setDraft({ ...draft, relationships: [...draft.relationships, { character: '', relationship: '' }] })}
-              className="text-[10px] text-amber-500 hover:text-amber-400 font-medium"
+              className="text-[11px] text-rust hover:text-rust font-medium"
             >
               + Add
             </button>
@@ -423,13 +392,13 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
         </div>
         {/* Merge / Split / Delete row */}
         <div className="flex gap-2 border-t border-border pt-3">
-          <button onClick={() => setMode('merge')} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-rust hover:border-amber-500/40 transition-colors">
+          <button onClick={() => setMode('merge')} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-rust hover:border-rust/40 transition-colors">
             Merge with...
           </button>
-          <button onClick={() => { setSplitA(charToDraft(character)); setSplitB(charToDraft(character)); setMode('split'); }} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-violet-400 hover:border-violet-400/40 transition-colors">
+          <button onClick={() => { setSplitA(charToDraft(character)); setSplitB(charToDraft(character)); setMode('split'); }} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-teal hover:border-teal/40 transition-colors">
             Split into two...
           </button>
-          <button onClick={() => setMode('delete')} className="ml-auto text-[11px] px-2.5 py-1 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors">
+          <button onClick={() => setMode('delete')} className="ml-auto text-[11px] px-2.5 py-1 rounded-lg border border-danger/30 text-danger hover:bg-danger/10 transition-colors">
             Delete
           </button>
         </div>
@@ -440,7 +409,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
   function renderSplitForm() {
     const renderHalf = (label: string, d: DraftCharacter, setD: (d: DraftCharacter) => void) => (
       <div className="flex-1 space-y-2">
-        <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider">{label}</p>
+        <p className="text-xs font-semibold text-ink-dim">{label}</p>
         <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Name" className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink" />
         <input value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="Aliases" className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink" />
         <textarea value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} placeholder="Description" rows={3} className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink resize-none" />
@@ -458,7 +427,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           {renderHalf('Character B', splitB, setSplitB)}
         </div>
         <div className="flex gap-2">
-          <button onClick={handleSplit} disabled={!canConfirm} className="flex-1 text-xs py-2 rounded-lg bg-violet-500 text-white font-semibold hover:bg-violet-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <button onClick={handleSplit} disabled={!canConfirm} className="flex-1 text-xs py-2 rounded-lg bg-teal text-white font-semibold hover:bg-teal transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             Split
           </button>
           <button onClick={() => setMode('edit')} className="flex-1 text-xs py-2 rounded-lg border border-border text-ink-soft hover:text-ink transition-colors">
@@ -479,7 +448,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
           References to this character will be removed from other characters&apos; relationships and arc character lists.
         </p>
         <div className="flex gap-2 justify-center">
-          <button onClick={handleDelete} className="text-xs px-4 py-2 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-400 transition-colors">
+          <button onClick={handleDelete} className="text-xs px-4 py-2 rounded-lg bg-danger text-white font-semibold hover:bg-danger transition-colors">
             Confirm Delete
           </button>
           <button onClick={() => setMode('edit')} className="text-xs px-4 py-2 rounded-lg border border-border text-ink-soft hover:text-ink transition-colors">
@@ -507,32 +476,30 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
         onClick={mode === 'view' ? onClose : undefined}
       >
         {/* Backdrop */}
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={mode !== 'view' ? () => setMode('view') : undefined} />
+        <div className="absolute inset-0 bg-black/50" onClick={mode !== 'view' ? () => setMode('view') : undefined} />
 
         {/* Panel */}
         <div
-          className="relative z-10 w-full max-w-lg max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl font-serif"
+          className="relative z-10 w-full max-w-lg max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl "
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex-shrink-0 p-6 border-b border-border pb-0">
+          <div className="flex-shrink-0 p-5 border-b border-border pb-0">
             <div className="flex items-start gap-4">
-              <div className={`flex-shrink-0 w-14 h-14 rounded-xl flex items-center justify-center text-lg font-bold ${nameColor(character.name)}`}>
-                {initials(character.name)}
-              </div>
+              <Face name={character.name} size={52} dead={character.status === 'dead'} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-ink leading-tight">{character.name}</h2>
+                    <h2 className="text-lg font-semibold text-ink leading-tight">{character.name}</h2>
                     {character.aliases?.length > 0 && (
-                      <p className="text-sm text-ink-dim mt-0.5">{character.aliases.join(' · ')}</p>
+                      <p className="mt-0.5 line-clamp-2 text-[13px] text-ink-dim">{character.aliases.join(', ')}</p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center">
                     {canEdit && mode === 'view' && (
                       <button
                         onClick={() => { setDraft(charToDraft(character)); setMode('edit'); setTab('overview'); }}
-                        className="flex-shrink-0 text-ink-dim hover:text-rust transition-colors text-sm leading-none p-1"
+                        className="-mt-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
                         title="Edit character"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
@@ -540,21 +507,17 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                     )}
                     <button
                       onClick={mode !== 'view' ? () => setMode('view') : onClose}
-                      className="flex-shrink-0 text-ink-dim hover:text-ink transition-colors text-lg leading-none"
+                      className="-mr-2 -mt-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
+                      aria-label="Close"
                     >
                       ✕
                     </button>
                   </div>
                 </div>
                 {mode === 'view' && (
-                  <div className="flex items-center gap-2 mt-3 flex-wrap">
-                    <span className={`text-xs px-2.5 py-1 rounded-md font-semibold ${importance.color}`}>
-                      {importance.label}
-                    </span>
-                    <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border font-medium ${status.color}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                      {status.label}
-                    </span>
+                  <div className="mt-2 flex items-center gap-3">
+                    <span className="text-xs text-ink-soft">{IMPORTANCE_LABEL[character.importance] ?? 'Minor'} character</span>
+                    <StatusBadge status={character.status} />
                   </div>
                 )}
               </div>
@@ -570,10 +533,10 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                   <button
                     key={key}
                     onClick={() => setTab(key as 'overview' | 'timeline')}
-                    className={`px-4 py-2 text-xs font-medium border-b-2 transition-colors -mb-px ${
+                    className={`px-3 py-2.5 text-[13px] font-medium border-b-2 transition-colors -mb-px ${
                       tab === key
-                        ? 'border-rust text-rust'
-                        : 'border-transparent text-ink-dim hover:text-ink'
+                        ? 'border-rust text-ink'
+                        : 'border-transparent text-ink-soft hover:text-ink'
                     }`}
                   >
                     {label}
@@ -583,14 +546,14 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
             )}
             {mode !== 'view' && (
               <div className="mt-3 mb-0">
-                <span className="text-xs font-semibold text-amber-500 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-rust">
                   {mode === 'edit' ? 'Editing' : mode === 'split' ? 'Split' : mode === 'delete' ? 'Delete' : 'Merge'}
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-0 p-6 space-y-5">
+          <div className="flex-1 overflow-y-auto min-h-0 p-5 space-y-5">
             {mode === 'edit' && renderEditForm()}
             {mode === 'split' && renderSplitForm()}
             {mode === 'delete' && renderDeleteConfirm()}
@@ -599,17 +562,17 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
               <>
                 {character.description && (
                   <section>
-                    <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-1.5">About</p>
+                    <p className="text-xs font-semibold text-ink-dim mb-1.5">About</p>
                     <p className="text-sm text-ink leading-relaxed">{character.description}</p>
                   </section>
                 )}
                 <section className="grid grid-cols-2 gap-3">
                   <div className="p-3 bg-paper/50 rounded-lg border border-border">
-                    <p className="text-[10px] font-semibold text-ink-dim uppercase tracking-wider mb-1">Current location</p>
+                    <p className="text-[11px] font-semibold text-ink-dim mb-1">Current location</p>
                     {character.currentLocation && character.currentLocation !== 'Unknown' && onEntityClick ? (
                       <button
                         onClick={() => onEntityClick('location', character.currentLocation)}
-                        className="text-sm text-ink hover:text-sky-500 dark:hover:text-sky-400 hover:underline transition-colors text-left"
+                        className="text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
                       >
                         {character.currentLocation}
                       </button>
@@ -618,13 +581,13 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                     )}
                   </div>
                   <div className="p-3 bg-paper/50 rounded-lg border border-border">
-                    <p className="text-[10px] font-semibold text-ink-dim uppercase tracking-wider mb-1">Last seen</p>
+                    <p className="text-[11px] font-semibold text-ink-dim mb-1">Last seen</p>
                     {(() => {
                       const idx = chapterTitles?.findIndex((t) => t === character.lastSeen);
                       return idx != null && idx >= 0 && onChapterJump ? (
                         <button
                           onClick={() => onChapterJump(idx)}
-                          className="text-sm text-ink hover:text-sky-500 dark:hover:text-sky-400 hover:underline transition-colors text-left"
+                          className="text-sm text-ink hover:text-teal hover:underline transition-colors text-left"
                         >
                           {character.lastSeen}
                         </button>
@@ -636,27 +599,25 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                 </section>
                 {character.recentEvents && (
                   <section>
-                    <p className="text-xs font-semibold text-amber-500/80 uppercase tracking-wider mb-1.5">Recent events</p>
-                    <div className="p-3 bg-amber-500/5 border border-amber-500/10 rounded-lg">
+                    <p className="text-xs font-semibold text-ink-dim mb-1.5">Recent events</p>
+                    <div className="p-3 bg-rust/5 border border-rust/10 rounded-lg">
                       <p className="text-sm text-ink leading-relaxed">{character.recentEvents}</p>
                     </div>
                   </section>
                 )}
                 {character.relationships?.length > 0 && (
                   <section>
-                    <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-2">
+                    <p className="text-xs font-semibold text-ink-dim mb-2">
                       Relationships ({character.relationships.length})
                     </p>
                     <ul className="space-y-2">
                       {character.relationships.map((rel, i) => (
                         <li key={i} className="flex items-start gap-3">
-                          <div className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${nameColor(rel.character)}`}>
-                            {initials(rel.character)}
-                          </div>
+                          <Face name={rel.character} size={30} />
                           <div className="flex-1 min-w-0 pt-0.5">
                             <button
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', rel.character); }}
-                              className={`text-sm font-medium text-ink ${onEntityClick ? 'hover:underline cursor-pointer' : ''}`}
+                              className={`text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >{rel.character}</button>
                             <span className="text-sm text-ink-dim"> — {rel.relationship}</span>
@@ -671,7 +632,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
 
             {mode === 'view' && tab === 'timeline' && (
               <section>
-                <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-4">
+                <p className="text-xs font-semibold text-ink-dim mb-4">
                   Event history · newest first
                 </p>
                 {timeline.length === 0 ? (
@@ -685,9 +646,9 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                           Ch. {entry.chapterIndex + 1} — {entry.chapterTitle}
                         </p>
                         {entry.location && entry.location !== 'Unknown' && (
-                          <p className="text-[11px] text-ink-dim mb-1">📍 <button
+                          <p className="text-[11px] text-ink-dim mb-1">At <button
                             onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', entry.location!); }}
-                            className={onEntityClick ? 'hover:underline cursor-pointer' : ''}
+                            className={onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}
                             disabled={!onEntityClick}
                           >{entry.location}</button></p>
                         )}
@@ -697,10 +658,9 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                               <button
                                 key={name}
                                 onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', name); }}
-                                className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md font-medium ${nameColor(name)} ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
+                                className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
                                 disabled={!onEntityClick}
                               >
-                                <span className="opacity-60">{initials(name)}</span>
                                 {name}
                               </button>
                             ))}

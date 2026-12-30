@@ -69,28 +69,28 @@ export default function GithubLibrary({ onFile }: Props) {
   }, {});
 
   if (loading) {
-    return <p className="text-sm text-stone-400 dark:text-zinc-500 text-center py-10">Loading library…</p>;
+    return <p className="text-sm text-ink-soft text-center py-10">Loading library…</p>;
   }
 
   if (entries.length === 0 && !error) {
-    return <p className="text-sm text-stone-400 dark:text-zinc-500 text-center py-10">No books in the library yet.</p>;
+    return <p className="text-sm text-ink-soft text-center py-10">No books in the library yet.</p>;
   }
 
   return (
     <div className="max-w-2xl space-y-5">
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
       {Object.entries(byAuthor).map(([author, books]) => (
         <div key={author}>
-          <p className="text-xs font-medium text-stone-400 dark:text-zinc-600 uppercase tracking-wider mb-2">{author}</p>
+          <p className="text-xs font-medium text-ink-soft mb-2">{author}</p>
           <ul className="space-y-2">
             {books.map((entry) => (
               <li key={entry.path}>
                 <button
                   onClick={() => handleSelect(entry)}
                   disabled={!!downloading}
-                  className="w-full text-left px-4 py-3 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl hover:border-stone-300 dark:hover:border-zinc-700 transition-colors disabled:opacity-50"
+                  className="w-full text-left px-4 py-3 bg-paper-raised border border-border rounded-xl hover:border-border transition-colors disabled:opacity-50"
                 >
-                  <span className="text-sm text-stone-800 dark:text-zinc-200">
+                  <span className="text-sm text-ink">
                     {downloading === entry.path ? 'Downloading…' : entry.label}
                   </span>
                 </button>
@@ -99,9 +99,9 @@ export default function GithubLibrary({ onFile }: Props) {
           </ul>
         </div>
       ))}
-      <div className="mt-6 pt-4 border-t border-stone-200 dark:border-zinc-800 text-center">
-        <p className="text-xs text-stone-400 dark:text-zinc-500">
-          Analyzed a book? Share it from your <span className="text-amber-400 font-medium">My Books</span> tab.
+      <div className="mt-6 pt-4 border-t border-border text-center">
+        <p className="text-xs text-ink-soft">
+          Analyzed a book? Share it from your <span className="text-rust font-medium">My Books</span> tab.
         </p>
       </div>
     </div>

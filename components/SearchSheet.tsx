@@ -31,22 +31,22 @@ interface Props {
 }
 
 const TYPE_BADGE: Record<EntityType, { label: string; className: string }> = {
-  character: { label: 'Character', className: 'bg-rose-500/15 text-rose-400' },
-  location:  { label: 'Location',  className: 'bg-sky-500/15 text-sky-400' },
-  arc:       { label: 'Arc',       className: 'bg-violet-500/15 text-violet-400' },
+  character: { label: 'Character', className: 'bg-danger/15 text-danger' },
+  location:  { label: 'Location',  className: 'bg-teal/15 text-teal' },
+  arc:       { label: 'Arc',       className: 'bg-teal/15 text-teal' },
 };
 
 const STATUS_BADGE_STYLES: Record<string, string> = {
-  alive:     'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  dead:      'bg-red-500/10 text-red-400 border-red-500/20',
-  unknown:   'bg-stone-200/50 dark:bg-zinc-700/50 text-ink-soft border-stone-400/30 dark:border-zinc-600/30',
-  uncertain: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  alive:     'bg-ok/10 text-ok border-ok/20',
+  dead:      'bg-danger/10 text-danger border-danger/20',
+  unknown:   'bg-paper-dark text-ink-soft border-border ',
+  uncertain: 'bg-amber/10 text-amber border-amber/20',
 };
 
 const ARC_STATUS_STYLES: Record<string, string> = {
-  active:   'bg-amber-500/15 text-amber-400 border-amber-500/25',
-  resolved: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-  dormant:  'bg-stone-400/15 text-stone-400 border-stone-400/25 dark:bg-zinc-600/15 dark:text-zinc-400',
+  active:   'bg-rust/15 text-rust border-rust/25',
+  resolved: 'bg-ok/15 text-ok border-ok/25',
+  dormant:  'bg-ink-dim text-ink-soft border-border ',
 };
 
 function buildSearchItems(
@@ -228,7 +228,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-ink">{item.name}</span>
-                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_BADGE[item.type].className}`}>
+                    <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_BADGE[item.type].className}`}>
                       {TYPE_BADGE[item.type].label}
                     </span>
                   </div>
@@ -256,7 +256,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                 {/* Header */}
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-base font-semibold text-ink">{selected.name}</span>
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_BADGE[selected.type].className}`}>
+                  <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_BADGE[selected.type].className}`}>
                     {TYPE_BADGE[selected.type].label}
                   </span>
                 </div>
@@ -271,12 +271,12 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                         </span>
                       )}
                       {selected.importance && (
-                        <span className="text-xs text-stone-400 dark:text-zinc-500 capitalize">{selected.importance}</span>
+                        <span className="text-xs text-ink-soft capitalize">{selected.importance}</span>
                       )}
                     </div>
                     {selected.currentLocation && (
                       <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs uppercase tracking-wider">Location </span>
+                        <span className="text-ink-dim text-xs">Location </span>
                         {selected.currentLocation}
                       </p>
                     )}
@@ -289,13 +289,13 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                   <div className="space-y-2 text-sm">
                     {selected.parentLocation && (
                       <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs uppercase tracking-wider">Part of </span>
+                        <span className="text-ink-dim text-xs">Part of </span>
                         {selected.parentLocation}
                       </p>
                     )}
                     {selected.arc && (
                       <p className="text-ink-soft">
-                        <span className="text-ink-dim text-xs uppercase tracking-wider">Arc </span>
+                        <span className="text-ink-dim text-xs">Arc </span>
                         {selected.arc}
                       </p>
                     )}
@@ -313,7 +313,7 @@ export default function SearchSheet({ isOpen, onClose, onEntitySelect, character
                         </span>
                       )}
                       {selected.characterCount !== undefined && (
-                        <span className="text-xs text-stone-400 dark:text-zinc-500">
+                        <span className="text-xs text-ink-soft">
                           {selected.characterCount} character{selected.characterCount !== 1 ? 's' : ''}
                         </span>
                       )}

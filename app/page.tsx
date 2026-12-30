@@ -6,6 +6,8 @@ import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMe
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import CalibreLibrary from '@/components/CalibreLibrary';
 import ChapterSelector from '@/components/ChapterSelector';
+import { FaceColors, faceColors } from '@/components/ui/Face';
+import { castOf } from '@/lib/place-layout';
 import CharacterMap from '@/components/map/CharacterMap';
 import SeriesPicker from '@/components/SeriesPicker';
 import SettingsModal from '@/components/SettingsModal';
@@ -17,7 +19,6 @@ import { saveChapters, loadChapters } from '@/lib/chapter-storage';
 import { listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
-import ArcsPanel from '@/components/ArcsPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import StoryTimeline from '@/components/StoryTimeline';
@@ -1614,7 +1615,7 @@ export default function Home() {
               suppressHydrationWarning={key === 'mybooks'}
               className={`flex-shrink-0 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 transition-colors -mb-px whitespace-nowrap ${
                 uploadTab === key
-                  ? 'border-amber-500 text-amber-400'
+                  ? 'border-rust text-rust'
                   : 'border-transparent text-ink-dim hover:text-ink'
               }`}
             >
@@ -1633,7 +1634,7 @@ export default function Home() {
               className="text-xs text-ink-dim hover:text-ink transition-colors"
               title="AI Settings"
             >
-              ⚙ Settings
+              Settings
             </button>
           </div>
         </div>
@@ -1642,7 +1643,7 @@ export default function Home() {
             <>
               <WelcomeBanner />
               <UploadZone onFile={handleFile} parsing={parsing} />
-              {parseError && <p className="mt-4 text-center text-red-500 text-sm">{parseError}</p>}
+              {parseError && <p className="mt-4 text-center text-danger text-sm">{parseError}</p>}
             </>
           ) : uploadTab === 'calibre' ? (
             <CalibreLibrary onFile={handleFile} />
@@ -1666,19 +1667,19 @@ export default function Home() {
                   className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ''; }}
                 />
-                {importError && <p className="text-xs text-red-400">{importError}</p>}
+                {importError && <p className="text-xs text-danger">{importError}</p>}
               </div>
 
               {savedBooks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[30vh] gap-3 text-center">
                   <span className="text-4xl opacity-30">📚</span>
-                  <p className="text-ink-soft font-medium font-serif">No books yet</p>
+                  <p className="text-ink-soft font-medium">No books yet</p>
                   <p className="text-sm text-ink-dim">Books you open will appear here for quick access.</p>
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs font-medium text-ink-dim font-mono uppercase tracking-wider">
+                    <p className="text-xs font-medium text-ink-dim tabular-nums">
                       {savedBooks.length} saved book{savedBooks.length !== 1 ? 's' : ''}
                     </p>
                     {savedBooks.some((e) => {
@@ -1697,7 +1698,7 @@ export default function Home() {
                             ...toAdd.map((e) => ({ id: `${e.title}::${e.author}::${Date.now()}`, title: e.title, author: e.author, status: 'waiting' as const })),
                           ]);
                         }}
-                        className="text-xs text-ink-dim hover:text-amber transition-colors"
+                        className="text-xs text-ink-dim hover:text-rust transition-colors"
                       >
                         + Queue all unfinished
                       </button>
@@ -1716,16 +1717,16 @@ export default function Home() {
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="font-medium text-ink font-serif truncate">{entry.title}</p>
+                                <p className="font-medium text-ink truncate">{entry.title}</p>
                                 <p className="text-xs text-ink-soft truncate mt-0.5">{entry.author}</p>
                               </div>
                               <div className="flex-shrink-0 text-right">
                                 {analyzed ? (
-                                  <span className="text-xs text-amber-500/80 font-mono">
+                                  <span className="text-xs text-rust/80 tabular-nums">
                                     Ch. {entry.lastAnalyzedIndex + 1}{entry.chapterCount ? ` / ${entry.chapterCount}` : ''} analyzed
                                   </span>
                                 ) : (
-                                  <span className="text-xs text-ink-dim font-mono">Not analyzed</span>
+                                  <span className="text-xs text-ink-dim tabular-nums">Not analyzed</span>
                                 )}
                               </div>
                             </div>
@@ -1742,7 +1743,7 @@ export default function Home() {
                                 }
                               }}
                               title={queuedJob ? 'Remove from queue' : 'Add to processing queue'}
-                              className={`flex-shrink-0 p-2 transition-colors text-sm ${queuedJob ? 'text-amber-400 hover:text-red-400' : 'text-ink-dim hover:text-amber'}`}
+                              className={`flex-shrink-0 p-2 transition-colors text-sm ${queuedJob ? 'text-rust hover:text-danger' : 'text-ink-dim hover:text-rust'}`}
                             >
                               {queuedJob ? (queuedJob.status === 'running' ? '◌' : '⏳') : '+'}
                             </button>
@@ -1752,7 +1753,7 @@ export default function Home() {
                               <button
                                 onClick={() => setSubmitBook({ title: entry.title, author: entry.author })}
                                 title="Share to Library"
-                                className="flex-shrink-0 p-2 text-ink-dim hover:text-amber transition-colors"
+                                className="flex-shrink-0 p-2 text-ink-dim hover:text-rust transition-colors"
                               >
                                 ↑
                               </button>
@@ -1773,7 +1774,7 @@ export default function Home() {
                                   setPendingDelete(null);
                                   setMyBooksRev((r) => r + 1);
                                 }}
-                                className="text-xs px-2 py-1 rounded-md bg-red-500/15 text-red-400 hover:bg-red-500/25 transition-colors font-medium"
+                                className="text-xs px-2 py-1 rounded-md bg-danger/15 text-danger hover:bg-danger/25 transition-colors font-medium"
                               >
                                 Delete
                               </button>
@@ -1788,7 +1789,7 @@ export default function Home() {
                             <button
                               onClick={() => setPendingDelete(`${entry.title}::${entry.author}`)}
                               title="Delete saved data"
-                              className="flex-shrink-0 p-2 text-ink-dim hover:text-red-400 transition-colors"
+                              className="flex-shrink-0 p-2 text-ink-dim hover:text-danger transition-colors"
                             >
                               ✕
                             </button>
@@ -1833,8 +1834,10 @@ export default function Home() {
 
   // The map fills the screen and has its own chapter control.
   const showMap = tab === 'map' && !!result && hasStoredState;
+  const colors = faceColors(castOf(visibleSnapshots.filter((s) => s.index <= currentChapterIndex)));
 
   return (
+    <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}
@@ -1956,14 +1959,14 @@ export default function Home() {
       <div className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-32 lg:pl-20'}>
 {/* Spoiler banner */}
         {showSpoilerBanner && (
-          <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex-shrink-0">
-            <span className="text-amber-500 text-sm flex-shrink-0">&#9888;</span>
+          <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-rust/10 border border-rust/30 rounded-xl flex-shrink-0">
+            <span className="text-rust text-sm flex-shrink-0">&#9888;</span>
             <p className="flex-1 text-sm text-ink-soft">
               Chapter {currentIndex + 1} is past your bookmark (Ch. {effectiveBookmark + 1}).
             </p>
             <button
               onClick={handleDismissSpoiler}
-              className="flex-shrink-0 px-3 py-1 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-400 rounded-lg transition-colors"
+              className="flex-shrink-0 px-3 py-1 text-xs font-medium bg-rust/20 hover:bg-rust/30 text-rust rounded-lg transition-colors"
             >
               Show anyway
             </button>
@@ -1990,9 +1993,9 @@ export default function Home() {
         {/* Setup prompt */}
         {/* Progress indicator */}
         {(analyzing || rebuilding) && rebuildProgress && (
-          <div className={`mb-4 rounded-xl border px-4 py-3 ${rebuilding ? 'border-violet-500/20 bg-violet-500/5' : 'border-amber-500/20 bg-amber-500/5'}`}>
+          <div className={`mb-4 rounded-xl border px-4 py-3 ${rebuilding ? 'border-teal/20 bg-teal/5' : 'border-rust/20 bg-rust/5'}`}>
             <div className="flex items-center gap-3">
-              <div className={`w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin flex-shrink-0 ${rebuilding ? 'border-violet-500' : 'border-amber-500'}`} />
+              <div className={`w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin flex-shrink-0 ${rebuilding ? 'border-teal' : 'border-rust'}`} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium text-ink truncate">
@@ -2005,14 +2008,14 @@ export default function Home() {
                   </p>
                   <button
                     onClick={() => { if (rebuilding) rebuildCancelRef.current = true; else analyzeCancelRef.current = true; }}
-                    className="flex-shrink-0 text-xs text-ink-dim hover:text-red-400 dark:hover:text-red-500 transition-colors"
+                    className="flex-shrink-0 text-xs text-ink-dim hover:text-danger transition-colors"
                   >
                     Cancel
                   </button>
                 </div>
                 <div className="mt-2 w-full bg-paper-dark rounded-full h-0.5">
                   <div
-                    className={`h-0.5 rounded-full transition-all duration-300 ${rebuilding ? 'bg-violet-500' : 'bg-amber-500'}`}
+                    className={`h-0.5 rounded-full transition-all duration-300 ${rebuilding ? 'bg-teal' : 'bg-rust'}`}
                     style={{ width: `${(rebuildProgress.current / rebuildProgress.total) * 100}%` }}
                   />
                 </div>
@@ -2050,7 +2053,6 @@ export default function Home() {
                     key={location.name}
                     location={location}
                     characters={characters}
-                    isCurrentChapter={false}
                     snapshots={visibleSnapshots}
                     chapterTitles={book.chapters.map((ch) => ch.title)}
                     currentResult={result}
@@ -2190,5 +2192,6 @@ export default function Home() {
         );
       })()}
     </main>
+    </FaceColors.Provider>
   );
 }

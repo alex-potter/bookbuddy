@@ -183,7 +183,7 @@ export default function ChatPanel({
             <div className="flex justify-start">
               <div className="bg-paper rounded-2xl rounded-bl-sm px-4 py-3">
                 {isLocalProvider && messages.length <= 1 && (
-                  <p className="text-[10px] text-ink-dim mb-1">Loading AI model...</p>
+                  <p className="text-[11px] text-ink-dim mb-1">Loading AI model...</p>
                 )}
                 <div className="flex gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-ink-dim animate-bounce [animation-delay:0ms]" />
@@ -195,7 +195,7 @@ export default function ChatPanel({
           )}
 
           {error && (
-            <p className="text-xs text-red-400 text-center px-2">{error}</p>
+            <p className="text-xs text-danger text-center px-2">{error}</p>
           )}
 
           <div ref={bottomRef} />
@@ -222,7 +222,7 @@ export default function ChatPanel({
               ↑
             </button>
           </div>
-          <p className="text-[10px] text-ink-dim mt-1.5 text-center">Enter to send · Shift+Enter for new line</p>
+          <p className="text-[11px] text-ink-dim mt-1.5 text-center">Enter to send · Shift+Enter for new line</p>
         </div>
       </div>
     </div>

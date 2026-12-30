@@ -77,3 +77,10 @@ Ollama is called through its native `/api/chat` so `num_ctx` is really applied; 
 - `NEXT_PUBLIC_BASE_PATH` sets the asset prefix for GitHub Pages deployment
 - `tsconfig.json` excludes `android/` to avoid TS errors from native code
 - The Android project includes llama.cpp as a git submodule at `android/app/src/main/cpp/llama.cpp`
+
+## Look and feel
+
+- Use only the theme colors in `tailwind.config.js` (`paper`, `ink`, `rust`, `teal`, `ok`, `amber`, `danger`, `border`). They come from CSS variables that switch with dark mode, so never add `dark:` colors or Tailwind's own palette.
+- Color means something: `rust` for the current choice and main actions, `ok`/`amber`/`danger` for status, and character colors. Places and surfaces stay neutral.
+- Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen.
+- Serif is for book titles only. No text under 11px, no all-caps labels.

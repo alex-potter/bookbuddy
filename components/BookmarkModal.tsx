@@ -23,7 +23,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-ink text-base font-serif">
+          <h2 className="font-bold text-ink text-base">
             {mode === 'import' ? 'Where are you in this book?' : 'Update your bookmark'}
           </h2>
           <button
@@ -45,9 +45,9 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
           {/* "I haven't started yet" option */}
           <button
             onClick={() => onSelect(0)}
-            className={`w-full text-left px-3 py-3 text-sm rounded-lg transition-colors flex items-center gap-2 font-serif ${
+            className={`w-full text-left px-3 py-3 text-sm rounded-lg transition-colors flex items-center gap-2 ${
               currentBookmark === 0
-                ? 'bg-amber-500/15 text-amber font-medium'
+                ? 'bg-rust/15 text-rust font-medium'
                 : 'text-ink-soft hover:bg-paper-dark'
             }`}
           >
@@ -67,19 +67,19 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
               return (
                 <Fragment key={i}>
                   {showHeader && ch.bookTitle && (
-                    <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-dim">
+                    <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-ink-dim">
                       {ch.bookTitle}
                     </div>
                   )}
                   <button
                     onClick={() => onSelect(i)}
-                    className={`w-full text-left px-3 py-3 text-sm rounded-lg transition-colors truncate font-serif ${
+                    className={`w-full text-left px-3 py-3 text-sm rounded-lg transition-colors truncate ${
                       i === currentBookmark
-                        ? 'bg-amber-500/15 text-amber font-medium'
+                        ? 'bg-rust/15 text-rust font-medium'
                         : 'text-ink-soft hover:bg-paper-dark'
                     }`}
                   >
-                    <span className="text-ink-dim mr-1.5 tabular-nums font-mono text-xs">{i + 1}.</span>
+                    <span className="text-ink-dim mr-1.5 tabular-nums tabular-nums text-xs">{i + 1}.</span>
                     {normalizeTitle(ch.title)}
                   </button>
                 </Fragment>
@@ -91,7 +91,7 @@ export default function BookmarkModal({ chapters, currentBookmark, mode, onSelec
           {mode === 'update' && currentBookmark != null && (
             <button
               onClick={() => onSelect(null)}
-              className="w-full text-left px-3 py-3 text-sm rounded-lg transition-colors text-danger hover:bg-danger/10 mt-2 border-t border-border pt-3 font-serif"
+              className="w-full text-left px-3 py-3 text-sm rounded-lg transition-colors text-danger hover:bg-danger/10 mt-2 border-t border-border pt-3 "
             >
               Clear bookmark
             </button>

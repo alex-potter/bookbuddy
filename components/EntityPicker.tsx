@@ -34,7 +34,7 @@ export default function EntityPicker({ items, onSelect, onClose, label }: Props)
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-3 border-b border-border">
-          <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-2">{label}</p>
+          <p className="text-xs font-semibold text-ink-dim mb-2">{label}</p>
           <input
             type="search"
             placeholder="Search..."

@@ -65,7 +65,7 @@ export default function BookFilterSelector({ container, filter, onChange }: Prop
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-zinc-400 hover:text-stone-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg border border-stone-200 dark:border-zinc-700 hover:border-stone-400 dark:hover:border-zinc-500"
+        className="flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink transition-colors px-2 py-1 rounded-lg border border-border hover:border-border "
       >
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5">
           <rect x="1" y="1" width="8" height="8" rx="1" />
@@ -79,18 +79,18 @@ export default function BookFilterSelector({ container, filter, onChange }: Prop
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-1 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl shadow-lg z-50 min-w-[180px] py-1">
+        <div className="absolute top-full left-0 mt-1 bg-paper-raised border border-border rounded-xl shadow-lg z-50 min-w-[180px] py-1">
           <button
             onClick={handleSelectAll}
             className={`w-full text-left px-3 py-2 text-xs transition-colors ${
               filter.mode === 'all'
-                ? 'text-amber-500 font-medium bg-amber-50 dark:bg-amber-500/10'
-                : 'text-stone-600 dark:text-zinc-400 hover:bg-stone-50 dark:hover:bg-zinc-800'
+                ? 'text-rust font-medium bg-rust/10 '
+                : 'text-ink-soft hover:bg-paper-raised '
             }`}
           >
             All Books
           </button>
-          <div className="border-t border-stone-100 dark:border-zinc-800 my-1" />
+          <div className="border-t border-border my-1" />
           {[...container.books].filter((b) => !b.excluded).sort((a, b) => a.index - b.index).map((book) => {
             const isSelected = filter.mode === 'all' || selectedIndices?.has(book.index);
             return (
@@ -99,14 +99,14 @@ export default function BookFilterSelector({ container, filter, onChange }: Prop
                 onClick={() => handleToggle(book.index)}
                 className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center gap-2 ${
                   isSelected && filter.mode !== 'all'
-                    ? 'text-amber-500 font-medium'
-                    : 'text-stone-600 dark:text-zinc-400 hover:bg-stone-50 dark:hover:bg-zinc-800'
+                    ? 'text-rust font-medium'
+                    : 'text-ink-soft hover:bg-paper-raised '
                 }`}
               >
                 <span className={`w-3 h-3 rounded border flex-shrink-0 flex items-center justify-center ${
                   isSelected
-                    ? 'border-amber-500 bg-amber-500 text-white'
-                    : 'border-stone-300 dark:border-zinc-600'
+                    ? 'border-rust bg-rust text-white'
+                    : 'border-border '
                 }`}>
                   {isSelected && (
                     <svg width="8" height="8" viewBox="0 0 10 8" fill="none" stroke="currentColor" strokeWidth="2">

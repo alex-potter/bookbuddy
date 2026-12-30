@@ -6,32 +6,13 @@ import { applyLocationReconciliation } from '@/lib/reconcile';
 import { renameLocation, mergeLocations, splitLocation, deleteLocation, setParentLocation } from '@/lib/propagate-edit';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import EntityPicker from './EntityPicker';
-
-function nameColor(name: string): string {
-  const colors = [
-    'bg-rose-500/15 text-rose-400',
-    'bg-sky-500/15 text-sky-400',
-    'bg-violet-500/15 text-violet-400',
-    'bg-emerald-500/15 text-emerald-400',
-    'bg-amber-500/15 text-amber-400',
-    'bg-pink-500/15 text-pink-400',
-    'bg-teal-500/15 text-teal-400',
-    'bg-indigo-500/15 text-indigo-400',
-  ];
-  let hash = 0;
-  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) & 0xffffffff;
-  return colors[Math.abs(hash) % colors.length];
-}
-
-function initials(name: string): string {
-  return name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-}
+import Face from './ui/Face';
 
 const STATUS_DOT: Record<string, string> = {
-  alive: 'bg-emerald-400',
-  dead: 'bg-red-400',
+  alive: 'bg-ok',
+  dead: 'bg-danger',
   unknown: 'bg-ink-dim',
-  uncertain: 'bg-amber-400',
+  uncertain: 'bg-amber',
 };
 
 interface TimelineEntry {
@@ -319,11 +300,11 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
     return (
       <div className="space-y-4">
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Name</label>
+          <label className="text-xs font-semibold text-ink-dim">Name</label>
           <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Parent Location</label>
+          <label className="text-xs font-semibold text-ink-dim">Parent Location</label>
           <select
             value={draft.parentLocation}
             onChange={(e) => setDraft({ ...draft, parentLocation: e.target.value })}
@@ -338,22 +319,22 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
           </select>
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Aliases (comma-separated)</label>
+          <label className="text-xs font-semibold text-ink-dim">Aliases (comma-separated)</label>
           <input value={draft.aliases} onChange={(e) => setDraft({ ...draft, aliases: e.target.value })} className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Description</label>
+          <label className="text-xs font-semibold text-ink-dim">Description</label>
           <textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} rows={3} className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust resize-none" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Recent Events</label>
+          <label className="text-xs font-semibold text-ink-dim">Recent Events</label>
           <textarea value={draft.recentEvents} onChange={(e) => setDraft({ ...draft, recentEvents: e.target.value })} rows={2} className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust resize-none" />
         </div>
         {/* Relationships */}
         <div>
           <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-ink-dim uppercase tracking-wider">Relationships</label>
-            <button onClick={() => setDraft({ ...draft, relationships: [...draft.relationships, { location: '', relationship: '' }] })} className="text-[10px] text-amber-500 hover:text-amber-400 font-medium">+ Add</button>
+            <label className="text-xs font-semibold text-ink-dim">Relationships</label>
+            <button onClick={() => setDraft({ ...draft, relationships: [...draft.relationships, { location: '', relationship: '' }] })} className="text-[11px] text-rust hover:text-rust font-medium">+ Add</button>
           </div>
           <div className="mt-1 space-y-1.5">
             {draft.relationships.map((rel, i) => (
@@ -381,9 +362,9 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
           <button onClick={() => { setDraft(locToDraft({ name: locationName, aliases, parentLocation: currentLoc?.parentLocation, description, recentEvents, relationships })); setMode('view'); }} className="flex-1 text-xs py-2 rounded-lg border border-border text-ink-soft hover:text-ink transition-colors">Cancel</button>
         </div>
         <div className="flex gap-2 border-t border-border pt-3">
-          <button onClick={() => setMode('merge')} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-rust hover:border-amber-500/40 transition-colors">Merge with...</button>
-          <button onClick={() => { const d = locToDraft({ name: locationName, aliases, parentLocation: currentLoc?.parentLocation, description, recentEvents, relationships }); setSplitA(d); setSplitB(d); setMode('split'); }} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-violet-400 hover:border-violet-400/40 transition-colors">Split into two...</button>
-          <button onClick={() => setMode('delete')} className="ml-auto text-[11px] px-2.5 py-1 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors">Delete</button>
+          <button onClick={() => setMode('merge')} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-rust hover:border-rust/40 transition-colors">Merge with...</button>
+          <button onClick={() => { const d = locToDraft({ name: locationName, aliases, parentLocation: currentLoc?.parentLocation, description, recentEvents, relationships }); setSplitA(d); setSplitB(d); setMode('split'); }} className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-ink-soft hover:text-teal hover:border-teal/40 transition-colors">Split into two...</button>
+          <button onClick={() => setMode('delete')} className="ml-auto text-[11px] px-2.5 py-1 rounded-lg border border-danger/30 text-danger hover:bg-danger/10 transition-colors">Delete</button>
         </div>
       </div>
     );
@@ -392,7 +373,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
   function renderSplitForm() {
     const renderHalf = (label: string, d: DraftLocation, setD: (d: DraftLocation) => void) => (
       <div className="flex-1 space-y-2">
-        <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider">{label}</p>
+        <p className="text-xs font-semibold text-ink-dim">{label}</p>
         <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Name" className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink" />
         <input value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="Aliases" className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink" />
         <textarea value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} placeholder="Description" rows={3} className="w-full text-xs px-2 py-1 rounded-md border bg-transparent outline-none border-border text-ink resize-none" />
@@ -408,7 +389,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
           {renderHalf('Location B', splitB, setSplitB)}
         </div>
         <div className="flex gap-2">
-          <button onClick={handleSplit} disabled={!canConfirm} className="flex-1 text-xs py-2 rounded-lg bg-violet-500 text-white font-semibold hover:bg-violet-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Split</button>
+          <button onClick={handleSplit} disabled={!canConfirm} className="flex-1 text-xs py-2 rounded-lg bg-teal text-white font-semibold hover:bg-teal transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Split</button>
           <button onClick={() => setMode('edit')} className="flex-1 text-xs py-2 rounded-lg border border-border text-ink-soft hover:text-ink transition-colors">Cancel</button>
         </div>
       </div>
@@ -421,7 +402,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
         <p className="text-sm text-ink">Delete <strong>{locationName}</strong>? This cannot be undone.</p>
         <p className="text-xs text-ink-dim">Characters at this location will have their location set to &quot;Unknown&quot;.</p>
         <div className="flex gap-2 justify-center">
-          <button onClick={handleDelete} className="text-xs px-4 py-2 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-400 transition-colors">Confirm Delete</button>
+          <button onClick={handleDelete} className="text-xs px-4 py-2 rounded-lg bg-danger text-white font-semibold hover:bg-danger transition-colors">Confirm Delete</button>
           <button onClick={() => setMode('edit')} className="text-xs px-4 py-2 rounded-lg border border-border text-ink-soft hover:text-ink transition-colors">Cancel</button>
         </div>
       </div>
@@ -441,36 +422,33 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
         />
       )}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={mode === 'view' ? onClose : undefined}>
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={mode !== 'view' ? () => setMode('view') : undefined} />
+        <div className="absolute inset-0 bg-black/50" onClick={mode !== 'view' ? () => setMode('view') : undefined} />
 
         <div
-          className="relative z-10 w-full max-w-lg max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl font-serif"
+          className="relative z-10 w-full max-w-lg max-h-[85vh] max-h-[85dvh] flex flex-col bg-paper-raised rounded-2xl border border-border shadow-2xl "
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex-shrink-0 p-6 border-b border-border pb-0">
+          <div className="flex-shrink-0 p-5 border-b border-border pb-0">
             <div className="flex items-start gap-4">
-              <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-paper flex items-center justify-center text-2xl">
-                📍
-              </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
-                    <h2 className="text-lg font-bold text-ink leading-tight">{locationName}</h2>
+                    <h2 className="text-lg font-semibold text-ink leading-tight">{locationName}</h2>
                     {aliases.length > 0 && (
                       <p className="text-xs text-ink-dim mt-0.5">aka {aliases.join(', ')}</p>
                     )}
                     {arc && (
-                      <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20 font-medium">
+                      <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-md bg-teal/10 text-teal border border-teal/20 font-medium">
                         {arc}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center">
                     {canEdit && mode === 'view' && (
                       <button
                         onClick={() => { setDraft(locToDraft({ name: locationName, aliases, parentLocation: currentLoc?.parentLocation, description, recentEvents, relationships })); setMode('edit'); setTab('overview'); }}
-                        className="flex-shrink-0 text-ink-dim hover:text-rust transition-colors text-sm leading-none p-1"
+                        className="-mt-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
                         title="Edit location"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
@@ -478,7 +456,8 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                     )}
                     <button
                       onClick={mode !== 'view' ? () => setMode('view') : onClose}
-                      className="flex-shrink-0 text-ink-dim hover:text-ink transition-colors text-lg leading-none"
+                      className="-mr-2 -mt-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
+                      aria-label="Close"
                     >
                       ✕
                     </button>
@@ -487,7 +466,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                 {mode === 'view' && (
                   <div className="flex items-center gap-2 mt-3 flex-wrap">
                     {currentChars.length > 0 && (
-                      <span className="text-xs px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                      <span className="text-xs text-ink-soft">
                         {currentChars.length} character{currentChars.length !== 1 ? 's' : ''} here
                       </span>
                     )}
@@ -508,10 +487,10 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                   <button
                     key={key}
                     onClick={() => setTab(key as 'overview' | 'timeline')}
-                    className={`px-4 py-2 text-xs font-medium border-b-2 transition-colors -mb-px ${
+                    className={`px-3 py-2.5 text-[13px] font-medium border-b-2 transition-colors -mb-px ${
                       tab === key
-                        ? 'border-rust text-rust'
-                        : 'border-transparent text-ink-dim hover:text-ink'
+                        ? 'border-rust text-ink'
+                        : 'border-transparent text-ink-soft hover:text-ink'
                     }`}
                   >
                     {label}
@@ -521,14 +500,14 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
             )}
             {mode !== 'view' && (
               <div className="mt-3 mb-0">
-                <span className="text-xs font-semibold text-amber-500 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-rust">
                   {mode === 'edit' ? 'Editing' : mode === 'split' ? 'Split' : mode === 'delete' ? 'Delete' : 'Merge'}
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-0 p-6 space-y-5">
+          <div className="flex-1 overflow-y-auto min-h-0 p-5 space-y-5">
             {mode === 'edit' && renderEditForm()}
             {mode === 'split' && renderSplitForm()}
             {mode === 'delete' && renderDeleteConfirm()}
@@ -537,7 +516,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
               <>
                 {description ? (
                   <section>
-                    <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-1.5">About</p>
+                    <p className="text-xs font-semibold text-ink-dim mb-1.5">About</p>
                     <p className="text-sm text-ink leading-relaxed">{description}</p>
                   </section>
                 ) : (
@@ -546,18 +525,16 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
 
                 {currentChars.length > 0 && (
                   <section>
-                    <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-2">Currently here</p>
+                    <p className="text-xs font-semibold text-ink-dim mb-2">Currently here</p>
                     <ul className="space-y-2">
                       {currentChars.map((c) => (
                         <li key={c.name} className="flex items-start gap-3">
-                          <div className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${nameColor(c.name)}`}>
-                            {initials(c.name)}
-                          </div>
+                          <Face name={c.name} size={30} dead={c.status === 'dead'} />
                           <div className="flex-1 min-w-0 pt-0.5">
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', c.name); }}
-                                className={`text-sm font-medium text-ink ${onEntityClick ? 'hover:underline cursor-pointer' : ''}`}
+                                className={`text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                                 disabled={!onEntityClick}
                               >{c.name}</button>
                               <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[c.status] ?? STATUS_DOT.unknown}`} />
@@ -574,16 +551,16 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
 
                 {relationships.length > 0 && (
                   <section>
-                    <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-2">Related Places</p>
+                    <p className="text-xs font-semibold text-ink-dim mb-2">Related Places</p>
                     <ul className="space-y-2.5">
                       {relationships.map((r) => (
                         <li key={r.location}>
                           <button
                             onClick={(e) => { e.stopPropagation(); onEntityClick?.('location', r.location); }}
-                            className={`text-sm font-medium text-ink ${onEntityClick ? 'hover:underline cursor-pointer' : ''}`}
+                            className={`text-sm font-medium text-ink ${onEntityClick ? 'text-left hover:underline cursor-pointer' : ''}`}
                             disabled={!onEntityClick}
                           >{r.location}</button>
-                          <p className="text-xs text-violet-400 mt-0.5 leading-snug">{r.relationship}</p>
+                          <p className="text-xs text-ink-soft mt-0.5 leading-snug">{r.relationship}</p>
                         </li>
                       ))}
                     </ul>
@@ -594,7 +571,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
 
             {mode === 'view' && tab === 'timeline' && (
               <section>
-                <p className="text-xs font-semibold text-ink-dim uppercase tracking-wider mb-4">
+                <p className="text-xs font-semibold text-ink-dim mb-4">
                   Visitor history · newest first
                 </p>
                 {timelineReversed.length === 0 ? (
@@ -615,7 +592,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                             <button
                               key={c.name}
                               onClick={(e) => { e.stopPropagation(); onEntityClick?.('character', c.name); }}
-                              className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md font-medium ${nameColor(c.name)} ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
+                              className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md font-medium bg-paper-dark text-ink ${onEntityClick ? 'hover:brightness-125 transition-all cursor-pointer' : ''}`}
                               disabled={!onEntityClick}
                             >
                               <span className={`w-1 h-1 rounded-full flex-shrink-0 ${STATUS_DOT[c.status] ?? STATUS_DOT.unknown}`} />

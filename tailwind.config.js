@@ -1,3 +1,6 @@
+// Lets opacity work on theme colors: bg-rust/10.
+const tint = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
@@ -6,32 +9,33 @@ module.exports = {
     extend: {
       colors: {
         paper: {
-          DEFAULT: 'var(--paper)',
-          raised: 'var(--paper-raised)',
-          dark: 'var(--paper-dark)',
+          DEFAULT: tint('paper'),
+          raised: tint('paper-raised'),
+          dark: tint('paper-dark'),
         },
         ink: {
-          DEFAULT: 'var(--ink)',
-          soft: 'var(--ink-soft)',
-          dim: 'var(--ink-dim)',
+          DEFAULT: tint('ink'),
+          soft: tint('ink-soft'),
+          dim: tint('ink-dim'),
         },
         rust: {
-          DEFAULT: 'var(--rust)',
-          soft: 'var(--rust-soft)',
+          DEFAULT: tint('rust'),
+          soft: tint('rust-soft'),
         },
         teal: {
-          DEFAULT: 'var(--teal)',
-          soft: 'var(--teal-soft)',
+          DEFAULT: tint('teal'),
+          soft: tint('teal-soft'),
         },
         amber: {
-          DEFAULT: 'var(--amber)',
-          soft: 'var(--amber-soft)',
+          DEFAULT: tint('amber'),
+          soft: tint('amber-soft'),
         },
         danger: {
-          DEFAULT: 'var(--danger)',
-          soft: 'var(--danger-soft)',
+          DEFAULT: tint('danger'),
+          soft: tint('danger-soft'),
         },
-        border: 'var(--border)',
+        ok: tint('ok'),
+        border: tint('border'),
       },
       fontFamily: {
         serif: ['var(--font-newsreader)', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],

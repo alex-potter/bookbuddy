@@ -89,7 +89,7 @@ export default function GeminiKeySetup({ onKey }: Props) {
           Save
         </button>
       </div>
-      <p role="status" className={`text-xs ${error ? 'text-red-500' : 'text-ink-dim'}`}>
+      <p role="status" className={`text-xs ${error ? 'text-danger' : 'text-ink-dim'}`}>
         {error || (status === 'activating' ? 'New keys can take about a minute to start working. Keep this open.' : status === 'done' ? '✓ Your key works and is saved on this device.' : '')}
       </p>
     </div>

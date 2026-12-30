@@ -50,7 +50,7 @@ export default function ExploreHeader({
 
       <button
         onClick={onChapterPillTap}
-        className="flex-shrink-0 px-3 py-1 rounded-full bg-paper-dark text-ink-soft font-mono text-xs font-medium transition-colors hover:bg-border"
+        className="flex-shrink-0 px-3 py-1 rounded-full bg-paper-dark text-ink-soft tabular-nums text-xs font-medium transition-colors hover:bg-border"
       >
         Ch {currentChapterIndex + 1}
         <span className="text-ink-dim">/{totalChapters}</span>
@@ -72,33 +72,33 @@ export default function ExploreHeader({
           <div className="absolute right-0 top-full mt-1 z-50 bg-paper-raised border border-border rounded-lg shadow-lg py-1 min-w-[160px]">
             <button
               onClick={() => { onOpenWorkshop(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors font-serif"
+              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
             >
               Workshop
             </button>
             {hasStoredState && (
               <button
                 onClick={() => { onOpenChat(); setMenuOpen(false); }}
-                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors font-serif"
+                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
               >
                 Chat
               </button>
             )}
             <button
               onClick={() => { onOpenSettings(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors font-serif"
+              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
             >
               Settings
             </button>
             <button
               onClick={() => { onToggleTheme(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors font-serif"
+              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
             >
               {isDark ? 'Light mode' : 'Dark mode'}
             </button>
             <button
               onClick={() => { onChangeBook(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors font-serif"
+              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
             >
               Change book
             </button>

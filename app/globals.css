@@ -8,13 +8,14 @@
   --paper-dark: #e8dbc3;
   --ink: #2c2319;
   --ink-soft: #6b5740;
-  --ink-dim: #8a7556;
+  --ink-dim: #7a6547;
   --rust: #b5542b;
   --rust-soft: #c97a4f;
   --teal: #4f7579;
   --teal-soft: #6a9a9e;
   --amber: #c19024;
   --amber-soft: #d4a83a;
+  --ok: #3d7a4e;
   --danger: #a33a2a;
   --danger-soft: #c95a4a;
   --border: #d9c9ab;
@@ -29,14 +30,15 @@ html.dark {
   --paper-dark: #12100d;
   --ink: #e8dbc3;
   --ink-soft: #a89478;
-  --ink-dim: #7a6b55;
+  --ink-dim: #9a8a70;
   --rust: #c97a4f;
   --rust-soft: #b5542b;
   --teal: #6a9a9e;
   --teal-soft: #4f7579;
   --amber: #d4a83a;
   --amber-soft: #c19024;
-  --danger: #c95a4a;
+  --ok: #74b287;
+  --danger: #e07b6b;
   --danger-soft: #a33a2a;
   --border: #3a3028;
   --map-outer: #171310;
@@ -141,4 +143,9 @@ button, a, label, [role="button"] {
   border-radius: 50%;
   background: var(--rust);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/* White letters need a deeper fill than the lighter orange used for text on dark. */
+html.dark .bg-rust.text-white {
+  background-color: #b5542b;
 }

@@ -256,24 +256,24 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
       <div
-        className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col"
+        className="bg-paper-raised border border-border rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-5 pb-3 border-b border-stone-200 dark:border-zinc-800">
+        <div className="flex items-center justify-between p-5 pb-3 border-b border-border">
           <div>
-            <h2 className="font-bold text-stone-900 dark:text-zinc-100 text-base">
+            <h2 className="font-bold text-ink text-base">
               {mode === 'setup'
                 ? (books.length > 1 ? 'Confirm Series Structure' : 'Confirm Book Structure')
                 : (books.length > 1 ? 'Edit Series Structure' : 'Edit Book Structure')}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-zinc-500 mt-0.5">
+            <p className="text-xs text-ink-soft mt-0.5">
               {books.length} book{books.length !== 1 ? 's' : ''} detected · {unassigned.length} unassigned chapter{unassigned.length !== 1 ? 's' : ''}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors text-lg leading-none"
+            className="text-ink-soft hover:text-ink transition-colors text-lg leading-none"
           >
             ✕
           </button>
@@ -284,7 +284,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
           {books.length > 1 && (
             <button
               onClick={handleMergeAll}
-              className="w-full py-2.5 rounded-xl border border-amber-500/50 text-amber-500 text-sm font-medium hover:bg-amber-500/10 transition-colors"
+              className="w-full py-2.5 rounded-xl border border-rust/50 text-rust text-sm font-medium hover:bg-rust/10 transition-colors"
             >
               Treat as single book
             </button>
@@ -295,10 +295,10 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
             const isLocked = lockedBookIndices?.has(book.index) ?? false;
 
             return (
-              <div key={book.index} className="border border-stone-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+              <div key={book.index} className="border border-border rounded-xl overflow-hidden">
                 {/* Book Header */}
                 <div
-                  className={`flex items-center gap-3 px-4 py-3 transition-colors ${isLocked ? 'opacity-60' : 'cursor-pointer hover:bg-stone-50 dark:hover:bg-zinc-800/50'}`}
+                  className={`flex items-center gap-3 px-4 py-3 transition-colors ${isLocked ? 'opacity-60' : 'cursor-pointer hover:bg-paper-raised '}`}
                   onClick={() => { if (!isLocked) setExpandedBook(isExpanded ? null : book.index); }}
                 >
                   {!isLocked && (
@@ -307,12 +307,12 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       checked={!book.excluded}
                       onChange={(e) => { e.stopPropagation(); handleUpdateBook(book.index, { excluded: !book.excluded }); }}
                       onClick={(e) => e.stopPropagation()}
-                      className="rounded border-stone-300 dark:border-zinc-600 text-amber-500 focus:ring-amber-500/30 flex-shrink-0"
+                      className="rounded border-border text-rust focus:ring-rust/30 flex-shrink-0"
                       title={book.excluded ? 'Include this book' : 'Exclude this book'}
                     />
                   )}
                   <svg
-                    className={`w-3 h-3 text-stone-400 dark:text-zinc-500 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                    className={`w-3 h-3 text-ink-soft transition-transform ${isExpanded ? 'rotate-90' : ''}`}
                     viewBox="0 0 6 10" fill="currentColor"
                   >
                     <path d="M0 0l6 5-6 5V0z" />
@@ -321,7 +321,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                     {editingTitle === book.index ? (
                       <input
                         autoFocus
-                        className="w-full bg-transparent text-sm font-medium text-stone-900 dark:text-zinc-100 outline-none border-b border-amber-500"
+                        className="w-full bg-transparent text-sm font-medium text-ink outline-none border-b border-rust"
                         defaultValue={book.title}
                         onBlur={(e) => { handleUpdateBook(book.index, { title: e.target.value }); setEditingTitle(null); }}
                         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
@@ -330,7 +330,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                     ) : (
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p
-                          className={`text-sm font-medium truncate ${book.excluded ? 'text-stone-300 dark:text-zinc-600 line-through' : 'text-stone-900 dark:text-zinc-100'}`}
+                          className={`text-sm font-medium truncate ${book.excluded ? 'text-ink-soft line-through' : 'text-ink '}`}
                         >
                           {book.title}
                         </p>
@@ -338,7 +338,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setEditingTitle(book.index); }}
-                            className="flex-shrink-0 p-1 -m-1 text-stone-400 dark:text-zinc-500 hover:text-amber-500 dark:hover:text-amber-400 transition-colors"
+                            className="flex-shrink-0 p-1 -m-1 text-ink-soft hover:text-rust transition-colors"
                             title="Rename book"
                             aria-label="Rename book"
                           >
@@ -350,23 +350,23 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                         )}
                       </div>
                     )}
-                    <p className={`text-xs mt-0.5 ${book.excluded ? 'text-stone-300 dark:text-zinc-700' : 'text-stone-400 dark:text-zinc-500'}`}>
+                    <p className={`text-xs mt-0.5 ${book.excluded ? 'text-ink-soft ' : 'text-ink-soft '}`}>
                       {getChapterTitle(book.chapterStart)} &rarr; {getChapterTitle(book.chapterEnd)}
                       <span className="ml-2">&middot; {chapterCount} ch.</span>
                     </p>
                   </div>
                   {isLocked ? (
-                    <span className="text-xs text-green-500 font-medium flex-shrink-0">Confirmed</span>
+                    <span className="text-xs text-ok font-medium flex-shrink-0">Confirmed</span>
                   ) : !book.confirmed ? (
-                    <span className="text-xs text-amber-500 font-medium flex-shrink-0">Unconfirmed</span>
+                    <span className="text-xs text-rust font-medium flex-shrink-0">Unconfirmed</span>
                   ) : null}
                 </div>
 
                 {/* Expanded: Chapter List + Actions */}
                 {isExpanded && !isLocked && (
-                  <div className="border-t border-stone-200 dark:border-zinc-800 px-4 py-3 space-y-2">
+                  <div className="border-t border-border px-4 py-3 space-y-2">
                     {splitMode === book.index && (
-                      <p className="text-xs text-amber-500 font-medium pb-1">
+                      <p className="text-xs text-rust font-medium pb-1">
                         Tap where the next book starts
                       </p>
                     )}
@@ -374,14 +374,14 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       <div className="flex items-center gap-1 pb-1">
                         <button
                           onClick={() => handleExpandStart(book.index)}
-                          className="text-[10px] text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors px-1"
+                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
                           title="Absorb previous chapter"
                         >
                           &#x25B2; Expand start
                         </button>
                         <button
                           onClick={() => handleShrinkStart(book.index)}
-                          className="text-[10px] text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors px-1"
+                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
                           title="Release first chapter"
                         >
                           &#x25BC; Shrink start
@@ -398,7 +398,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                         return (
                           <label
                             key={order}
-                            className={`flex items-start gap-2 text-xs cursor-pointer group ${isSplittable ? 'hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded px-1 -mx-1 py-0.5' : ''}`}
+                            className={`flex items-start gap-2 text-xs cursor-pointer group ${isSplittable ? 'hover:bg-rust/10 rounded px-1 -mx-1 py-0.5' : ''}`}
                             onClick={(e) => {
                               if (isSplittable) {
                                 e.preventDefault();
@@ -412,26 +412,26 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                                 type="checkbox"
                                 checked={!isExcluded}
                                 onChange={() => handleToggleExcluded(book.index, order)}
-                                className="rounded border-stone-300 dark:border-zinc-600 text-amber-500 focus:ring-amber-500/30 mt-0.5"
+                                className="rounded border-border text-rust focus:ring-rust/30 mt-0.5"
                               />
                             )}
                             {isSplittable && (
-                              <span className="text-amber-400 mt-0.5 flex-shrink-0">&#x2192;</span>
+                              <span className="text-rust mt-0.5 flex-shrink-0">&#x2192;</span>
                             )}
                             {splitMode === book.index && order === book.chapterStart && (
-                              <span className="text-stone-300 dark:text-zinc-600 mt-0.5 flex-shrink-0">&middot;</span>
+                              <span className="text-ink-soft mt-0.5 flex-shrink-0">&middot;</span>
                             )}
                             <div className="flex-1 min-w-0">
-                              <span className={`truncate block ${isExcluded ? 'text-stone-300 dark:text-zinc-600 line-through' : typeLabel ? 'text-stone-400 dark:text-zinc-500 italic' : 'text-stone-600 dark:text-zinc-400'}`}>
+                              <span className={`truncate block ${isExcluded ? 'text-ink-soft line-through' : typeLabel ? 'text-ink-soft italic' : 'text-ink-soft '}`}>
                                 {getChapterTitle(order)}
                                 {typeLabel && (
-                                  <span className="ml-1.5 text-[10px] text-stone-300 dark:text-zinc-600 font-medium uppercase tracking-wider">
+                                  <span className="ml-1.5 text-[11px] text-ink-soft font-medium">
                                     {typeLabel}
                                   </span>
                                 )}
                               </span>
                               {preview && /^Part \d+$/.test(getChapterTitle(order)) && (
-                                <span className="text-[11px] text-stone-400 dark:text-zinc-500 truncate block">
+                                <span className="text-[11px] text-ink-soft truncate block">
                                   {preview}
                                 </span>
                               )}
@@ -445,14 +445,14 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       <div className="flex items-center gap-1 pt-1">
                         <button
                           onClick={() => handleShrinkEnd(book.index)}
-                          className="text-[10px] text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors px-1"
+                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
                           title="Release last chapter"
                         >
                           &#x25B2; Shrink end
                         </button>
                         <button
                           onClick={() => handleExpandEnd(book.index)}
-                          className="text-[10px] text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors px-1"
+                          className="text-[11px] text-ink-soft hover:text-ink transition-colors px-1"
                           title="Absorb next chapter"
                         >
                           &#x25BC; Expand end
@@ -460,7 +460,7 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                       </div>
                     )}
 
-                    <div className="flex gap-2 pt-2 border-t border-stone-100 dark:border-zinc-800">
+                    <div className="flex gap-2 pt-2 border-t border-border">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -471,19 +471,19 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
                             setExpandedBook(book.index);
                           }
                         }}
-                        className={`text-xs transition-colors ${splitMode === book.index ? 'text-amber-500 font-medium' : 'text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300'}`}
+                        className={`text-xs transition-colors ${splitMode === book.index ? 'text-rust font-medium' : 'text-ink-soft hover:text-ink '}`}
                       >
                         {splitMode === book.index ? 'Cancel split' : 'Split'}
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleMergeWithNext(book.index); }}
-                        className="text-xs text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors"
+                        className="text-xs text-ink-soft hover:text-ink transition-colors"
                       >
                         Merge with next
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleUpdateBook(book.index, { confirmed: !book.confirmed }); }}
-                        className={`text-xs transition-colors ${book.confirmed ? 'text-green-500 hover:text-green-600' : 'text-amber-500 hover:text-amber-600'}`}
+                        className={`text-xs transition-colors ${book.confirmed ? 'text-ok hover:text-ok' : 'text-rust hover:text-rust'}`}
                       >
                         {book.confirmed ? 'Confirmed' : 'Confirm'}
                       </button>
@@ -496,19 +496,19 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
 
           {/* Unassigned chapters */}
           {unassigned.length > 0 && (
-            <div className="border border-dashed border-stone-300 dark:border-zinc-700 rounded-xl p-4">
+            <div className="border border-dashed border-border rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium text-stone-400 dark:text-zinc-500 uppercase tracking-wider">Unassigned Chapters</p>
+                <p className="text-xs font-medium text-ink-soft">Unassigned Chapters</p>
                 <button
                   onClick={handleCreateBookFromUnassigned}
-                  className="text-xs text-amber-500 hover:text-amber-600 font-medium transition-colors"
+                  className="text-xs text-rust hover:text-rust font-medium transition-colors"
                 >
                   Create book
                 </button>
               </div>
               <div className="space-y-1 max-h-24 overflow-y-auto">
                 {unassigned.map((ch) => (
-                  <p key={ch.order} className="text-xs text-stone-400 dark:text-zinc-500 truncate">
+                  <p key={ch.order} className="text-xs text-ink-soft truncate">
                     {ch.title}
                   </p>
                 ))}
@@ -518,25 +518,25 @@ export default function BookStructureEditor({ container, chapters, onSave, onClo
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between p-5 pt-3 border-t border-stone-200 dark:border-zinc-800">
+        <div className="flex items-center justify-between p-5 pt-3 border-t border-border">
           {mode === 'setup' ? (
             <button
               onClick={handleConfirmAll}
-              className="px-5 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition-colors"
+              className="px-5 py-2 rounded-xl bg-rust text-white text-sm font-medium hover:bg-rust transition-colors"
             >
               Confirm All &amp; Start
             </button>
           ) : (
             <button
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition-colors"
+              className="px-5 py-2 rounded-xl bg-rust text-white text-sm font-medium hover:bg-rust transition-colors"
             >
               Save Changes
             </button>
           )}
           <button
             onClick={onClose}
-            className="text-sm text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors"
+            className="text-sm text-ink-soft hover:text-ink transition-colors"
           >
             {mode === 'setup' ? 'Skip' : 'Cancel'}
           </button>

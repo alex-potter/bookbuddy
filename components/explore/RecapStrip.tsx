@@ -13,8 +13,8 @@ export default function RecapStrip({ summary, onOpenTimeline }: RecapStripProps)
       className="bg-paper border-b border-border px-4 py-2 cursor-pointer transition-colors hover:bg-paper-raised lg:pl-20"
       onClick={onOpenTimeline}
     >
-      <p className="text-sm text-ink-soft leading-relaxed">
-        <span className="font-serif italic text-ink-dim">Previously... </span>
+      <p className="line-clamp-2 text-[13px] leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">Previously: </span>
         {summary}
       </p>
     </div>

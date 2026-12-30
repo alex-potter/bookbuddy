@@ -147,28 +147,28 @@ export default function CalibreLibrary({ onFile }: Props) {
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-6 max-w-sm mx-auto">
         <div className="text-center">
           <div className="text-4xl mb-2 opacity-60">📚</div>
-          <h2 className="font-bold text-stone-900 dark:text-zinc-100 text-lg">Connect to Calibre</h2>
-          <p className="text-sm text-stone-400 dark:text-zinc-500 mt-1">
+          <h2 className="font-bold text-ink text-lg">Connect to Calibre</h2>
+          <p className="text-sm text-ink-soft mt-1">
             Enable the content server in Calibre: <br />
-            <span className="text-stone-500 dark:text-zinc-400">Preferences → Sharing over the net</span>
+            <span className="text-ink-soft">Preferences → Sharing over the net</span>
           </p>
         </div>
 
         <div className="w-full space-y-3">
           <div>
-            <label className="block text-xs font-medium text-stone-400 dark:text-zinc-500 mb-1.5">Server URL</label>
+            <label className="block text-xs font-medium text-ink-soft mb-1.5">Server URL</label>
             <input
               type="url"
               value={serverUrl}
               onChange={(e) => setServerUrl(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleConnect()}
               placeholder="http://localhost:8080"
-              className="w-full bg-stone-100 dark:bg-zinc-800 border border-stone-300 dark:border-zinc-700 rounded-lg px-3 py-2.5 text-stone-800 dark:text-zinc-200 text-sm focus:outline-none focus:border-stone-400 dark:focus:border-zinc-500"
+              className="w-full bg-paper-dark border border-border rounded-lg px-3 py-2.5 text-ink text-sm focus:outline-none focus:border-border "
             />
           </div>
 
           {connectError && (
-            <p className="text-xs text-red-400 text-center">{connectError}</p>
+            <p className="text-xs text-danger text-center">{connectError}</p>
           )}
 
           <button
@@ -176,13 +176,13 @@ export default function CalibreLibrary({ onFile }: Props) {
             disabled={connecting}
             className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-colors ${
               connecting
-                ? 'bg-stone-100 dark:bg-zinc-800 text-stone-400 dark:text-zinc-600 cursor-not-allowed'
-                : 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
+                ? 'bg-paper-dark text-ink-soft cursor-not-allowed'
+                : 'bg-rust text-white hover:bg-rust'
             }`}
           >
             {connecting ? (
               <span className="flex items-center justify-center gap-2">
-                <span className="w-3.5 h-3.5 border-2 border-stone-400 dark:border-zinc-600 border-t-transparent rounded-full animate-spin" />
+                <span className="w-3.5 h-3.5 border-2 border-border border-t-transparent rounded-full animate-spin" />
                 Connecting…
               </span>
             ) : 'Connect'}
@@ -203,14 +203,14 @@ export default function CalibreLibrary({ onFile }: Props) {
           placeholder="Search library…"
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
-          className="flex-1 min-w-48 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-lg px-3 py-1.5 text-sm text-stone-700 dark:text-zinc-300 placeholder-stone-400 dark:placeholder-zinc-600 focus:outline-none focus:border-stone-400 dark:focus:border-zinc-600"
+          className="flex-1 min-w-48 bg-paper-raised border border-border rounded-lg px-3 py-1.5 text-sm text-ink placeholder-ink-dim focus:outline-none focus:border-border "
         />
 
         {libraries.length > 1 && (
           <select
             value={libraryId}
             onChange={(e) => handleLibraryChange(e.target.value)}
-            className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-stone-500 dark:text-zinc-400 focus:outline-none focus:border-stone-400 dark:focus:border-zinc-600"
+            className="bg-paper-raised border border-border rounded-lg px-3 py-1.5 text-xs text-ink-soft focus:outline-none focus:border-border "
           >
             {libraries.map((lib) => (
               <option key={lib} value={lib}>{lib}</option>
@@ -220,18 +220,18 @@ export default function CalibreLibrary({ onFile }: Props) {
 
         <button
           onClick={() => { setConnected(false); setBooks([]); setSearch(''); localStorage.removeItem(STORAGE_KEY); }}
-          className="text-xs text-stone-400 dark:text-zinc-600 hover:text-stone-500 dark:hover:text-zinc-400 transition-colors whitespace-nowrap"
+          className="text-xs text-ink-soft hover:text-ink-soft transition-colors whitespace-nowrap"
         >
           Disconnect
         </button>
       </div>
 
-      <p className="text-xs text-stone-400 dark:text-zinc-600 mb-3">
+      <p className="text-xs text-ink-soft mb-3">
         {loadingBooks && books.length === 0 ? 'Loading…' : `${total} book${total !== 1 ? 's' : ''}${search ? ` matching "${search}"` : ''}`}
       </p>
 
       {booksError && (
-        <p className="text-xs text-red-400 text-center mb-3">{booksError}</p>
+        <p className="text-xs text-danger text-center mb-3">{booksError}</p>
       )}
 
       {/* Book grid */}
@@ -250,16 +250,16 @@ export default function CalibreLibrary({ onFile }: Props) {
               className={`
                 group flex flex-col rounded-xl overflow-hidden border text-left transition-colors
                 ${hasEpub
-                  ? 'border-stone-200 dark:border-zinc-800 hover:border-stone-400 dark:hover:border-zinc-600 cursor-pointer'
-                  : 'border-stone-200 dark:border-zinc-800 opacity-40 cursor-not-allowed'
+                  ? 'border-border hover:border-border cursor-pointer'
+                  : 'border-border opacity-40 cursor-not-allowed'
                 }
               `}
             >
               {/* Cover */}
-              <div className="relative bg-stone-100 dark:bg-zinc-800 aspect-[2/3] flex items-center justify-center overflow-hidden">
+              <div className="relative bg-paper-dark aspect-[2/3] flex items-center justify-center overflow-hidden">
                 {isDownloading ? (
-                  <div className="absolute inset-0 bg-white/80 dark:bg-zinc-900/70 flex items-center justify-center">
-                    <span className="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                  <div className="absolute inset-0 bg-paper-raised/80 flex items-center justify-center">
+                    <span className="w-6 h-6 border-2 border-rust border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : null}
                 {cover ? (
@@ -276,22 +276,22 @@ export default function CalibreLibrary({ onFile }: Props) {
                 )}
                 {hasEpub && !isDownloading && (
                   <div className="absolute inset-0 bg-black/10 dark:bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <span className="text-white text-xs font-medium bg-amber-500 text-zinc-900 px-2 py-1 rounded-md">Open</span>
+                    <span className="text-white text-xs font-medium bg-rust text-white px-2 py-1 rounded-md">Open</span>
                   </div>
                 )}
               </div>
 
               {/* Info */}
-              <div className="p-2 bg-white dark:bg-zinc-900 flex-1">
-                <p className="text-xs font-medium text-stone-700 dark:text-zinc-300 leading-snug line-clamp-2">{book.title}</p>
-                <p className="text-[10px] text-stone-400 dark:text-zinc-600 mt-0.5 truncate">{book.authors.join(', ')}</p>
+              <div className="p-2 bg-paper-raised flex-1">
+                <p className="text-xs font-medium text-ink leading-snug line-clamp-2">{book.title}</p>
+                <p className="text-[11px] text-ink-soft mt-0.5 truncate">{book.authors.join(', ')}</p>
                 {book.series && (
-                  <p className="text-[10px] text-amber-600 mt-0.5 truncate">
+                  <p className="text-[11px] text-rust mt-0.5 truncate">
                     {book.series}{book.seriesIndex != null ? ` #${book.seriesIndex}` : ''}
                   </p>
                 )}
                 {!hasEpub && (
-                  <p className="text-[10px] text-stone-300 dark:text-zinc-700 mt-0.5">{book.formats.join(', ') || 'No formats'}</p>
+                  <p className="text-[11px] text-ink-soft mt-0.5">{book.formats.join(', ') || 'No formats'}</p>
                 )}
               </div>
             </button>
@@ -301,11 +301,11 @@ export default function CalibreLibrary({ onFile }: Props) {
         {/* Skeleton loaders */}
         {loadingBooks && books.length === 0 &&
           Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="rounded-xl overflow-hidden border border-stone-200 dark:border-zinc-800">
-              <div className="bg-stone-100 dark:bg-zinc-800 animate-pulse aspect-[2/3]" />
-              <div className="p-2 bg-white dark:bg-zinc-900 space-y-1.5">
-                <div className="h-2.5 bg-stone-100 dark:bg-zinc-800 rounded animate-pulse" />
-                <div className="h-2 bg-stone-100 dark:bg-zinc-800 rounded animate-pulse w-2/3" />
+            <div key={i} className="rounded-xl overflow-hidden border border-border">
+              <div className="bg-paper-dark animate-pulse aspect-[2/3]" />
+              <div className="p-2 bg-paper-raised space-y-1.5">
+                <div className="h-2.5 bg-paper-dark rounded animate-pulse" />
+                <div className="h-2 bg-paper-dark rounded animate-pulse w-2/3" />
               </div>
             </div>
           ))
@@ -317,7 +317,7 @@ export default function CalibreLibrary({ onFile }: Props) {
         <div className="mt-4 text-center">
           <button
             onClick={() => fetchBooks(search, offset + 48, libraryId, serverUrl)}
-            className="px-4 py-2 text-xs font-medium text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 border border-stone-200 dark:border-zinc-800 hover:border-stone-300 dark:hover:border-zinc-700 rounded-lg transition-colors"
+            className="px-4 py-2 text-xs font-medium text-ink-soft hover:text-ink border border-border hover:border-border rounded-lg transition-colors"
           >
             Load more ({total - books.length} remaining)
           </button>
@@ -325,7 +325,7 @@ export default function CalibreLibrary({ onFile }: Props) {
       )}
 
       {loadingBooks && books.length > 0 && (
-        <p className="text-xs text-stone-400 dark:text-zinc-600 text-center mt-3">Loading…</p>
+        <p className="text-xs text-ink-soft text-center mt-3">Loading…</p>
       )}
     </div>
   );
