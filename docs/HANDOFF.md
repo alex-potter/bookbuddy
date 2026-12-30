@@ -8,7 +8,10 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 **The library has seven books.** Caliban's War was read as a continuation of Leviathan Wakes, the first test past book one: the old cast and ships carried over without duplicates. Corrections by hand are in `~/.cache/bookbuddy-work` (`fixbook.py`, `fixlw.py`, `fixcal.py`). `label.py` writes which model really made each chapter: Dune and Caliban's War came from the backup model, Gemini 3.1 Flash-Lite, because the free requests of 3.5 had run out. Rereading them with 3.5 on a fresh day may be better. The scores of that afternoon (`eval/results`) were probably made by 3.1 too.
 
-**Next:** the third book, Abaddon's Gate (the state to continue from is `caliban-final.json`); a series in the library is still separate files, so a reader of book two starts from its own file.
+**Under way, approved by the user:** read Dune and Caliban's War again with Gemini 3.5, then Dune Messiah and Abaddon's Gate for the first time, each continuing from the corrected book before it. `~/.cache/bookbuddy-work/night.sh` starts the first two after midnight Pacific on 2026-12-31 (`START_AT="2026-12-31 00:05" night.sh dune35 10 57 caliban35 65 120`) and stops rather than use a weaker model. Then:
+1. Correct them (`fixbook.py`, `fixcal.py`; place names will differ from the last reading), compare with the versions in `books/`, and replace those if better.
+2. Dune Messiah is `txt/messiah.json`, chapters 68 to 93. Abaddon's Gate is 125 to 179 in `txt/caliban.json`'s chapter list. Start each from a state file holding just the last snapshot of the corrected book before, as `caliban35-state.json` did.
+3. Run `label.py`, `dq.mts` and `publish1.mts`, then publish.
 
 **Play Protect** accepts v0.1.1 (the user checked on their phone, 2026-12-30), which is now the latest release. The cause was the app downloading and installing its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to check any new permission with a pre-release first.
 
