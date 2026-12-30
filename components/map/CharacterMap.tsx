@@ -7,7 +7,7 @@ import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit'
 import { placesAround } from '@/lib/place-tree';
 import EntityPicker from '@/components/EntityPicker';
 import GroupPicker from './GroupPicker';
-import { buildCharacterMap, castOf, gatheringPlace, isPlaced, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
+import { buildCharacterMap, castOf, openingPlace, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
@@ -213,12 +213,7 @@ export default function CharacterMap({
   /** Frame the smallest place that has most of the chapter's people in it, to start where the story is. */
   const overview = useCallback((instant = false) => {
     if (!frame || !size.w) return;
-    // People in this chapter come first; a scattered cast would otherwise always mean the whole world.
-    const placed = [...frame.where].filter(([, w]) => isPlaced(pathTo(w.node)[0]));
-    const here = placed.filter(([, w]) => w.seen === frame.index && w.certain);
-    const top = gatheringPlace(root, (here.length && !group ? here : placed).map(([name, w]) => ({
-      node: w.node, weight: { main: 3, secondary: 2, minor: 1 }[cast.find((c) => c.name === name)?.importance ?? 'minor'],
-    })), group ? 1 : 0.7);
+    const top = openingPlace(root, frame, cast, !!group);
     return frameTop(top, instant);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame, size, root, kids, flyToBox, group, cast]);

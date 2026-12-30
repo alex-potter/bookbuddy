@@ -366,7 +366,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
 }
 
 /** False for the group of places the book hasn't located, and anything in it. */
-export const isPlaced = (n: MapNode): boolean => (n.parent?.parent ? isPlaced(n.parent) : n.name !== UNPLACED);
+const isPlaced = (n: MapNode): boolean => (n.parent?.parent ? isPlaced(n.parent) : n.name !== UNPLACED);
 
 /** Names of the places around a node, biggest first, without the root. */
 export function pathTo(node: MapNode): MapNode[] {
@@ -386,4 +386,21 @@ export function gatheringPlace(root: MapNode, people: Array<{ node: MapNode; wei
     next = top.children.find((c) => total > 0 && (inside.get(c) ?? 0) >= share * total - 1e-9);
   }
   return top;
+}
+
+/** Where the map opens: the smallest place with most of the chapter's people in it, or with a whole followed group. */
+export function openingPlace(root: MapNode, frame: MapFrame, cast: Character[], following = false): MapNode {
+  const importance = new Map(cast.map((c) => [c.name, c.importance]));
+  const people = [...frame.where].map(([name, w]) => ({
+    ...w, placed: isPlaced(pathTo(w.node)[0]), weight: { main: 3, secondary: 2, minor: 1 }[importance.get(name) ?? 'minor'],
+  }));
+  const placed = people.filter((p) => p.placed);
+  if (following) return gatheringPlace(root, placed, 1);
+  // People in this chapter come first; a scattered cast would otherwise always mean the whole world.
+  const here = people.filter((p) => p.seen === frame.index && p.certain);
+  const hereAndPlaced = here.filter((p) => p.placed);
+  const total = (list: typeof people) => list.reduce((n, p) => n + p.weight, 0);
+  // A few in rooms the book hasn't located shouldn't pull the view away, but when most are, that is where the story is.
+  const shown = total(hereAndPlaced) * 2 >= total(here) ? hereAndPlaced : here;
+  return gatheringPlace(root, shown.length ? shown : placed, 0.7);
 }

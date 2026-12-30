@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { buildCharacterMap, castOf, divide, gatheringPlace, lineUp, pathTo, type Box, type MapNode } from '../place-layout';
+import { buildCharacterMap, castOf, divide, gatheringPlace, lineUp, openingPlace, pathTo, type Box, type MapNode } from '../place-layout';
 import { sampleSnapshots } from '../sample-story';
 
 const map = buildCharacterMap(sampleSnapshots);
@@ -62,6 +62,31 @@ describe('gatheringPlace', () => {
     expect(gatheringPlace(map.root, [kestrel, kestrel, kestrel, { node: map.root.children[0], weight: 1 }], 0.7).name).toBe('Kestrel bridge');
     expect(gatheringPlace(map.root, people, 1).name).toBe('Ondry');
     expect(gatheringPlace(map.root, [], 1)).toBe(map.root);
+  });
+});
+
+describe('openingPlace', () => {
+  const person = (name: string, currentLocation: string) => ({ name, currentLocation, importance: 'main', status: 'alive', lastSeen: 'Two' }) as Character;
+  const open = (now: Character[]) => {
+    const locations = [
+      { name: 'Pale', description: '', size: 'settlement' }, { name: 'Tent', description: '', size: 'room', parentLocation: 'Pale' },
+      { name: 'Study', description: '', size: 'room' }, { name: 'Attic', description: '', size: 'room' },
+    ] as LocationInfo[];
+    const old = person('Paran', 'Tent');
+    const snap = (index: number, characters: Character[], here: Character[]) => ({
+      index, result: { characters, locations, summary: '' }, events: [{ characters: here.map((c) => c.name) }],
+    }) as unknown as Snapshot;
+    const story = buildCharacterMap([snap(0, [old], [old]), snap(1, [now.find((c) => c.name === 'Paran') ?? old, ...now.filter((c) => c.name !== 'Paran')], now)]);
+    return openingPlace(story.root, story.frames[story.frames.length - 1], story.cast).name;
+  };
+
+  it('goes to rooms the book has not located when the chapter happens there', () => {
+    expect(open([person('Baruk', 'Study'), person('Rake', 'Study')])).toBe('Study');
+    expect(open([person('Baruk', 'Study'), person('Kruppe', 'Attic')])).toBe('Not placed yet');
+  });
+
+  it('ignores a few people in such rooms', () => {
+    expect(open([person('Paran', 'Tent'), person('Tattersail', 'Tent'), person('Baruk', 'Study')])).toBe('Tent');
   });
 });
 
