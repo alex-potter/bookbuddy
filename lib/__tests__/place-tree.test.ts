@@ -104,6 +104,11 @@ describe('checkPlaces with an unnamed parent', () => {
   });
 });
 
+it('joins an unnamed place to a named one only when an alias says so', () => {
+  expect(chapters([place('castle', 'settlement')], [place('Castle Black', 'settlement')])).toEqual(['castle', 'Castle Black']);
+  expect(chapters([place('castle', 'settlement')], [place('Castle Darry', 'settlement', undefined, { aliases: ['the castle'] })])).toEqual(['Castle Darry']);
+});
+
 it('drops a numbered chapter title listed as a place, but not a place the chapter is named after', () => {
   const places = [place("Emond's Field"), place('5 Winternight', 'site', "Emond's Field"), place('barn', 'site', '5 Winternight')];
   const { places: left, around } = dropTitles(places, '5 Winternight');
