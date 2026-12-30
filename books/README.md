@@ -21,7 +21,7 @@ Import any `.bookbuddy` or `.etbook` file directly into the app — no book file
 1. Export the book (↓ button)
 2. Fork this repo, add the file to `books/AuthorName/`, and open a PR
 
-Please share finished books, so nobody's map stops halfway. Never add the book itself.
+Settle anything the map asks you to check first. Please share finished books, so nobody's map stops halfway. Never add the book itself.
 
 ## File format
 

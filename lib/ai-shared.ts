@@ -370,9 +370,9 @@ export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name:
   const [short, long] = [nameWords(a.name), nameWords(b.name)].sort((x, y) => x.length - y.length);
   if (short.join('').length >= 4 && short.every((w) => long.includes(w)) && !areRelatives(a, b, short[short.length - 1])) return true;
 
-  // A one-letter spelling difference
+  // One letter more or less is a spelling: "Trelawny". A different letter is often someone else: "Galdor" and "Gildor".
   const [na, nb] = [norm(a.name), norm(b.name)];
-  return na.length >= 5 && nb.length >= 5 && na[0] === nb[0] && levenshtein(na, nb) <= 1;
+  return na.length >= 5 && nb.length >= 5 && na.length !== nb.length && na[0] === nb[0] && levenshtein(na, nb) <= 1;
 }
 
 const IMPORTANCE_ORDER: Record<string, number> = { main: 3, secondary: 2, minor: 1 };

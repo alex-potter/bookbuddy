@@ -48,6 +48,10 @@ it('recognizes an arc when the model copies its status into the name', () => {
   expect(mergeDelta(once, { updatedArcs: [arc('Ned goes south'), arc('Ned goes south [active]')] }).arcs?.map((a) => a.name)).toEqual(['Ned goes south']);
 });
 
+it('does not take a different letter for a spelling', () => {
+  expect(merge(person('Gildor'), person('Galdor'))).toHaveLength(2);
+});
+
 it('lists each person in an arc once, however their name was written', () => {
   const who = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'main', status: 'alive', description: '', relationships: [] }) as unknown as Character;
   const arc = (characters: string[]) => ({ name: 'To Tar Valon', status: 'active' as const, characters, summary: '' });
