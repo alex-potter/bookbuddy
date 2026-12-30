@@ -24,3 +24,8 @@ it('keeps a couple apart', async () => {
   const r = await tidy({ characters: [person('Mr. Dursley'), person('Mrs. Dursley'), person('Hagrid'), person('Rubeus Hagrid')], summary: '' }, [[0, 1], [3, 2]], []);
   expect(r.characters.map((c) => c.name)).toEqual(['Mr. Dursley', 'Mrs. Dursley', 'Rubeus Hagrid']);
 });
+
+it('keeps a father and son apart, but not two spellings of one name', async () => {
+  const r = await tidy({ characters: [person('Esmar Tuek'), person('Staban Tuek'), person('Tuek'), person('Captain Tuek'), person('Samwell Tarly'), person('Sam Tarly')], summary: '' }, [[0, 1], [2, 3], [4, 5]], []);
+  expect(r.characters.map((c) => c.name)).toEqual(['Esmar Tuek', 'Staban Tuek', 'Tuek', 'Samwell Tarly']);
+});

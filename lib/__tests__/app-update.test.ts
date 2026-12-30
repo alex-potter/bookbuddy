@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const app = vi.hoisted(() => ({ native: true }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => app.native }, registerPlugin: () => ({}) }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => app.native } }));
 import { findUpdate, isNewer, readRelease, updateLater, whatsNew } from '../app-update';
 
-const sha = 'a'.repeat(64);
-const release = (version: string, digest: string | null = `sha256:${sha}`) => ({ tag_name: `v${version}`, body: 'notes', assets: [{ name: 'app-release.apk', size: 15e6, digest, browser_download_url: 'https://github.com/x.apk' }] });
+const release = (version: string) => ({ tag_name: `v${version}`, body: 'notes', assets: [{ name: 'app-release.apk', size: 15e6, browser_download_url: 'https://github.com/x.apk' }] });
 let asked = 0;
 const github = (reply: () => Response) => vi.stubGlobal('fetch', async () => { asked++; return reply(); });
 
@@ -22,9 +21,8 @@ it('compares versions as numbers', () => {
   expect([isNewer('0.0.100', '0.0.24'), isNewer('0.1.0', '0.0.99'), isNewer('0.0.24', '0.0.24'), isNewer('0.0.9', '0.0.24')]).toEqual([true, true, false, false]);
 });
 
-it('only offers a release it can verify', () => {
-  expect(readRelease(release('0.0.25'))).toMatchObject({ version: '0.0.25', sha256: sha });
-  expect(readRelease(release('0.0.25', null))).toBeNull();
+it('only offers a release that has the app', () => {
+  expect(readRelease(release('0.0.25'))).toMatchObject({ version: '0.0.25', url: 'https://github.com/x.apk' });
   expect(readRelease({ ...release('0.0.25'), assets: [] })).toBeNull();
   expect(readRelease({ message: 'rate limited' } as never)).toBeNull();
 });

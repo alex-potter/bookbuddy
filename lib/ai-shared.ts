@@ -334,6 +334,14 @@ function areRelatives(a: { name: string; aliases?: string[] }, b: { name: string
   return fa.length > 0 && fb.length > 0 && !fa.some((n) => fb.includes(n));
 }
 
+/** "Esmar Tuek" and "Staban Tuek": one family, two people. "Sam Tarly" may be short for "Samwell Tarly". */
+export function isFamily(a: Named, b: Named): boolean {
+  const last = (n: string) => nameWords(n).at(-1) ?? '';
+  const surname = last(a.name);
+  if (!surname || surname !== last(b.name) || !areRelatives(a, b, surname)) return false;
+  return !firstNames(a, surname).some((x) => firstNames(b, surname).some((y) => x.slice(0, 2) === y.slice(0, 2)));
+}
+
 type Named = { name: string; aliases?: string[] };
 
 /** The last names an entry has used, such as "baratheon". Only capitalized ones: "Frodo my lad" has none. */

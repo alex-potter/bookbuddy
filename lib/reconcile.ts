@@ -1,5 +1,5 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
-import { levenshtein } from '@/lib/ai-shared';
+import { isFamily, levenshtein } from '@/lib/ai-shared';
 import { haveOpposingTitles } from '@/lib/names';
 import { findPlace, placesAround, relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
 
@@ -740,7 +740,7 @@ export async function reconcileResult(
     'char-reconcile',
   );
 
-  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name));
+  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b));
   let nameMap = new Map<string, string>();
   if (charResponse && (charResponse.mergeGroups?.length || charResponse.splits?.length)) {
     const charResult = applyCharacterReconciliation(characters, charResponse);

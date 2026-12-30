@@ -1,40 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { currentVersion, downloadUpdate, findUpdate, installUpdate, updateLater, whatsNew, type Update } from '@/lib/app-update';
+import { useEffect, useState } from 'react';
+import { currentVersion, findUpdate, openDownload, updateLater, whatsNew, type Update } from '@/lib/app-update';
 import { useBackToClose } from '@/lib/use-back-to-close';
 
-/** What is new, and the button that installs it. */
+/** What is new, and the button that downloads it. */
 export function UpdateSheet({ update, onLater, onClose }: { update: Update; onLater?: () => void; onClose: () => void }) {
   useBackToClose(onClose);
-  const [state, setState] = useState<'offer' | 'downloading' | 'ready'>('offer');
-  const [percent, setPercent] = useState(0);
-  const [message, setMessage] = useState('');
-
-  const install = useCallback(async () => {
-    try {
-      const needsPermission = await installUpdate();
-      setMessage(needsPermission ? 'Allow Cast Atlas to install apps, come back here, and tap Install.' : '');
-    } catch (err) {
-      setState('offer');
-      setMessage(err instanceof Error ? err.message : 'The update couldn’t be installed.');
-    }
-  }, []);
-
-  async function start() {
-    if (state === 'ready') return install();
-    setMessage('');
-    setPercent(0);
-    setState('downloading');
-    try {
-      await downloadUpdate(update, setPercent);
-      setState('ready');
-      await install();
-    } catch (err) {
-      setState('offer');
-      setMessage(err instanceof Error ? err.message : 'The update couldn’t be downloaded.');
-    }
-  }
+  const [opened, setOpened] = useState(false);
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
@@ -49,12 +22,13 @@ export function UpdateSheet({ update, onLater, onClose }: { update: Update; onLa
             ? <h3 key={i} className="mb-1 mt-3 text-sm font-semibold text-ink first:mt-0">{n.heading}</h3>
             : <p key={i} className="mb-1.5 text-sm leading-relaxed text-ink-soft">{n.text}</p>))}
         </div>
-        <p role="status" className="min-h-6 pt-2 text-[13px] text-ink">{message}</p>
-        {state === 'downloading' && <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-paper-dark"><div className="h-full bg-rust transition-all" style={{ width: `${percent}%` }} /></div>}
-        <button onClick={start} disabled={state === 'downloading'} className="min-h-12 w-full rounded-xl bg-rust text-sm font-semibold text-white disabled:opacity-60">
-          {state === 'downloading' ? `Downloading… ${percent}%` : state === 'ready' ? 'Install' : `Update (${Math.max(1, Math.round(update.size / 1e6))} MB)`}
+        <p role="status" className="py-3 text-[13px] leading-relaxed text-ink">
+          {opened ? 'When the download is done, tap it in your browser to install. If your phone asks, allow the browser to install apps.' : ''}
+        </p>
+        <button onClick={() => { openDownload(update); setOpened(true); }} className="min-h-12 w-full rounded-xl bg-rust text-sm font-semibold text-white">
+          {opened ? 'Download again' : `Download (${Math.max(1, Math.round(update.size / 1e6))} MB)`}
         </button>
-        {onLater && state !== 'downloading' && <button onClick={onLater} className="mt-1 min-h-11 w-full text-[13px] text-ink-soft">Later</button>}
+        {onLater && <button onClick={onLater} className="mt-1 min-h-11 w-full text-[13px] text-ink-soft">Later</button>}
       </div>
     </div>
   );

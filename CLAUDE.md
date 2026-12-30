@@ -43,7 +43,7 @@ The app was called BookBuddy until v0.0.27. Names in storage (`bookbuddy-state`,
 
 ### Updates of the Android app
 
-The app looks for a newer GitHub release once a day (`lib/app-update.ts`, `components/UpdateNotice.tsx`), and `AppUpdatePlugin.java` downloads it, checks GitHub's SHA-256, the package and the signing key, and opens Android's installer. So every release must be marked latest, be called `vX.Y.Z`, have a higher version, one `.apk`, and be signed with the same key. Its "What's new" shows the `###` headings and `- ` lines of the release notes. Google Play forbids this, so a Play version needs it taken out.
+The app looks for a newer GitHub release once a day (`lib/app-update.ts`, `components/UpdateNotice.tsx`) and opens its download in the browser. It must never download or install an app itself: Google Play Protect blocked it as harmful while it did. So every release must be marked latest, be called `vX.Y.Z`, have a higher version, one `.apk`, and be signed with the same key. The app's "What's new" shows the `###` headings and `- ` lines of the release notes.
 
 ### Snapshot system
 
