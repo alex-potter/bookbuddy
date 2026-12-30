@@ -39,6 +39,7 @@ Fixed on 2026-12-29 and tested with a pretend AI, not yet with Gemini:
 - A place can be moved by hand (tap it, Move), and later chapters leave it there.
 - Failed analyses show their error. Editing while looking back no longer replaces the book's current state.
 - Forewords, appendices and title pages are left out. Untitled sections no longer count as new books.
+- A shared book that isn't finished offers "Add EPUB", checks that the chapters match, and keeps the analysis it came with.
 - Closing the reading position prompt shows only the start; "I've finished it" shows everything.
 
 Still to watch with real chapters:
@@ -61,7 +62,7 @@ It opens as one book: the prologue and 62 chapters. Five are over 60,000 charact
 - A static build deletes `.next`, which breaks a running dev server. Build in a copy with `NEXT_PUBLIC_CAPACITOR=true NEXT_PUBLIC_MOBILE=true npx next build --webpack`, copy `out/` back, then `npx cap sync android`.
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
-- The Galaxy has the version from 23:15 on 2026-12-29, and `The Kestrel (sample).bookbuddy` is in its Downloads.
+- The Galaxy has the version from 23:37 on 2026-12-29, without "Add EPUB", and `The Kestrel (sample).bookbuddy` is in its Downloads.
 
 ## Not checked
 

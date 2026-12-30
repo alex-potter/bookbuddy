@@ -3,7 +3,7 @@ import type { AnalysisResult, Character, LocationInfo, Snapshot, StoredBookState
 import { mergeDelta } from '../ai-shared';
 import { applyEdit } from '../apply-edit';
 import { parseEpub } from '../epub-parser';
-import { nextStep } from '../next-chapter';
+import { isSameBook, nextStep } from '../next-chapter';
 import { buildCharacterMap } from '../place-layout';
 import { renameCharacter, setParentLocation } from '../propagate-edit';
 
@@ -45,8 +45,19 @@ describe('nextStep', () => {
     expect(nextStep({ ...base, lastAnalyzed: 2, bookmark: 6 })).toEqual({ target: 6, toAnalyze: 3 });
     expect(nextStep({ ...base, lastAnalyzed: 6, bookmark: 3 })).toEqual({ target: 4, toAnalyze: 0 });
   });
-  it('offers nothing it cannot read', () => {
-    expect(nextStep({ ...base, lastAnalyzed: 3, readable: () => false })).toBeNull();
+  it('asks for the EPUB when there is no text to read, but not for chapters already analyzed', () => {
+    expect(nextStep({ ...base, lastAnalyzed: 3, readable: () => false })).toEqual({ target: 4, toAnalyze: 1, needsText: true });
+    expect(nextStep({ ...base, lastAnalyzed: 6, bookmark: 3, readable: () => false })).toEqual({ target: 4, toAnalyze: 0 });
+  });
+});
+
+describe('isSameBook', () => {
+  const book = (...titles: string[]) => titles.map((title) => ({ title }));
+  it('accepts the same chapters and refuses another edition', () => {
+    expect(isSameBook(book('Part 1', 'CHAPTER 1: A Party', 'Strider'), book('Section 1', 'Chapter 1 – A party', 'Strider'))).toBe(true);
+    expect(isSameBook(book('A', 'B', 'C'), book('Cover', 'A', 'B', 'C'))).toBe(false);
+    expect(isSameBook(book('A', 'B', 'C'), book('X', 'Y', 'Z'))).toBe(false);
+    expect(isSameBook([], [])).toBe(false);
   });
 });
 

@@ -11,7 +11,7 @@ import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
 import { normalizeTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
-import { nextStep } from '@/lib/next-chapter';
+import { isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
 import CharacterMap from '@/components/map/CharacterMap';
@@ -1275,6 +1275,23 @@ export default function Home() {
     });
   }, [incomingUrl, migrationDone, analyzing, rebuilding, handleFile]);
 
+  /** Give an imported book its text, keeping the analysis it came with. */
+  const epubInputRef = useRef<HTMLInputElement>(null);
+  async function addText(file: File) {
+    const stored = storedRef.current;
+    if (!book || !stored) return;
+    setAnalyzeError(null);
+    try {
+      const parsed = await parseEpub(file);
+      if (!isSameBook(book.chapters, parsed.chapters)) {
+        throw new Error(`That EPUB doesn’t match “${book.title}”. It needs to be the same edition, with the same chapters.`);
+      }
+      activateBook({ ...parsed, title: book.title, author: book.author }, stored);
+    } catch (err) {
+      setAnalyzeError(err instanceof Error ? err.message : 'That EPUB couldn’t be read.');
+    }
+  }
+
   async function handleContinueFrom(prevTitle: string, prevAuthor: string) {
     if (!pendingBook) return;
     const prevStored = await loadBookState(prevTitle, prevAuthor);
@@ -1856,6 +1873,7 @@ export default function Home() {
   }) : null;
   function addNext() {
     if (!next) return;
+    if (next.needsText) return void epubInputRef.current?.click();
     if (stored?.readingBookmark != null) handleSetBookmark(next.target);
     if (next.toAnalyze) void analyzeTo(next.target);
     else handleChapterChange(next.target);
@@ -2028,10 +2046,10 @@ export default function Home() {
               ))}
             </select>
             <button
-              onClick={() => (needsSetup || isMetaOnly ? setShowWorkshop(true) : handleAnalyze())}
+              onClick={() => (isMetaOnly ? epubInputRef.current?.click() : needsSetup ? setShowWorkshop(true) : handleAnalyze())}
               className="min-h-12 w-full max-w-xs rounded-lg bg-rust text-sm font-semibold text-white"
             >
-              {needsSetup ? 'Set up this book' : isMetaOnly ? 'Add the EPUB again to analyze' : 'Analyze up to here'}
+              {isMetaOnly ? 'Add the EPUB to analyze' : needsSetup ? 'Set up this book' : 'Analyze up to here'}
             </button>
           </div>
         )}
@@ -2137,6 +2155,11 @@ export default function Home() {
         )}
       </div>
 
+      <input
+        ref={epubInputRef} type="file" accept={accept('.epub')} className="hidden" aria-label="Add the EPUB"
+        onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addText(file); }}
+      />
+
       {showMap && (
         <CharacterMap
           characters={result.characters}
@@ -2148,7 +2171,7 @@ export default function Home() {
           currentResult={result}
           onResultEdit={applyResultEdit}
           onSearch={() => setShowSearch(true)}
-          next={next && { title: book.chapters[next.target].title, count: next.toAnalyze }}
+          next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
           busy={busy}
         />

@@ -7,6 +7,8 @@ export interface NextStep {
   target: number;
   /** Chapters to analyze first. 0 = already analyzed, so only the bookmark moves. */
   toAnalyze: number;
+  /** The book was imported without its text, so the EPUB has to be added first. */
+  needsText?: boolean;
 }
 
 export function nextStep({ lastAnalyzed, bookmark, chapters, readable }: {
@@ -23,5 +25,17 @@ export function nextStep({ lastAnalyzed, bookmark, chapters, readable }: {
   if (next <= lastAnalyzed) return { target: next, toAnalyze: 0 };
   const target = Math.max(next, bookmark ?? next);
   const missing = chapters.filter((i) => i > lastAnalyzed && i <= target);
-  return missing.length && missing.every(readable) ? { target, toAnalyze: missing.length } : null;
+  return { target, toAnalyze: missing.length, ...(missing.every(readable) ? {} : { needsText: true }) };
+}
+
+/**
+ * Whether an EPUB is the one a saved analysis came from. Chapters are matched by
+ * position, so the wrong edition would put people in the wrong chapters.
+ */
+export function isSameBook(saved: Array<{ title: string }>, epub: Array<{ title: string }>): boolean {
+  if (!saved.length || saved.length !== epub.length) return false;
+  // Untitled sections used to be called "Part 7" and are now "Section 7".
+  const plain = (title: string) => title.toLowerCase().replace(/^part (\d+)$/, 'section $1').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const same = saved.filter((ch, i) => plain(ch.title) === plain(epub[i].title)).length;
+  return same >= 0.8 * saved.length;
 }

@@ -25,7 +25,7 @@ interface Props {
   onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   onSearch?: () => void;
   /** What the reader can add after the last chapter shown. `count` chapters need analyzing; 0 = none do. */
-  next?: { title: string; count: number } | null;
+  next?: { title: string; count: number; needsText?: boolean } | null;
   onNext?: () => void;
   busy?: boolean;
 }
@@ -284,7 +284,7 @@ export default function CharacterMap({
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-ink-soft lg:pl-20">
         <p>Read a chapter to see where everyone is.</p>
-        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">I’ve read “{shortTitle(next.title)}”</button>}
+        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">{next.needsText ? 'Add the EPUB to keep going' : `I’ve read “${shortTitle(next.title)}”`}</button>}
       </div>
     );
   }
@@ -415,11 +415,11 @@ export default function CharacterMap({
           ) : next && onNext && atEnd ? (
             <>
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-ink-soft">{next.count > 1 ? `${next.count} chapters to catch up, to` : 'Finished the next chapter?'}</p>
+                <p className="text-xs text-ink-soft">{next.needsText ? 'To keep going, add the EPUB. Next:' : next.count > 1 ? `${next.count} chapters to catch up, to` : 'Finished the next chapter?'}</p>
                 <p className="truncate text-[15px] font-semibold text-ink">{normalizeTitle(next.title)}</p>
               </div>
               <button onClick={onNext} disabled={busy} className="flex-shrink-0 rounded-full bg-rust px-4 text-[13px] font-semibold text-white disabled:opacity-50">
-                {busy ? 'Reading…' : next.count ? 'I’ve read it' : 'Show it'}
+                {busy ? 'Reading…' : next.needsText ? 'Add EPUB' : next.count ? 'I’ve read it' : 'Show it'}
               </button>
             </>
           ) : (
