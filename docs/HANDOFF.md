@@ -4,11 +4,11 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 ## START HERE (2026-12-30, afternoon)
 
-**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.0, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
+**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.1, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
 
 **Harry Potter and Dune** are read, corrected by hand (`~/.cache/bookbuddy-work/fixbook.py`) and in the library, which now has six books. The older four were checked for places the old tidy-up had folded away; Minas Tirith and the Red Keep's godswood were put back where they were missing.
 
-**Play Protect** still says "Harmful app blocked" for v0.1.0, signed with only the new key, so the old debug key wasn't the cause. Google uses those words for a malware verdict. v0.1.1 is a pre-release without the self-installer and with internet as its only permission; updates open in the browser. **The user has to try it.** If it passes, make it the latest release. If it's still blocked, the user can appeal at https://support.google.com/googleplay/android-developer/contact/protectappeals (package name, and the file's SHA-256 on VirusTotal).
+**Play Protect** accepts v0.1.1 (the user checked on their phone, 2026-12-30), which is now the latest release. The cause was the app downloading and installing its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to check any new permission with a pre-release first.
 
 **Developer verification:** Google starts requiring it for installs outside Play worldwide in 2027. A free "limited distribution" account covers 50 devices; the full one costs $25 and needs ID.
 
@@ -52,8 +52,6 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 **Questions for the reader (2026-12-30):** "7 to check" on the map (`lib/doubtful.ts`). On the uncorrected Game of Thrones it asked 7 questions, and 5 were real mistakes. It also found mistakes in the published library books that reading them through had missed. Run it on a book before adding it to the library.
 
 **iPhone (2026-12-30):** checked with WebKit on Linux at iPhone 15 size, with the notch simulated. The user will try it on a real iPhone. To run WebKit here: `~/.cache/bookbuddy-work/webkit/ios.js`.
-
-**Android's "Harmful app blocked" warning:** Google Play Protect shows it when installing, with "Install anyway". The app uses none of the sensitive permissions Google names, so the guesses are the debug key used up to v0.0.26 and, from v0.0.25 on, the permission to install updates. v0.0.27 has a proper key. The user was given a text for an appeal. If the warning stays, try a build without the updater to see whether that is the cause.
 
 ## Known mistakes
 
