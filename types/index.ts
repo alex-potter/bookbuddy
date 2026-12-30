@@ -148,6 +148,18 @@ export interface BookMeta {
   books?: string[];
 }
 
+/** The parts of a character an answer can change. */
+export type AnswerFields = Pick<Character, 'currentLocation' | 'stops' | 'aliases' | 'status'>;
+export interface AnswerRecord {
+  id: string;
+  question: string;
+  answer: string;
+  /** Each person changed in each chapter, as they were and as they became. */
+  changes: Array<{ index: number; name: string; before: AnswerFields; after: AnswerFields }>;
+  /** People brought back, and from which chapter on. */
+  added?: { name: string; from: number };
+}
+
 export interface StoredBookState {
   lastAnalyzedIndex: number; // -2 = meta only, -1 = series carry-forward, ≥0 = analyzed
   result: AnalysisResult;
@@ -157,6 +169,7 @@ export interface StoredBookState {
   followed?: string[];        // characters the map is limited to; absent = everyone
   readingPosition?: ReadingPosition;
   answered?: string[];        // questions from lib/doubtful.ts the reader has settled
+  answers?: AnswerRecord[];   // what those answers changed, to take them back (lib/answer-doubt.ts)
   chapterRange?: { start: number; end: number };
   container: BookContainer;
 }

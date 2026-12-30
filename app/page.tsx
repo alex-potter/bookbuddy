@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
 import { withoutBookText } from '@/lib/share-book';
-import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnswerRecord, AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
@@ -16,7 +16,7 @@ import { shareUnchanged } from '@/lib/share-unchanged';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { applyEdit } from '@/lib/apply-edit';
 import { forgetLimits, geminiLimit } from '@/lib/gemini-usage';
-import { answerDoubt, otherPlaces, type Answer } from '@/lib/answer-doubt';
+import { answerDoubt, otherPlaces, undoAnswer, type Answer } from '@/lib/answer-doubt';
 import { findDoubtful, type Doubtful } from '@/lib/doubtful';
 import { isFinished, isSameBook, nextStep } from '@/lib/next-chapter';
 import { matchSystemBars } from '@/lib/system-bars';
@@ -36,7 +36,7 @@ import type { SnapshotTransform } from '@/lib/propagate-edit';
 import RecapSheet from '@/components/RecapSheet';
 import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
-import DoubtSheet from '@/components/DoubtSheet';
+import DoubtSheet, { questionFor } from '@/components/DoubtSheet';
 import ReportSheet from '@/components/ReportSheet';
 import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
@@ -337,7 +337,7 @@ export default function Home() {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [savedNote, setSavedNote] = useState('');
-  const [showDoubts, setShowDoubts] = useState(false);
+  const [showDoubts, setShowDoubts] = useState<false | 'questions' | 'answers'>(false);
   const [showReport, setShowReport] = useState(false);
   const [doubtful, setDoubtful] = useState<Doubtful[]>([]);
 
@@ -1593,29 +1593,54 @@ export default function Home() {
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
   const readSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= currentChapterIndex), [visibleSnapshots, currentChapterIndex]);
   const derived = useDerivedEntities(readSnapshots, result ?? null);
+  /** Asked first: the question whose answer was just taken back. */
+  const askFirst = useRef<string | null>(null);
+  /** Not answered yet. What was read last matters most. */
+  function openQuestions(chapters: Snapshot[]): Doubtful[] {
+    const answered = new Set(storedRef.current?.answered);
+    const first = askFirst.current;
+    return findDoubtful(chapters, (i) => book?.chapters[i]?.text).filter((d) => !answered.has(d.id))
+      .sort((a, b) => Number(b.id === first) - Number(a.id === first) || b.chapter - a.chapter);
+  }
   // Looking through a long book takes a moment, so it waits until the screen has settled.
   useEffect(() => {
     if (!book || analyzing || rebuilding) return;
     const t = setTimeout(() => {
-      const answered = new Set(storedRef.current?.answered);
-      const found = findDoubtful(readSnapshots, (i) => book.chapters[i]?.text).filter((d) => !answered.has(d.id));
-      setDoubtful(found.sort((a, b) => b.chapter - a.chapter)); // what was read last matters most
+      setDoubtful(openQuestions(readSnapshots));
     }, 400);
     return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, readSnapshots, analyzing, rebuilding]);
-  function settleDoubt(d: Doubtful, answer: Answer) {
-    const cur = storedRef.current;
-    if (!cur || !book) return;
-    const next = answerDoubt(cur, d, answer);
-    const updated = 'right' in answer ? next : { ...next, snapshots: shareUnchanged(next.snapshots) };
-    storedRef.current = updated;
-    persistState(book.title, book.author, updated);
-    const shown = viewingSnapshotIndex === null ? updated.result : updated.snapshots.find((s) => s.index === viewingSnapshotIndex)?.result;
+  /** Save what an answer, or taking one back, made of the book. */
+  function keepAnswer(updated: StoredBookState, changed: boolean) {
+    if (!book) return;
+    const saved = changed ? { ...updated, snapshots: shareUnchanged(updated.snapshots) } : updated;
+    storedRef.current = saved;
+    persistState(book.title, book.author, saved);
+    const shown = viewingSnapshotIndex === null ? saved.result : saved.snapshots.find((s) => s.index === viewingSnapshotIndex)?.result;
     if (shown) setResult({ ...shown });
     setContainerRev((r) => r + 1);
-    const left = doubtful.filter((x) => x.id !== d.id);
-    setDoubtful(left);
-    if (!left.length) setShowDoubts(false);
+  }
+  function settleDoubt(d: Doubtful, answer: Answer, said: { question: string; answer: string }) {
+    if (!storedRef.current) return;
+    keepAnswer(answerDoubt(storedRef.current, d, answer, said), !('right' in answer));
+    setDoubtful(doubtful.filter((x) => x.id !== d.id));
+  }
+  /** Answers to show. Version 0.0.23 kept no record, but anything called right can still be asked again. */
+  function knownAnswers(): AnswerRecord[] {
+    const cur = storedRef.current;
+    const recorded = cur?.answers ?? [];
+    const older = new Set((cur?.answered ?? []).filter((id) => !recorded.some((a) => a.id === id)));
+    if (!older.size) return recorded;
+    const asked = findDoubtful(readSnapshots, (i) => book?.chapters[i]?.text).filter((d) => older.has(d.id));
+    return [...asked.map((d) => ({ id: d.id, question: questionFor(d, (book?.chapters ?? []).map((ch) => ch.title)), answer: 'You said this was right', changes: [] })), ...recorded];
+  }
+  function takeBack(id: string) {
+    if (!storedRef.current || !book) return;
+    const updated = undoAnswer(storedRef.current, id);
+    keepAnswer(updated, true);
+    askFirst.current = id;
+    setDoubtful(openQuestions(updated.snapshots.filter((s) => s.index <= currentChapterIndex)));
   }
 
   // Build last-mentioned-chapter maps from snapshot events (names actually mentioned per chapter),
@@ -1898,10 +1923,11 @@ export default function Home() {
     <FaceColors.Provider value={colors}>
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
-      {showDoubts && doubtful.length > 0 && stored && (
+      {showDoubts && stored && (
         <DoubtSheet
           doubts={doubtful} chapterTitles={book.chapters.map((ch) => ch.title)} placesFor={(d) => otherPlaces(stored, d)}
           onAnswer={settleDoubt} onClose={() => setShowDoubts(false)}
+          answers={knownAnswers()} onUndo={takeBack} startWithAnswers={showDoubts === 'answers'}
         />
       )}
       {showReport && <ReportSheet book={book} onClose={() => setShowReport(false)} />}
@@ -2030,6 +2056,7 @@ export default function Home() {
           setShowBookmarkModal(true);
         }}
         onOpenWorkshop={() => setShowWorkshop(true)}
+        onAnswers={stored?.answered?.length ? () => setShowDoubts('answers') : undefined}
         onReport={() => setShowReport(true)}
         onOpenChat={() => setShowChat(true)}
         onOpenSettings={() => setShowSettings(true)}
@@ -2224,7 +2251,7 @@ export default function Home() {
           onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
           bookTitle={book.title}
           checks={doubtful.length}
-          onCheck={() => setShowDoubts(true)}
+          onCheck={() => setShowDoubts('questions')}
           followed={stored?.followed}
           onFollow={(names) => {
             if (!storedRef.current) return;

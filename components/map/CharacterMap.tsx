@@ -133,7 +133,19 @@ export default function CharacterMap({
   const atEnd = frameIndex >= frames.length - 1;
 
   // ── What to draw ───────────────────────────────────────────────────────────
-  const kids = useCallback((n: MapNode) => n.children.filter((c) => frame?.visible.has(c.id)), [frame]);
+  // Places stay on the map when going back, up to the furthest chapter looked at, or it would
+  // redraw with every step. Nothing here is past what the reader has read.
+  const furthest = useRef(-1);
+  furthest.current = Math.max(furthest.current, frame?.index ?? -1);
+  const reached = furthest.current;
+  const known = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of frames) if (f.index <= reached) for (const id of f.visible) ids.add(id);
+    // A ship has a box for each place it has been, and only the current one is shown.
+    for (const id of ids) { const n = nodes.get(id); if (n && pathTo(n).some((x) => x.place.moves)) ids.delete(id); }
+    return ids;
+  }, [frames, nodes, reached]);
+  const kids = useCallback((n: MapNode) => n.children.filter((c) => known.has(c.id) || frame?.visible.has(c.id)), [frame, known]);
   const isOpen = useCallback((n: MapNode, cam: Camera): boolean =>
     n === root || (n.w * cam.k > OPEN_W && n.h * cam.k * cam.tall > OPEN_H && kids(n).length > 0 && isOpen(n.parent!, cam)), [root, kids]);
 
@@ -218,6 +230,8 @@ export default function CharacterMap({
 
   const { camera, size, wake, flyToBox } = useMapCamera(holder, { onTap: tap, onFrame, range });
 
+  /** Set by "All": the whole map stays in place while the reader looks through chapters. */
+  const [locked, setLocked] = useState(false);
   /** Frame the smallest place that has most of the chapter's people in it, to start where the story is. */
   const overview = useCallback((instant = false) => {
     if (!frame || !size.w) return;
@@ -245,31 +259,44 @@ export default function CharacterMap({
 
   function showPlace(node: MapNode) {
     setSelected(node === root ? null : { type: 'place', id: node.id });
-    lookAt(node);
+    setLocked(node === root);
+    if (node === root) frameTop(root); else lookAt(node);
   }
   const find = (name: string) => {
     setSelected({ type: 'character', name });
     const at = frame?.where.get(name);
-    if (at) lookAt(at.node);
+    if (at && !locked) lookAt(at.node);
+  };
+
+  /** Whether someone standing at this place can be seen now, at least as a face on a bigger place around it. */
+  const isInView = (node: MapNode) => {
+    const c = camera.current;
+    const box = pathTo(node).find((n) => !isOpen(n, c)) ?? node;
+    const [w, h] = [box.w * c.k, box.h * c.k * c.tall];
+    const [x, y] = [(box.x - c.x) * c.k + size.w / 2, (box.y - c.y) * c.k * c.tall + size.h / 2];
+    return Math.min(w, h) >= 24 && x > 16 && x < size.w - 16 && y > TOP_BAR && y < size.h - 16;
   };
 
   useLayoutEffect(() => { if (size.w) setAspect(size.w > size.h ? 1.5 : PORTRAIT); }, [size]);
 
-  // Stay with whoever is selected as chapters change; otherwise keep the whole story in view.
+  // As chapters change, the camera only moves when what matters would be off the screen.
   const started = useRef<{ map: typeof map; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     if (!size.w || !frame) return;
     const instant = started.current?.map !== map || started.current.w !== size.w || started.current.h !== size.h;
     started.current = { map, w: size.w, h: size.h };
     if (instant) faces.current.clear();
+    if (locked) return instant ? frameTop(root, true) : wake();
     const at = selected?.type === 'character' ? frame.where.get(selected.name) : undefined;
     const place = selected?.type === 'place' ? nodes.get(selected.id) : undefined;
-    if (at) lookAt(at.node, instant);
-    else if (place && frame.visible.has(place.id)) lookAt(place, instant);
-    else overview(instant);
+    if (at) return !instant && isInView(at.node) ? wake() : lookAt(at.node, instant);
+    if (place && kids(place.parent ?? root).includes(place)) return !instant ? wake() : lookAt(place, instant);
+    const here = [...frame.where.values()].filter((w) => (group || w.seen === frame.index) && w.certain);
+    const inView = here.filter((w) => isInView(w.node)).length;
+    if (!instant && here.length && inView >= here.length * (group ? 1 : 0.7)) wake(); else overview(instant);
   // Selecting someone doesn't move the camera by itself: tapping a face on the map shouldn't.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, size, map]);
+  }, [frame, size, map, locked]);
   useEffect(() => { wake(); }, [selected, wake]);
 
   // ── Drawing ────────────────────────────────────────────────────────────────
@@ -357,6 +384,7 @@ export default function CharacterMap({
                   stroke={chosen ? 'var(--rust)' : 'var(--map-line)'}
                   strokeWidth={chosen ? 2.5 : 1}
                   strokeDasharray={n.place.moves ? '6 4' : undefined}
+                  opacity={frame.visible.has(n.id) ? 1 : 0.45}
                 />
               );
             })}
@@ -389,7 +417,7 @@ export default function CharacterMap({
               <div
                 key={n.id}
                 className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open || room < 34 ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
-                style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)` }}
+                style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)`, opacity: frame.visible.has(n.id) ? 1 : 0.5 }}
               >
                 {n.name}
               </div>
@@ -419,7 +447,10 @@ export default function CharacterMap({
 
         <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
           <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
-            <button onClick={() => showPlace(root)} className="flex-shrink-0 px-2.5 text-ink-soft">All</button>
+            <button onClick={() => (locked ? (setLocked(false), overview()) : showPlace(root))} aria-pressed={locked} aria-label={locked ? 'The whole map is locked in place. Tap to follow the story again' : 'Show the whole map and keep it in place'} className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 ${locked ? 'font-medium text-rust' : 'text-ink-soft'}`}>
+              {locked && <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg>}
+              All
+            </button>
             {crumbs.slice(-2).map((n, i) => (
               <span key={n.id} className="flex min-w-0 items-center">
                 <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
@@ -464,7 +495,7 @@ export default function CharacterMap({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold text-ink">{place.name}</p>
                 <p className="truncate text-xs text-ink-soft">{[place.place.kind, place.parent?.parent ? `in ${place.parent.name}` : ''].filter(Boolean).join(' · ')}</p>
-                <p className="truncate text-xs text-ink-soft">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || 'Nobody here now'}</p>
+                <p className="truncate text-xs text-ink-soft">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || (frame.visible.has(place.id) ? 'Nobody here now' : 'The story gets here later')}</p>
               </div>
               {currentResult?.locations?.some((l) => l.name === place.name) && (
                 <span className="flex flex-shrink-0 gap-1.5">

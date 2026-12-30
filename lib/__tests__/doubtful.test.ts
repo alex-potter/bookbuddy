@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot, StoredBookState } from '@/types';
-import { answerDoubt, otherPlaces } from '../answer-doubt';
+import { answerDoubt, otherPlaces, undoAnswer, type Answer } from '../answer-doubt';
 import { findDoubtful, type Doubtful } from '../doubtful';
 import { buildReport, reportUrl } from '../report';
 
@@ -86,4 +86,37 @@ it('reports chapter names and lengths but no text, in an address browsers accept
   const url = reportUrl(report);
   expect(url.length).toBeLessThan(7600);
   expect(new URL(url).searchParams.get('body')).toMatch(/They are joined[\s\S]*1\. Chapter 1:[\s\S]*…[\s\S]*Chapter 700/);
+});
+
+describe('taking an answer back', () => {
+  const plain = (s: StoredBookState) => JSON.parse(JSON.stringify({ r: s.result.characters, s: s.snapshots.map((x) => [x.result.characters, x.events?.map((e) => e.characterSnapshots)]) }));
+  const cases: Array<[string, StoredBookState, Answer]> = [
+    ['a place', state(snap(0, [person('Sansa', 'Red Keep')]), snap(1, [person('Sansa', 'field outside Pentos', { stops: ['Red Keep', 'field outside Pentos'] })]), snap(2, [person('Sansa', 'field outside Pentos')])), { place: null }],
+    ['a nickname', state(snap(0, [person('Sandor', 'Red Keep', { aliases: ['the Hound'] }), person('Gregor', 'Red Keep', { aliases: ['Hound'] })])), { person: 'Sandor' }],
+    ['two people', state(snap(0, [person('Gildor', 'Red Keep')]), snap(1, [person('Galdor', 'Red Keep', { aliases: ['Gildor'] })])), { wrong: true }],
+    ['a death', state(snap(0, [person('Julie', 'Red Keep', { status: 'dead' })]), snap(1, [person('Julie', 'Red Keep')])), { wrong: true }],
+  ];
+  it.each(cases)('puts everything back: %s', (_, book, answer) => {
+    const [d] = findDoubtful(book.snapshots, () => 'Knights rode.');
+    const answered = answerDoubt(book, d, answer, { question: 'Q?', answer: 'A' });
+    expect(plain(answered)).not.toEqual(plain(book));
+    expect(answered.answers).toMatchObject([{ id: d.id, question: 'Q?', answer: 'A' }]);
+    const back = undoAnswer(JSON.parse(JSON.stringify(answered)), d.id); // also after a restart
+    expect(plain(back)).toEqual(plain(book));
+    expect([back.answered, back.answers]).toEqual([[], []]);
+    expect(findDoubtful(back.snapshots, () => 'Knights rode.').map((x) => x.id)).toContain(d.id);
+  });
+
+  it('also corrects chapters read since, but keeps what changed there', () => {
+    const [, book] = cases[0];
+    const [d] = findDoubtful(book.snapshots, () => 'Knights rode.');
+    const answered = answerDoubt(book, d, { place: null });
+    const later = { ...answered, lastAnalyzedIndex: 4, snapshots: [...answered.snapshots, snap(3, [person('Sansa', 'Unknown')], []), snap(4, [person('Sansa', 'Red Keep')])] };
+    expect(where(undoAnswer(later, d.id), 'Sansa')).toEqual(['Red Keep', 'field outside Pentos', 'field outside Pentos', 'field outside Pentos', 'Red Keep']);
+  });
+
+  it('asks again about something that was called right, also without a record of it', () => {
+    const book = { ...cases[3][1], answered: ['alive:julie'] };
+    expect(undoAnswer(book, 'alive:julie')).toMatchObject({ answered: [], snapshots: book.snapshots });
+  });
 });

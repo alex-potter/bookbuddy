@@ -11,6 +11,7 @@ interface ExploreHeaderProps {
   onOpenChat: () => void;
   onOpenSettings: () => void;
   onReport?: () => void;
+  onAnswers?: () => void;
   onChangeBook: () => void;
   onToggleTheme: () => void;
   isDark: boolean;
@@ -26,6 +27,7 @@ export default function ExploreHeader({
   onOpenChat,
   onOpenSettings,
   onReport,
+  onAnswers,
   onChangeBook,
   onToggleTheme,
   isDark,
@@ -92,6 +94,14 @@ export default function ExploreHeader({
             >
               Settings
             </button>
+            {onAnswers && (
+              <button
+                onClick={() => { onAnswers(); setMenuOpen(false); }}
+                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              >
+                My answers
+              </button>
+            )}
             {onReport && (
               <button
                 onClick={() => { onReport(); setMenuOpen(false); }}

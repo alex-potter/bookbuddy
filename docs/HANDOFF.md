@@ -25,7 +25,7 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 
 ## Next
 
-1. **On the phone.** v0.0.23 is on GitHub for the user to install over the build from 07:15 on 2026-12-30. On the emulator that update kept the saved books, and opening a Kindle file, Export and Share worked. Not tried on a real phone: Back closing sheets, the screen staying on while analyzing, and how smooth the map is with a long book. A small flaw: "My Books" doesn't show its count right after the app starts.
+1. **On the phone.** v0.0.24 is on GitHub for the user to install over the build from 07:15 on 2026-12-30. On the emulator that update kept the saved books, and opening a Kindle file, Export and Share worked. Not tried on a real phone: Back closing sheets, the screen staying on while analyzing, and how smooth the map is with a long book. A small flaw: "My Books" doesn't show its count right after the app starts.
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. In the Android app the file goes to Downloads (`SaveFilePlugin.java`), and GitHub opens in the browser. A maintainer then merges the pull request.
@@ -56,5 +56,5 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 - A static build deletes `.next`, which breaks a running dev server. Build in a copy with `NEXT_PUBLIC_CAPACITOR=true NEXT_PUBLIC_MOBILE=true npx next build --webpack`, copy `out/` back, then `npx cap sync android`. The web part built without errors this way on 2026-12-30.
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
-- **Two signing keys.** Releases up to v0.0.21 used the user's own release key, which isn't on this computer. The phone's build and v0.0.23 use this computer's debug key (`~/.android/debug.keystore`), so that one installs over the other. A build signed with the other key won't install without uninstalling first. Before there are real users, settle on one key and back it up.
+- **Two signing keys.** Releases up to v0.0.21 used the user's own release key, which isn't on this computer. The phone's build, v0.0.23 and v0.0.24 use this computer's debug key (`~/.android/debug.keystore`), so that one installs over the other. A build signed with the other key won't install without uninstalling first. Before there are real users, settle on one key and back it up.
 - A release: bump `package.json`, build the web part as above, `gradlew :app:assembleRelease`, then `zipalign` and `apksigner` with that key, and attach it as `app-release.apk`.
