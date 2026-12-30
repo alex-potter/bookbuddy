@@ -94,6 +94,16 @@ describe('addWhereabouts', () => {
   });
 });
 
+describe('checkPlaces with an unnamed parent', () => {
+  it('needs all of its words together', () => {
+    const text = 'The village lay in the woods, and Rand walked on.\n\nPast the old stone mill stood a well.';
+    const parent = (name: string) => checkPlaces([place("Emond's Field", 'settlement', name, { parentQuote: 'The village lay in the woods' })], text)[0].parentLocation;
+    expect(parent('flat and empty land')).toBeUndefined();
+    expect(parent('the old stone mill')).toBe('the old stone mill');
+    expect(parent('the woods')).toBe('the woods');
+  });
+});
+
 describe('checkPlaces', () => {
   const text = 'It was an imposing edifice in Pall Mall.\n\nHe sat down.';
   const check = (extra: Partial<LocationInfo>) => checkPlaces([place('Reform Club', 'site', 'Pall Mall', extra)], text)[0].parentLocation;

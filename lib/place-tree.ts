@@ -68,8 +68,13 @@ function mentionsIn(text: string): (name: string) => number[] {
   const words = (text.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []).map((w) => w.replace(/'s$/, ''));
   return (name) => {
     const parts = nameParts(name);
-    const wanted = new Set(parts.length ? parts : key(name).split(' '));
-    return words.flatMap((w, i) => (wanted.has(w) || (w.includes('-') && w.split('-').some((x) => wanted.has(x))) ? [i] : []));
+    const has = (i: number, x: string) => words[i] === x || (words[i]?.includes('-') && words[i].split('-').includes(x));
+    if (parts.length) return words.flatMap((_, i) => (parts.some((x) => has(i, x)) ? [i] : []));
+    // A place without a name of its own needs all its words together, or "flat and empty land" would match any "and".
+    const all = key(name).split(/[^\p{L}\p{N}'-]+/u).filter(Boolean).map((w) => w.replace(/'s$/, ''));
+    const telling = all.filter((w) => w.length > 3);
+    const [first, ...rest] = telling.length ? telling : all;
+    return words.flatMap((_, i) => (first && has(i, first) && rest.every((x) => Array.from({ length: 13 }, (_, d) => i + d - 6).some((j) => has(j, x))) ? [i] : []));
   };
 }
 
