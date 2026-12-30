@@ -56,7 +56,9 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   // "Canterbury bridge" and "Donnager bridge" both answer to "bridge".
   const [ownA, ownB] = [nameParts(a.name), nameParts(b.name)];
   // A bare "bridge" from an earlier chapter was some other ship's, or it would have come with this one's name.
-  if (a.size === 'room' && b.size === 'room' && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
+  // "A village near Caemlyn" isn't Caemlyn.
+  if (ELSEWHERE.test(a.name) !== ELSEWHERE.test(b.name)) return false;
+  if ((a.size === 'room' || b.size === 'room') && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
   // Sharing "castle" doesn't make the castle by the Trident into Castle Black, but an alias would.
   if (!ownA.length !== !ownB.length) return namesOf(a).some((n) => namesOf(b).some((m) => key(n) === key(m)));
   return similarNames(a, b);

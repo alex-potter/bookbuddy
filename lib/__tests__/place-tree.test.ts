@@ -104,6 +104,11 @@ describe('checkPlaces with an unnamed parent', () => {
   });
 });
 
+it('keeps a place apart from the one it is near, and rooms of two inns apart', () => {
+  expect(chapters([place('a village near Caemlyn', 'settlement')], [place('Caemlyn', 'settlement')])).toHaveLength(2);
+  expect(chapters([place('Stag and Lion kitchen', 'room', undefined, { aliases: ['kitchen'] })], [place('Queen’s Blessing kitchen', undefined, undefined, { aliases: ['kitchen'] })])).toHaveLength(2);
+});
+
 it('joins an unnamed place to a named one only when an alias says so', () => {
   expect(chapters([place('castle', 'settlement')], [place('Castle Black', 'settlement')])).toEqual(['castle', 'Castle Black']);
   expect(chapters([place('castle', 'settlement')], [place('Castle Darry', 'settlement', undefined, { aliases: ['the castle'] })])).toEqual(['Castle Darry']);
