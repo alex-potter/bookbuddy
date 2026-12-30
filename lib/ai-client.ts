@@ -5,7 +5,7 @@
 
 import type { AnalysisResult, ChapterEvent } from '@/types';
 import type { ReconcileProposals } from './reconcile';
-import {
+import { askForMissing,
   SYSTEM_PROMPT,
   buildFullPrompt,
   buildUpdatePromptTiered,
@@ -14,6 +14,7 @@ import {
   extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
+import { missingPeople } from './missing-people';
 import { checkPlaces, clearStops, finishStops, formatPlaces } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
@@ -440,31 +441,51 @@ export async function analyzeChapterClient(
     });
     return mergeDelta(base, grounded);
   };
-  for (const chunk of chunks) {
-    const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
-
-    if (!accumulated) {
-      const prompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, text);
-      const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult>;
-      accumulated = merge({ characters: [], summary: '' }, {
-        updatedCharacters: full.characters,
-        updatedLocations: full.locations,
-        updatedArcs: full.arcs,
-        summary: full.summary,
-      }, chunk);
-      continue;
-    }
-
+  const updatePrompt = (known: AnalysisResult, chunkText: string, text: string) => {
     const { fullBlock, sketchBlock } = formatCharContext(
-      selectContextForText('character', accumulated.characters, chunk.text, entityBudget),
+      selectContextForText('character', known.characters, chunkText, entityBudget),
     );
     const { fullBlock: arcBlock } = formatArcContext(
-      selectContextForText('arc', accumulated.arcs ?? [], chunk.text, entityBudget),
+      selectContextForText('arc', known.arcs ?? [], chunkText, entityBudget),
     );
-    const placeBlock = formatPlaces(accumulated.locations ?? [], chunk.text, entityBudget - arcBlock.length);
-    const prompt = buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);
-    const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
-    accumulated = merge(accumulated, delta, chunk);
+    const placeBlock = formatPlaces(known.locations ?? [], chunkText, entityBudget - arcBlock.length);
+    return buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);
+  };
+  const askForDelta = async (prompt: string) =>
+    parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
+
+  for (const chunk of chunks) {
+    const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
+    const known: AnalysisResult = accumulated ?? { characters: [], summary: '' };
+
+    let delta: ChapterDelta;
+    if (accumulated) {
+      delta = await askForDelta(updatePrompt(known, chunk.text, text));
+    } else {
+      const prompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, text);
+      const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult>;
+      delta = { updatedCharacters: full.characters, updatedLocations: full.locations, updatedArcs: full.arcs, summary: full.summary };
+    }
+
+    // Now and then a model lists one or two people and stops. Ask once more, just for the rest.
+    const grounded = groundInText(delta, chunk.text);
+    const soFar = mergeDelta(known, grounded);
+    const missing = missingPeople(chunk.text, grounded.updatedCharacters ?? [], known.characters, soFar.locations);
+    if (missing.length) {
+      try {
+        const more = await askForDelta(updatePrompt(soFar, chunk.text, text) + askForMissing(missing));
+        const listed = new Set((delta.updatedCharacters ?? []).map((c) => c.name));
+        delta = {
+          ...delta,
+          updatedCharacters: [...(delta.updatedCharacters ?? []), ...(more.updatedCharacters ?? []).filter((c) => !listed.has(c.name) || c.aliases?.some((a) => missing.includes(a)))],
+          updatedLocations: [...(delta.updatedLocations ?? []), ...(more.updatedLocations ?? [])],
+        };
+      } catch (err) {
+        // What we have is still worth keeping.
+        console.warn(`[analyze] Couldn't ask for ${missing.join(', ')}:`, err);
+      }
+    }
+    accumulated = merge(known, delta, chunk);
   }
   if (!settings.verifyFacts) return finishStops(accumulated!);
   return finishStops((await verifyFactsClient(accumulated!, previousResult, chapter.text)).result);

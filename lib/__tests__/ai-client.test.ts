@@ -56,4 +56,28 @@ describe('analyzeChapterClient', () => {
     expect(prompts.at(-1)).toContain('Tenar left');
     expect(result.characters.map((c) => c.name)).toEqual(['Arren', 'Tenar']);
   });
+
+  it('asks once more for people the first reply left out', async () => {
+    useSettings({ provider: 'ollama', ollamaUrl: 'http://h:11434/v1', model: 'm', ollamaContextLength: 32768 });
+    const prompts: string[] = [];
+    let second: unknown = { updatedCharacters: [person('Tenar')], updatedLocations: [], updatedArcs: [], summary: '' };
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      prompts.push(body.messages.at(-1).content);
+      const reply = body.format.properties.characters ? { characters: [person('Arren')], locations: [], arcs: [], summary: 'They talk.' } : second;
+      return new Response(JSON.stringify({ message: { content: typeof reply === 'string' ? reply : JSON.stringify(reply) }, done_reason: 'stop' }));
+    });
+    const text = '“Go,” said Arren. “No,” said Tenar. Then Tenar looked up. Arren sat. Tenar laughed.';
+    const events: unknown[] = [];
+    const result = await analyzeChapterClient('B', 'A', { title: 'One', text }, null, (e) => events.push(e));
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('someone who speaks or acts: Tenar.');
+    expect(result.characters.map((c) => c.name)).toEqual(['Arren', 'Tenar']);
+    expect(result.summary).toBe('They talk.');
+    expect(events).toHaveLength(1);
+
+    second = 'not json';
+    const kept = await analyzeChapterClient('B', 'A', { title: 'One', text }, null);
+    expect(kept.characters.map((c) => c.name)).toEqual(['Arren']);
+  });
 });

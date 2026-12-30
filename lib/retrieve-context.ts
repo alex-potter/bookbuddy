@@ -1,5 +1,6 @@
 // lib/retrieve-context.ts
 import type { Character, LocationInfo, NarrativeArc } from '@/types';
+import { capitalizedWords, nameParts } from './names';
 import type { EntityRecord, EntityType, RetrievedContext, SketchEntry } from './entity-graph';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -94,10 +95,13 @@ export function matchAliasesInText(records: EntityRecord[], text: string): strin
     }
   }
 
-  const pattern = buildAliasRegex(records);
-  if (!pattern) return [];
-
   const hits = new Set<string>();
+  // The text may only use part of a name: "Jon" for "Jon Snow".
+  const inText = capitalizedWords(text);
+  for (const r of records) if (r.type === 'character' && nameParts(r.canonicalName).some((part) => inText.has(part))) hits.add(r.id);
+
+  const pattern = buildAliasRegex(records);
+  if (!pattern) return [...hits];
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text)) !== null) {
     const matched = m[1].toLowerCase();

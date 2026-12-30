@@ -4,6 +4,7 @@
  */
 
 import type { AnalysisResult, LocationInfo } from '@/types';
+import { TITLES } from './names';
 import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, relinkPlaces, stopsOf } from './place-tree';
 
 // ---------------------------------------------------------------------------
@@ -223,7 +224,7 @@ export function buildUpdatePromptTiered(
     ? `KNOWN CHARACTERS (full detail — these have appeared recently or are mentioned in this chapter):\n${fullCharsBlock}\n`
     : '';
   const rosterSection = sketchCharsBlock
-    ? `\nALSO TRACKED (names only — to avoid duplicates; do NOT reproduce in your output):\n${sketchCharsBlock}\n`
+    ? `\nALSO TRACKED (not in this chapter, as far as we know; if one of them is, update them under this exact name):\n${sketchCharsBlock}\n`
     : '';
   return `I am reading "${bookTitle}" by ${bookAuthor}. I have just finished the chapter titled "${currentChapterTitle}".
 
@@ -248,6 +249,15 @@ ${PLACE_RULES}
 Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
 }
+
+/** Added to an update prompt when the first reply left people out. */
+export const askForMissing = (names: string[]) => `
+
+ONLY RETURN WHAT IS MISSING. A first pass over this chapter left out these names, which the text uses for someone who speaks or acts: ${names.join(', ')}.
+- Return an entry in "updatedCharacters" for each of them who is a person, with every field filled in, including where they are.
+- If a name belongs to someone in KNOWN CHARACTERS, return that person under their known name, with the other name in "aliases".
+- Skip names that aren't people. Return nobody else.
+- "updatedLocations": only places these people are in that aren't known yet. "updatedArcs": []. "summary": "".`;
 
 // ---------------------------------------------------------------------------
 // Name sanitization
@@ -312,8 +322,6 @@ export function levenshtein(a: string, b: string): number {
 }
 
 const nameWords = (name: string) => name.toLowerCase().split(/[\s,.]+/).filter((w) => w && w !== 'the');
-
-const TITLES = new Set('mr mrs ms miss dr doctor sir lord lady master mistress captain colonel professor squire farmer king queen prince princess uncle aunt father mother brother sister old young'.split(' '));
 
 /** First names an entry is known to have used with this surname: "Old Odo Proudfoot" gives "odo". */
 const firstNames = (e: { name: string; aliases?: string[] }, surname: string) =>

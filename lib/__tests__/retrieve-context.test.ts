@@ -27,6 +27,12 @@ describe('matchAliasesInText', () => {
     expect(ids.sort()).toEqual(['c::character::egwene', 'c::character::rand']);
   });
 
+  it('recognizes people by part of their name', () => {
+    const records = [rec('Jon Snow'), rec("Rand al'Thor"), rec('Lord Commander Mormont'), rec('Bran Stark')];
+    const ids = matchAliasesInText(records, 'Jon’s wolf ran ahead. The lord commander waited for Al’Thor.');
+    expect(ids.sort()).toEqual(['c::character::jon snow', "c::character::rand al'thor"]);
+  });
+
   it('returns empty array when nothing matches', () => {
     const records = [rec('Rand'), rec('Mat')];
     const ids = matchAliasesInText(records, 'A different story entirely.');

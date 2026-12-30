@@ -4,6 +4,7 @@
  */
 
 import type { AnalysisResult } from '@/types';
+import { capitalizedWords, nameParts } from './names';
 
 export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -18,6 +19,7 @@ export function validateCharactersAgainstText(
   chapterText: string,
 ): { validated: AnalysisResult['characters']; dropped: string[] } {
   const textLower = chapterText.toLowerCase();
+  const inText = capitalizedWords(chapterText);
   const validated: AnalysisResult['characters'] = [];
   const dropped: string[] = [];
 
@@ -38,10 +40,10 @@ export function validateCharactersAgainstText(
       return textLower.includes(nameLower);
     });
 
-    // Fallback for multi-word names: check the LONGEST word (most distinctive).
-    // Generic titles like "Lord", "Sir", "Captain" are short and filtered by the
-    // length >= 3 requirement, while distinctive identifiers like "Stormblessed"
-    // or "Shattered" are typically the longest word in the name.
+    // A chapter rarely gives anyone's full name: "Frodo Baggins" is just "Frodo", and "Jon Snow" is "Jon".
+    if (!isGrounded) isGrounded = allNames.some((name) => nameParts(name).some((part) => inText.has(part)));
+
+    // People known by description, like "Jim's mother": check the longest word.
     if (!isGrounded && char.name.split(/\s+/).length > 1) {
       const words = char.name.split(/\s+/).filter((w) => w.length >= 3);
       if (words.length > 0) {
