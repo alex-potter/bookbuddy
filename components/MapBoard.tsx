@@ -400,23 +400,9 @@ export default function MapBoard({ characters, arcs = [], locationInfos = [], bo
     setDetectError(null);
     setSuggestions(null);
     try {
-      const { aiSettingsForServer } = await import('@/lib/ai-client');
-      const { dataUrl: imageDataUrl, width: imageWidth, height: imageHeight } = await resizeDataUrl(mapState.imageDataUrl, 1024);
-      const aiSettings = aiSettingsForServer();
-      const res = await fetch('/api/detect-pins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageDataUrl,
-          imageWidth,
-          imageHeight,
-          locations: locations.map(([name]) => name).filter(isPlaceName),
-          ...aiSettings,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Detection failed');
-      const found: Record<string, LocationPin> = data.pins ?? {};
+      const { detectPins } = await import('@/lib/detect-pins');
+      const { dataUrl, width, height } = await resizeDataUrl(mapState.imageDataUrl, 1024);
+      const found = await detectPins(dataUrl, locations.map(([name]) => name).filter(isPlaceName), width, height);
       if (Object.keys(found).length === 0) {
         setDetectError('No location labels found on the map. Try placing pins manually.');
       } else {

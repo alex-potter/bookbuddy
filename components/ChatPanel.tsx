@@ -27,26 +27,8 @@ async function sendChat(
   systemPrompt: string,
   messages: Message[],
 ): Promise<string> {
-  if (IS_MOBILE) {
-    const { loadAiSettings, chatWithBook } = await import('@/lib/ai-client');
-    return chatWithBook(systemPrompt, messages, loadAiSettings());
-  }
-
-  // Include client AI settings for server fallback
-  let aiSettings: Record<string, string | number | boolean> = {};
-  try {
-    const { aiSettingsForServer } = await import('@/lib/ai-client');
-    aiSettings = aiSettingsForServer();
-  } catch { /* ignore */ }
-
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ systemPrompt, messages, ...aiSettings }),
-  });
-  const data = await res.json() as { reply?: string; error?: string };
-  if (!res.ok) throw new Error(data.error ?? 'Chat failed.');
-  return data.reply ?? '';
+  const { loadAiSettings, chatWithBook } = await import('@/lib/ai-client');
+  return chatWithBook(systemPrompt, messages, loadAiSettings());
 }
 
 const SUGGESTIONS = [

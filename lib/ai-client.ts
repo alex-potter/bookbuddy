@@ -1,9 +1,9 @@
 /**
- * Client-side AI caller — used in mobile/APK builds (no Next.js server required).
+ * All AI calls, made directly from the browser or Android app with the reader's own key.
  * Calls Anthropic, Gemini, OpenAI-compatible, or an Ollama endpoint directly from the browser.
  */
 
-import type { AnalysisResult } from '@/types';
+import type { AnalysisResult, ChapterEvent } from '@/types';
 import type { ReconcileProposals } from './reconcile';
 import {
   SYSTEM_PROMPT,
@@ -24,8 +24,8 @@ import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
 import {
-  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel, withRetry,
-  type ChatTurn, type JsonFormat, type LLMReply, type PostJson,
+  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, ProviderUnavailableError,
+  resolveGeminiModel, withRetry, type ChatTurn, type JsonFormat, type LLMReply, type LLMRequest, type PostJson,
 } from './llm-requests';
 
 // ---------------------------------------------------------------------------
@@ -88,23 +88,6 @@ export function loadAiSettings(): AiSettings {
 
 export function saveAiSettings(s: AiSettings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-}
-
-/** Saved AI settings in the form the API routes expect. */
-export function aiSettingsForServer(): Record<string, string | number | boolean> {
-  const s = loadAiSettings();
-  const body: Record<string, string | number | boolean | undefined> = {
-    _provider: s.provider,
-    _apiKey: s.anthropicKey,
-    _ollamaUrl: s.ollamaUrl,
-    _model: s.model,
-    _geminiKey: s.geminiKey,
-    _openaiCompatibleUrl: s.openaiCompatibleUrl,
-    _openaiCompatibleKey: s.openaiCompatibleKey,
-    _ollamaContextLength: s.ollamaContextLength,
-    _verifyFacts: s.verifyFacts,
-  };
-  return Object.fromEntries(Object.entries(body).filter(([, v]) => v)) as Record<string, string | number | boolean>;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,19 +168,26 @@ async function wrapOllamaFetch(url: string, init: RequestInit): Promise<Response
 // API callers
 // ---------------------------------------------------------------------------
 
-async function callAnthropic(apiKey: string, model: string, system: string, userPrompt: string): Promise<string> {
+async function callAnthropic(apiKey: string, model: string, system: string, userPrompt: string, images: LLMRequest['images'] = []): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': apiKey,
       'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
       model,
       max_tokens: 8192,
-      system,
-      messages: [{ role: 'user', content: userPrompt }],
+      system: system || undefined,
+      messages: [{
+        role: 'user',
+        content: [
+          ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.data } })),
+          { type: 'text', text: userPrompt },
+        ],
+      }],
     }),
   });
   if (!res.ok) {
@@ -223,7 +213,7 @@ const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {
   body: JSON.stringify(body),
 });
 
-interface ChatOptions { maxTokens: number; json?: JsonFormat }
+interface ChatOptions { maxTokens: number; json?: JsonFormat; images?: LLMRequest['images'] }
 
 /** Send a chat to any provider except Anthropic and on-device, which have their own callers. */
 async function chatVia(settings: AiSettings, system: string, messages: ChatTurn[], opts: ChatOptions): Promise<LLMReply> {
@@ -235,6 +225,8 @@ async function chatVia(settings: AiSettings, system: string, messages: ChatTurn[
     case 'openai-compatible':
       if (!settings.openaiCompatibleUrl) throw new Error('OpenAI-compatible URL not set. Open Settings to configure.');
       return openAICompatibleChat(req, settings.openaiCompatibleUrl, postJson(settings.openaiCompatibleKey));
+    case 'local':
+      throw new Error('On-device models can only chat for now. Choose Gemini (free) in Settings for this.');
     default: // ollama
       if (!settings.ollamaUrl) throw new Error('Ollama URL not set. Open Settings to configure.');
       return ollamaChat({ ...req, model: settings.model || 'qwen2.5:14b' }, settings.ollamaUrl, await ollamaContextFor(settings), postOllama);
@@ -248,7 +240,7 @@ async function callAi(settings: AiSettings, userPrompt: string, system: string, 
     let result: string;
     if (settings.provider === 'anthropic') {
       if (!settings.anthropicKey) throw new Error('Anthropic API key not set. Open Settings to configure.');
-      result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt);
+      result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt, opts.images);
     } else {
       result = (await chatVia(settings, system, [{ role: 'user', content: userPrompt }], opts)).text;
       if (!result) throw new Error('The model returned an empty response.');
@@ -263,8 +255,20 @@ async function callAi(settings: AiSettings, userPrompt: string, system: string, 
   }
 }
 
+/** Send one prompt to the provider chosen in Settings. */
+export function askAi(prompt: string, opts: ChatOptions): Promise<string> {
+  return callAi(loadAiSettings(), prompt, '', opts);
+}
+
+/** Send one prompt to the provider chosen in Settings and parse the JSON reply. */
+export async function askAiForJson<T>(prompt: string, label: string): Promise<T> {
+  const reply = await callAndParseClient<T>(loadAiSettings(), '', prompt, label);
+  if (!reply) throw new Error('The AI returned an unreadable reply. Try again.');
+  return reply;
+}
+
 // ---------------------------------------------------------------------------
-// Multi-turn book chat (used on mobile where there is no Next.js server)
+// Multi-turn book chat
 // ---------------------------------------------------------------------------
 
 export interface ChatMessage {
@@ -286,6 +290,7 @@ export async function chatWithBook(
           'Content-Type': 'application/json',
           'x-api-key': settings.anthropicKey,
           'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
         },
         body: JSON.stringify({
           model: settings.model || 'claude-haiku-4-5-20251001',
@@ -331,7 +336,7 @@ export async function testConnection(settings: AiSettings): Promise<string> {
 }
 
 // ---------------------------------------------------------------------------
-// Main analyze function (mirrors server-side route logic)
+// Chapter analysis
 // ---------------------------------------------------------------------------
 
 /** Chapter text per call. Limited by reply length as well as context: a long passage names more people than one reply can cover. */
@@ -370,15 +375,26 @@ function groundInText(delta: ChapterDelta, text: string): ChapterDelta {
   };
 }
 
+/** The first words of a passage, used to find it in the chapter again. */
+function extractTextAnchor(text: string, maxLen = 100): string {
+  const clean = text.trim();
+  if (clean.length <= maxLen) return clean;
+  const trimmed = clean.slice(0, maxLen);
+  const lastSpace = trimmed.lastIndexOf(' ');
+  return (lastSpace > 0 ? trimmed.slice(0, lastSpace) : trimmed).trim();
+}
+
 /**
- * Analyze one chapter from the browser. Chapters too long for one call are split,
+ * Analyze one chapter. Chapters too long for one call are split,
  * and each part is merged into the running result before the next is sent.
+ * `onEvent` receives what each part mentioned.
  */
 export async function analyzeChapterClient(
   bookTitle: string,
   bookAuthor: string,
   chapter: { title: string; text: string },
   previousResult: AnalysisResult | null,
+  onEvent?: (event: ChapterEvent) => void,
 ): Promise<AnalysisResult> {
   const settings = loadAiSettings();
   const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
@@ -397,18 +413,34 @@ export async function analyzeChapterClient(
   if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
 
   let accumulated = previousResult;
+  const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
+    const grounded = groundInText(delta, chunk.text);
+    const characters = grounded.updatedCharacters ?? [];
+    const locations = grounded.updatedLocations ?? [];
+    onEvent?.({
+      summary: grounded.summary ?? '',
+      characters: characters.map((c) => c.name),
+      locations: locations.map((l) => l.name),
+      characterSnapshots: characters,
+      locationSnapshots: locations,
+      arcSnapshots: grounded.updatedArcs?.length ? grounded.updatedArcs : undefined,
+      chapterProgress: (chunk.index + 0.5) / chunk.total,
+      textAnchor: extractTextAnchor(chunk.text),
+    });
+    return mergeDelta(base, grounded);
+  };
   for (const chunk of chunks) {
     const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
 
     if (!accumulated) {
       const prompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, text);
       const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult>;
-      accumulated = mergeDelta({ characters: [], summary: '' }, groundInText({
+      accumulated = merge({ characters: [], summary: '' }, {
         updatedCharacters: full.characters,
         updatedLocations: full.locations,
         updatedArcs: full.arcs,
         summary: full.summary,
-      }, chunk.text));
+      }, chunk);
       continue;
     }
 
@@ -420,7 +452,7 @@ export async function analyzeChapterClient(
     );
     const prompt = buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, text);
     const delta = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: DELTA_JSON })) as ChapterDelta;
-    accumulated = mergeDelta(accumulated, groundInText(delta, chunk.text));
+    accumulated = merge(accumulated, delta, chunk);
   }
   if (!settings.verifyFacts) return accumulated!;
   return (await verifyFactsClient(accumulated!, previousResult, chapter.text)).result;
@@ -474,7 +506,7 @@ async function callAndParseClient<T>(
         return null;
       }
     } catch (err) {
-      if (attempt < maxRetries) {
+      if (attempt < maxRetries && !(err instanceof ProviderUnavailableError)) {
         console.warn(`[${label}] API error (attempt ${attempt + 1}), retrying…`, err);
         continue;
       }
@@ -485,7 +517,7 @@ async function callAndParseClient<T>(
 }
 
 // ---------------------------------------------------------------------------
-// Client-side reconciliation (mirrors server /api/reconcile)
+// Reconciliation
 // ---------------------------------------------------------------------------
 
 export async function reconcileResultClient(
@@ -505,7 +537,7 @@ export async function reconcileResultClient(
 }
 
 // ---------------------------------------------------------------------------
-// Client-side reconcile-propose (mirrors server /api/reconcile-propose)
+// Merge and split suggestions
 // ---------------------------------------------------------------------------
 
 export async function reconcileProposeClient(

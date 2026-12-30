@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseEpub } from '@/lib/epub-parser';
 import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, MapState, NarrativeArc, ParentArc, ParsedEbook, PinUpdates, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
-import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames, type RetrievedContext } from '@/lib/entity-graph';
-import { retrieveContext } from '@/lib/retrieve-context';
+import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import CalibreLibrary from '@/components/CalibreLibrary';
 import ChapterSelector from '@/components/ChapterSelector';
 import MapBoard from '@/components/MapBoard';
@@ -157,109 +156,33 @@ function detectChapterRange(chapters: Array<{ title: string; text: string }>): {
 // sketch trimming + the analyze route's own context-window management usually
 // keep the actual prompt size much smaller. Tune down if cold-start prompts
 // feel oversized for small-context models.
-const ENTITY_CONTEXT_BUDGET = 40_000;
-
 async function analyzeChapter(
   bookTitle: string,
   bookAuthor: string,
   chapter: { title: string; text: string },
   previousResult: AnalysisResult | null,
   chapterOrder: number,
-  allChapterTitles?: string[],
-): Promise<{ result: AnalysisResult; model: string; rateLimitWaitMs?: number; events?: ChapterEvent[] }> {
-  // Compute retrieved context from the local entity graph for delta updates.
-  // For the first chapter (no previousResult) the graph is empty, so we skip.
-  const containerId = containerKey(bookTitle, bookAuthor);
-  let charContext: RetrievedContext<Character> | undefined;
-  let locContext: RetrievedContext<LocationInfo> | undefined;
-  let arcContext: RetrievedContext<NarrativeArc> | undefined;
-  if (previousResult) {
-    try {
-      [charContext, locContext, arcContext] = await Promise.all([
-        retrieveContext<Character>(containerId, 'character', chapter.text, chapterOrder, ENTITY_CONTEXT_BUDGET),
-        retrieveContext<LocationInfo>(containerId, 'location', chapter.text, chapterOrder, ENTITY_CONTEXT_BUDGET),
-        retrieveContext<NarrativeArc>(containerId, 'arc', chapter.text, chapterOrder, ENTITY_CONTEXT_BUDGET),
-      ]);
-    } catch (err) {
-      console.warn('[analyzeChapter] retrieveContext failed, falling back to legacy path:', err);
-      charContext = undefined;
-      locContext = undefined;
-      arcContext = undefined;
-    }
-  }
+): Promise<{ result: AnalysisResult; model: string; events?: ChapterEvent[] }> {
+  const { analyzeChapterClient, loadAiSettings } = await import('@/lib/ai-client');
+  const events: ChapterEvent[] = [];
+  const result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev));
+  const model = loadAiSettings().model || 'unknown';
 
-  let result: AnalysisResult;
-  let model = 'unknown';
-  let rateLimitWaitMs: number | undefined;
-  let events: ChapterEvent[] | undefined;
-
-  if (IS_MOBILE) {
-    const { analyzeChapterClient } = await import('@/lib/ai-client');
-    result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult);
-    model = 'mobile';
-  } else {
-    // Include client-side AI settings so server can use them when env vars aren't set
-    let aiSettings: Record<string, string | number | boolean> = {};
-    try {
-      const { aiSettingsForServer } = await import('@/lib/ai-client');
-      aiSettings = aiSettingsForServer();
-    } catch { /* ignore — server will use env vars */ }
-
-    const baseBody = previousResult
-      ? { newChapters: [chapter], previousResult, currentChapterTitle: chapter.title, bookTitle, bookAuthor, ...aiSettings }
-      : { chaptersRead: [chapter], allChapterTitles, currentChapterTitle: chapter.title, bookTitle, bookAuthor, ...aiSettings };
-    const body = {
-      ...baseBody,
-      _charContext: charContext,
-      _locContext: locContext,
-      _arcContext: arcContext,
-    };
-
-    const res = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json() as AnalysisResult & { _model?: string; _rateLimitWaitMs?: number; _events?: ChapterEvent[]; _claims?: unknown };
-    if (!res.ok) throw new Error((data as unknown as { error?: string }).error ?? 'Analysis failed.');
-    const { _model, _rateLimitWaitMs, _events, _claims: _unused, ...rest } = data;
-    result = rest as AnalysisResult;
-    model = _model ?? 'unknown';
-    rateLimitWaitMs = _rateLimitWaitMs;
-    events = _events;
-  }
-
-  // Write the merged result back to the local entity graph so future chapters
-  // see updated lastSeenOrder + payloads. Mentioned names come from the
-  // server's per-chunk event log when available; for the mobile/client path
-  // we approximate using the deltas implicit in the merged result.
+  // Update the entity graph so future chapters see who was last mentioned when
   try {
-    const mentioned: MentionedNames = {
-      characters: new Set<string>(),
-      locations: new Set<string>(),
-      arcs: new Set<string>(),
-    };
-    if (events?.length) {
-      for (const ev of events) {
-        for (const c of ev.characterSnapshots ?? []) mentioned.characters.add(c.name.toLowerCase().trim());
-        for (const l of ev.locationSnapshots ?? []) mentioned.locations.add(l.name.toLowerCase().trim());
-        for (const a of ev.arcSnapshots ?? []) mentioned.arcs.add(a.name.toLowerCase().trim());
-      }
-    } else {
-      // Fallback (mobile single-pass): the merged result IS the new state,
-      // but we don't know per-chapter mentions. Treat everything as mentioned
-      // so lastSeenOrder advances for everyone — coarse but correct enough
-      // for the simpler client path.
-      for (const c of result.characters) mentioned.characters.add(c.name.toLowerCase().trim());
-      for (const l of result.locations ?? []) mentioned.locations.add(l.name.toLowerCase().trim());
-      for (const a of result.arcs ?? []) mentioned.arcs.add(a.name.toLowerCase().trim());
+    const mentioned: MentionedNames = { characters: new Set(), locations: new Set(), arcs: new Set() };
+    const key = (name: string) => name.toLowerCase().trim();
+    for (const ev of events) {
+      for (const c of ev.characterSnapshots) mentioned.characters.add(key(c.name));
+      for (const l of ev.locationSnapshots) mentioned.locations.add(key(l.name));
+      for (const a of ev.arcSnapshots ?? []) mentioned.arcs.add(key(a.name));
     }
-    await syncFromResult(containerId, result, mentioned, chapterOrder);
+    await syncFromResult(containerKey(bookTitle, bookAuthor), result, mentioned, chapterOrder);
   } catch (err) {
     console.warn('[analyzeChapter] syncFromResult failed (graph may lag):', err);
   }
 
-  return { result, model, rateLimitWaitMs, events };
+  return { result, model, events };
 }
 
 async function reconcileResult(
@@ -268,29 +191,8 @@ async function reconcileResult(
   result: AnalysisResult,
   recentChapterText?: string,
 ): Promise<AnalysisResult> {
-  if (IS_MOBILE) {
-    const { reconcileResultClient } = await import('@/lib/ai-client');
-    return reconcileResultClient(bookTitle, bookAuthor, result, recentChapterText);
-  }
-
-  let aiSettings: Record<string, string | number | boolean> = {};
-  try {
-    const { aiSettingsForServer } = await import('@/lib/ai-client');
-    aiSettings = aiSettingsForServer();
-  } catch { /* ignore */ }
-
-  const res = await fetch('/api/reconcile', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      result, bookTitle, bookAuthor,
-      chapterExcerpts: recentChapterText?.slice(0, 30_000),
-      ...aiSettings,
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Reconciliation failed.');
-  return data as AnalysisResult;
+  const { reconcileResultClient } = await import('@/lib/ai-client');
+  return reconcileResultClient(bookTitle, bookAuthor, result, recentChapterText?.slice(0, 30_000));
 }
 
 /** Fire parent arc grouping if the book (or a specific book within a series) is fully analyzed. */
@@ -1189,7 +1091,7 @@ export default function Home() {
             continue;
           }
 
-          const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i, chapters.map((c) => c.title));
+          const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i);
           accumulated = chResult;
           recentText += `\n=== ${ch.title} ===\n${ch.text}`;
           if (recentText.length > MAX_RECENT_TEXT) recentText = recentText.slice(-MAX_RECENT_TEXT);
@@ -1504,16 +1406,11 @@ export default function Home() {
     // Pre-flight: check if provider is configured
     const { loadAiSettings } = await import('@/lib/ai-client');
     const settings = loadAiSettings();
-    let hasCredentials: string | boolean =
+    const hasCredentials =
       (settings.provider === 'anthropic' && settings.anthropicKey) ||
       (settings.provider === 'ollama' && settings.ollamaUrl) ||
       (settings.provider === 'gemini' && settings.geminiKey) ||
       (settings.provider === 'openai-compatible' && settings.openaiCompatibleUrl);
-    if (!hasCredentials && settings.provider === 'gemini' && !IS_MOBILE) {
-      // The key may be in the server's .env.local instead
-      const status = await fetch('/api/analyze').then((r) => r.json()).catch(() => null) as { geminiConfigured?: boolean } | null;
-      hasCredentials = !!status?.geminiConfigured;
-    }
     if (!hasCredentials) {
       setShowSetupPrompt(true);
       return;
@@ -1545,10 +1442,7 @@ export default function Home() {
         const i = toAnalyze[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chapterResult, model: chapterModel, rateLimitWaitMs, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters.map((c) => c.title));
-        if (rateLimitWaitMs) {
-          setRebuildProgress((prev) => prev ? { ...prev, chapterTitle: `${ch.title} (rate limit: waited ${Math.ceil(rateLimitWaitMs / 1000)}s)` } : prev);
-        }
+        const { result: chapterResult, model: chapterModel, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
         accumulated = chapterResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, chapterModel, APP_VERSION, chapterEvents);
         const partial: StoredBookState = { ...analyzeBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
@@ -1594,7 +1488,7 @@ export default function Home() {
         const i = toRebuild[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total: rebuildTotal, chapterTitle: ch.title, chapterIndex: i });
-        const { result: rebuildResult, model: rebuildModel, events: rebuildEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters.map((c) => c.title));
+        const { result: rebuildResult, model: rebuildModel, events: rebuildEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
         accumulated = rebuildResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, rebuildModel, APP_VERSION, rebuildEvents);
         const partial: StoredBookState = { ...rebuildBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
@@ -1640,7 +1534,7 @@ export default function Home() {
         const i = toProcess[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters.map((c) => c.title));
+        const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i);
         accumulated = chResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
         const partial: StoredBookState = { ...processBase, lastAnalyzedIndex: i, result: accumulated, snapshots };

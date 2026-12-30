@@ -13,7 +13,6 @@ import LocationModal from './LocationModal';
 import NarrativeArcModal from './NarrativeArcModal';
 import EntityPicker from './EntityPicker';
 
-const IS_MOBILE = process.env.NEXT_PUBLIC_MOBILE === 'true';
 
 type EntityTab = 'characters' | 'locations' | 'arcs';
 
@@ -196,86 +195,18 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
     }, 1000);
 
     try {
-      if (IS_MOBILE) {
-        setEvalProgress((prev) => prev ? { ...prev, phase: 'calling_ai' } : null);
-        const { reconcileProposeClient } = await import('@/lib/ai-client');
-        const proposals = await reconcileProposeClient(
-          type, currentResult, bookTitle, bookAuthor,
-          currentResult.summary ?? undefined,
-        );
-        setProposals(proposals);
-        setAcceptedIds(new Set());
-        setRejectedIds(new Set());
-        setProposalStatus('reviewing');
-        return;
-      }
-
-      let aiSettings: Record<string, string | number | boolean> = {};
-      try {
-        const { aiSettingsForServer } = await import('@/lib/ai-client');
-        aiSettings = aiSettingsForServer();
-      } catch { /* server will use env vars */ }
-
-      const res = await fetch('/api/reconcile-propose', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          entityType: type, result: currentResult, bookTitle, bookAuthor,
-          chapterExcerpts: currentResult.summary ?? undefined,
-          ...aiSettings,
-        }),
-        signal: ac.signal,
-      });
-
-      const contentType = res.headers.get('Content-Type') ?? '';
-
-      if (contentType.includes('application/json')) {
-        // Non-streaming response (early return or pre-stream error)
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error((data as { error?: string }).error ?? 'Evaluation failed.');
-        }
-        const data = (await res.json()) as ReconcileProposals;
-        setProposals(data);
-        setAcceptedIds(new Set());
-        setRejectedIds(new Set());
-        setProposalStatus('reviewing');
-        return;
-      }
-
-      // NDJSON streaming response
-      const reader = res.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop()!;
-
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line);
-
-          if (event.phase === 'preparing' || event.phase === 'calling_ai' || event.phase === 'parsing') {
-            setEvalProgress((prev) => prev ? {
-              ...prev,
-              phase: event.phase,
-              ...(event.entityCount != null ? { entityCount: event.entityCount } : {}),
-              ...(event.entityType ? { entityType: event.entityType } : {}),
-            } : null);
-          } else if (event.phase === 'done') {
-            setProposals(event.proposals);
-            setAcceptedIds(new Set());
-            setRejectedIds(new Set());
-            setProposalStatus('reviewing');
-          } else if (event.phase === 'error') {
-            throw new Error(event.message ?? 'Evaluation failed.');
-          }
-        }
-      }
+      const entityCount = (currentResult[type] ?? []).length;
+      setEvalProgress((prev) => prev ? { ...prev, phase: 'calling_ai', entityCount, entityType: type } : null);
+      const { reconcileProposeClient } = await import('@/lib/ai-client');
+      const proposals = await reconcileProposeClient(
+        type, currentResult, bookTitle, bookAuthor,
+        currentResult.summary ?? undefined,
+      );
+      if (ac.signal.aborted) return;
+      setProposals(proposals);
+      setAcceptedIds(new Set());
+      setRejectedIds(new Set());
+      setProposalStatus('reviewing');
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
         setProposalStatus('idle');
