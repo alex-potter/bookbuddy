@@ -46,9 +46,18 @@ export function compareWhereabouts(a: string, ra: AnalysisResult, b: string, rb:
 export function faults(reading: Reading) {
   const last = reading.snapshots[reading.snapshots.length - 1].result;
   const places = last.locations ?? [];
-  let unlisted = 0, unknown = 0, all = 0;
+  let unlisted = 0, unknown = 0, all = 0, afloat = 0, stale = 0;
   for (const s of reading.snapshots) {
-    const here = present(s);
+    const here = present(s), listed = s.result.locations ?? [];
+    // Ships still in the port they left: people aboard, nobody ashore, and the chapter doesn't put them there.
+    const given = new Set((s.events ?? []).flatMap((e) => (e.locationSnapshots ?? []).filter((l) => l.parentLocation).map((l) => key(l.name))));
+    const spots = s.result.characters.filter((c) => here.has(key(c.name))).flatMap((c) => [...(c.stops ?? []), c.currentLocation]).flatMap((at) => findPlace(listed, at) ?? []).map((p) => [p, ...placesAround(p, listed)]);
+    for (const ship of listed) {
+      if (!ship.moves || !spots.some((a) => a.includes(ship))) continue;
+      afloat++;
+      const port = findPlace(listed, ship.parentLocation);
+      if (port && !given.has(key(ship.name)) && !spots.some((a) => a.includes(port) && !a.includes(ship))) stale++;
+    }
     for (const c of s.result.characters) {
       if (!here.has(key(c.name))) continue;
       all++;
@@ -59,7 +68,7 @@ export function faults(reading: Reading) {
   const isLoose = (l: LocationInfo) => !l.parentLocation && (l.size === 'room' || (!l.size && !nameParts(l.name).length));
   const seen = new Map<string, string>();
   const twice = places.filter((l) => { const k = key(l.name).split(' ').sort().join(' '); const old = seen.get(k); seen.set(k, l.name); return !!old; });
-  return { people: last.characters.length, places: places.length, looseRooms: places.filter(isLoose).map((l) => l.name), samePlaceTwice: twice.map((l) => l.name), whereabouts: all, unknown, unlisted };
+  return { people: last.characters.length, places: places.length, looseRooms: places.filter(isLoose).map((l) => l.name), samePlaceTwice: twice.map((l) => l.name), whereabouts: all, unknown, unlisted, afloat, stale };
 }
 
 export function compare(reading: Reading, corrected: Reading) {

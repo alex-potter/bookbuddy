@@ -7,7 +7,7 @@ if (!files.length) throw new Error('Which reading? npm run eval:books -- <readin
 const [reading, corrected] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as Reading);
 const pct = (a: number, b: number) => `${Math.round((100 * a) / Math.max(b, 1))}%`;
 const f = faults(reading);
-console.log(`${f.people} people, ${f.places} places | loose rooms ${f.looseRooms.length}, same place twice ${f.samePlaceTwice.length} | whereabouts ${f.whereabouts}: unknown ${pct(f.unknown, f.whereabouts)}, not on the list ${pct(f.unlisted, f.whereabouts)}`);
+console.log(`${f.people} people, ${f.places} places | loose rooms ${f.looseRooms.length}, same place twice ${f.samePlaceTwice.length} | whereabouts ${f.whereabouts}: unknown ${pct(f.unknown, f.whereabouts)}, not on the list ${pct(f.unlisted, f.whereabouts)} | ships in a port they left ${f.stale} of ${f.afloat}`);
 if (verbose) console.log('  loose:', f.looseRooms.join('; '), '\n  twice:', f.samePlaceTwice.join('; '));
 if (corrected) {
   const c = compare(reading, corrected), { same, inside, different, unknown } = c.where, all = same + inside + different + unknown;

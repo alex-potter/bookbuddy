@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -285,4 +285,22 @@ it('stops calling the hotel room on Eros just "hotel room" once the story has le
   const aliases = (text: string) => forgetShortNames(r, text).locations!.flatMap((l) => l.aliases ?? []);
   expect(aliases('Holden woke in a hotel room.')).toEqual(['galley']);
   expect(aliases('Eros was quiet. The hotel room was dark.')).toEqual(['hotel room']);
+});
+
+describe('ships that leave', () => {
+  const place = (name: string, parentLocation?: string, more: object = {}) => ({ name, description: '', parentLocation, ...more }) as LocationInfo;
+  const locations = [place('Ganymede'), place('Ganymede tunnels', 'Ganymede'), place('Tycho Station', 'Ganymede', { moves: true }), place('Rocinante', 'Tycho Station', { moves: true }), place('Rocinante galley', 'Rocinante')];
+  const at = (...where: string[]) => ({ summary: '', locations, characters: where.map((currentLocation, i) => ({ name: `P${i}`, currentLocation }) as Character) });
+  const ports = (r: AnalysisResult, placed: string[] = []) => setSail(r, new Set(['P0', 'P1']), new Set(placed)).locations!.filter((l) => l.moves).map((l) => l.parentLocation);
+
+  it('takes a ship out of port when people are aboard and nobody is ashore', () => {
+    expect(ports(at('Rocinante galley', 'Rocinante'))).toEqual([undefined, undefined]);
+    expect(ports(at('Rocinante galley', 'Tycho Station'))).toEqual([undefined, 'Tycho Station']);
+  });
+
+  it('leaves it there while someone is ashore, the chapter says so, or nobody is aboard', () => {
+    expect(ports(at('Rocinante galley', 'Ganymede tunnels'))).toEqual(['Ganymede', undefined]);
+    expect(ports(at('Rocinante galley'), ['rocinante', 'tycho station'])).toEqual(['Ganymede', 'Tycho Station']);
+    expect(ports(at('Ganymede tunnels'))).toEqual(['Ganymede', 'Tycho Station']);
+  });
 });

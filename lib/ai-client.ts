@@ -17,7 +17,7 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, placeKey, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { separateListed, separateUnproven, useCommonNames } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
@@ -482,6 +482,7 @@ export async function analyzeChapterClient(
     const characters = updated.filter((c) => !talkedAbout.has(c.name));
     for (const c of characters) present.add(c.name);
     const locations = grounded.updatedLocations ?? [];
+    for (const l of locations) if (l.parentLocation) placed.add(placeKey(l.name));
     onEvent?.({
       summary: grounded.summary ?? '',
       characters: characters.map((c) => c.name),
@@ -494,7 +495,7 @@ export async function analyzeChapterClient(
     });
     return mergeDelta(base, grounded);
   };
-  const present = new Set<string>();
+  const present = new Set<string>(), placed = new Set<string>();
   const updatePrompt = (known: AnalysisResult, chunkText: string, text: string) => {
     const { fullBlock, sketchBlock } = formatCharContext(
       selectContextForText('character', known.characters, chunkText, entityBudget),
@@ -541,6 +542,7 @@ export async function analyzeChapterClient(
     }
     accumulated = merge(known, delta, chunk);
   }
+  accumulated = setSail(accumulated!, present, placed);
   const loose = peopleWithoutArc(accumulated!, present);
   if (loose.length) {
     try {

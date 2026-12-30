@@ -365,6 +365,33 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
   };
 }
 
+/**
+ * Take ships that have left out of port. The text says when one arrives, but seldom that it isn't there
+ * any more. When people are aboard, nobody is ashore, and the chapter (`placed`) doesn't put the ship
+ * there again, it is under way. Call before `finishStops`, with everyone in the chapter.
+ */
+export function setSail(r: AnalysisResult, present: Set<string>, placed: Set<string>): AnalysisResult {
+  const places = (r.locations ?? []).map((p) => ({ ...p }));
+  const visited = r.characters.filter((c) => present.has(c.name))
+    .flatMap((c) => [...(c.stops ?? []), c.currentLocation])
+    .flatMap((at) => findPlace(places, at) ?? []);
+  let left = false;
+  for (let again = true; again;) {
+    again = false;
+    for (const ship of places) {
+      const port = ship.moves && !ship.placedByReader && !placed.has(key(ship.name)) ? findPlace(places, ship.parentLocation) : undefined;
+      if (!port) continue;
+      const around = visited.map((at) => [at, ...placesAround(at, places)]);
+      if (!around.some((a) => a.includes(ship)) || around.some((a) => a.includes(port) && !a.includes(ship))) continue;
+      delete ship.parentLocation;
+      delete ship.parentQuote;
+      // A ship aboard a station that also leaves is looked at again.
+      left = again = true;
+    }
+  }
+  return left ? { ...r, locations: places } : r;
+}
+
 /** Forget last chapter's stops before a new one is analyzed. */
 export const clearStops = (r: AnalysisResult): AnalysisResult => ({ ...r, characters: r.characters.map(({ stops: _, ...c }) => c) });
 

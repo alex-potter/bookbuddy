@@ -237,7 +237,8 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
   const chain = (start: LocationInfo, then: LocationInfo[]): LocationInfo[] => {
     const list = [start];
     for (let p = start; ;) {
-      const parentName = p.moves ? (findPlace(then, p.name)?.parentLocation ?? p.parentLocation) : p.parentLocation;
+      // A ship without a port in this chapter is under way, whatever port it has later.
+      const parentName = (p.moves && findPlace(then, p.name) || p).parentLocation;
       if (!parentName) break;
       const parent = current(parentName, then);
       if (list.some((x) => key(x.name) === key(parent.name))) break;
