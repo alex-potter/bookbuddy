@@ -108,6 +108,16 @@ describe('chapters from an EPUB', () => {
     expect(titles(chapters)).toEqual(['Embers Falling on Dry Grass', 'Section 2']);
   });
 
+  it('names a chapter by a line in capitals above it', async () => {
+    const chapters = await book([
+      { name: 'a', html: `<p>PROLOGUE</p><p>\u00a0</p><p>The night was dark.</p>${prose(3000)}` },
+      { name: 'b', html: `<p>TYRION</p><p>\u00a0</p><p>He drank his way across the sea.</p>${prose(3000)}` },
+      { name: 'c', html: `<p>THE LOST LORD</p><p>It took too long.</p>${prose(3000)}` },
+      { name: 'd', html: `<p>TYRION</p><p>The ship was small.</p>${prose(3000)}` },
+    ]);
+    expect(titles(chapters)).toEqual(['PROLOGUE', 'TYRION I', 'THE LOST LORD', 'TYRION II']);
+  });
+
   it('separates books that a collection lists as one, and ignores its title pages', async () => {
     const novel = (id: string, count: number) => [
       ...Array.from({ length: count }, (_, i) => ({ name: `${id}${i}`, html: `<h2>${i + 1}: ${id}</h2>${prose(5000)}` })),

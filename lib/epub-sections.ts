@@ -78,6 +78,8 @@ export function openingTitle(html: string): string | undefined {
   if (!first || first.length > 80) return undefined;
   if (!CHAPTER.test(first)) {
     // Just a name in bold over the text: "Embers Falling on Dry Grass".
+    // Or in capitals: "TYRION", which has no need of bold.
+    if (isTitle(first) && /\p{Lu}{2}/u.test(first) && !/\p{Ll}/u.test(first) && /\p{Ll}.*[.!?,;:]["”’']?$/u.test(second ?? '')) return first;
     const markup = body.slice(0, body.search(/<\/(?:p|div|h[1-6])>/i));
     return isTitle(first) && (second?.length ?? 0) > 120 && /<(b|strong)\b|class="[^"]*(bold|title|head)/i.test(markup) ? first : undefined;
   }
