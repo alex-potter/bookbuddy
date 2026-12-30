@@ -1504,11 +1504,16 @@ export default function Home() {
     // Pre-flight: check if provider is configured
     const { loadAiSettings } = await import('@/lib/ai-client');
     const settings = loadAiSettings();
-    const hasCredentials =
+    let hasCredentials: string | boolean =
       (settings.provider === 'anthropic' && settings.anthropicKey) ||
       (settings.provider === 'ollama' && settings.ollamaUrl) ||
       (settings.provider === 'gemini' && settings.geminiKey) ||
       (settings.provider === 'openai-compatible' && settings.openaiCompatibleUrl);
+    if (!hasCredentials && settings.provider === 'gemini' && !IS_MOBILE) {
+      // The key may be in the server's .env.local instead
+      const status = await fetch('/api/analyze').then((r) => r.json()).catch(() => null) as { geminiConfigured?: boolean } | null;
+      hasCredentials = !!status?.geminiConfigured;
+    }
     if (!hasCredentials) {
       setShowSetupPrompt(true);
       return;

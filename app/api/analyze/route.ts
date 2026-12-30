@@ -1940,6 +1940,7 @@ export async function GET() {
   const usesLocal = process.env.USE_LOCAL_MODEL === 'true';
   return NextResponse.json({
     serverConfigured: hasEnvKey || usesLocal,
+    geminiConfigured: !!process.env.GEMINI_API_KEY,
     provider: usesLocal ? 'ollama' : (hasEnvKey ? 'anthropic' : null),
     model: usesLocal ? (process.env.LOCAL_MODEL_NAME ?? null) : (hasEnvKey ? null : null),
   });
