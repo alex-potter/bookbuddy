@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
-  ContextOverflowError, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, resolveGeminiModel, type MinimalResponse,
+  ContextOverflowError, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ProviderUnavailableError, resolveGeminiModel, withRetry, type MinimalResponse,
 } from '../llm-requests';
 
 type Sent = { url: string; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -66,5 +66,47 @@ describe('resolveGeminiModel', () => {
   });
   it.each(['gemini-3.8-flash', 'gemini-2.5-flash-lite'])('keeps %s', (m) => {
     expect(resolveGeminiModel(m)).toBe(m);
+  });
+});
+
+describe('withRetry', () => {
+  const run = async (...replies: Array<[number, unknown]>) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sent, post } = transport(...replies);
+    const waits: number[] = [];
+    const result = await withRetry(post, async (ms) => { waits.push(ms); })('u', {}).catch((e: unknown) => e);
+    return { sent, waits, result };
+  };
+  const times = (n: number, reply: [number, unknown]) => Array.from({ length: n }, () => reply);
+
+  it('resends while the provider is busy', async () => {
+    const { sent, waits, result } = await run([503, {}], [429, {}], [200, { ok: 1 }]);
+    expect(sent).toHaveLength(3);
+    expect(waits[1]).toBeGreaterThan(waits[0]);
+    expect(result).toMatchObject({ status: 200 });
+  });
+
+  it('waits as long as the provider asks', async () => {
+    const { waits } = await run([429, { error: { details: [{ retryDelay: '41s' }] } }], [200, {}]);
+    expect(waits[0]).toBeGreaterThanOrEqual(41_000);
+  });
+
+  it('stops at once when the daily quota is gone', async () => {
+    const { sent, result } = await run([429, { quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }]);
+    expect(sent).toHaveLength(1);
+    expect(result).toBeInstanceOf(ProviderUnavailableError);
+  });
+
+  it('gives up eventually, and sooner on a 500', async () => {
+    const busy = await run(...times(7, [503, {}]));
+    expect(busy.sent).toHaveLength(7);
+    expect(busy.result).toBeInstanceOf(ProviderUnavailableError);
+    expect((await run(...times(3, [500, {}]))).sent).toHaveLength(3);
+  });
+
+  it('leaves other errors to the caller', async () => {
+    const { sent, result } = await run([400, {}]);
+    expect(sent).toHaveLength(1);
+    expect(result).toMatchObject({ status: 400 });
   });
 });

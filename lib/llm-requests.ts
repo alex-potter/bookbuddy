@@ -30,10 +30,54 @@ export interface LLMReply { text: string; truncated: boolean }
 export interface MinimalResponse {
   ok: boolean;
   status: number;
+  headers?: { get(name: string): string | null };
   text(): Promise<string>;
   json(): Promise<unknown>;
 }
 export type PostJson = (url: string, body: unknown) => Promise<MinimalResponse>;
+
+// ─── Retrying busy cloud providers ───────────────────────────────────────────
+
+/** The provider stayed overloaded, or its quota ran out. Already retried, so callers shouldn't retry again. */
+export class ProviderUnavailableError extends Error {}
+
+const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000]; // outlasts a per-minute limit
+const MAX_WAIT_MS = 120_000;
+
+/** The wait a provider asked for, from the Retry-After header or the error body. */
+function requestedWaitMs(res: MinimalResponse, body: string): number {
+  const seconds = parseFloat(res.headers?.get('retry-after') ?? '')
+    || parseFloat(/"retryDelay":\s*"([\d.]+)s"/.exec(body)?.[1] ?? '')
+    || parseFloat(/retry in ([\d.]+)s/i.exec(body)?.[1] ?? '');
+  return seconds > 0 ? Math.ceil(seconds * 1000) : 0;
+}
+
+/**
+ * Resend a request the provider was too busy to answer. Free tiers do this often,
+ * and one unanswered request would otherwise lose the whole chapter.
+ */
+export function withRetry(post: PostJson, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): PostJson {
+  return async (url, body) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await post(url, body);
+      if (![429, 500, 502, 503, 504].includes(res.status)) return res;
+
+      const detail = await res.text();
+      const asked = requestedWaitMs(res, detail);
+      console.warn(`[llm] Provider returned ${res.status}: ${detail.slice(0, 1000)}`);
+      if (res.status === 429 && (/PerDay|per day|daily|quota_exceeded/i.test(detail) || asked > MAX_WAIT_MS)) {
+        throw new ProviderUnavailableError(`The AI provider's quota is used up for now. Try again later, or switch model or provider in Settings. (error ${res.status})`);
+      }
+      // A 500 can be a permanent fault, so give up on it sooner.
+      if (attempt >= (res.status === 500 ? 2 : RETRY_DELAYS_MS.length)) {
+        throw new ProviderUnavailableError(`The AI provider is too busy right now. Try again in a few minutes. (error ${res.status})`);
+      }
+      const ms = Math.max(asked, RETRY_DELAYS_MS[attempt]) + Math.random() * 1000;
+      console.warn(`[llm] Retrying in ${Math.round(ms / 1000)}s`);
+      await wait(ms);
+    }
+  };
+}
 
 function contentText(content: ChatTurn['content']): string {
   if (typeof content === 'string') return content;

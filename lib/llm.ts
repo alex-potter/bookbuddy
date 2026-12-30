@@ -6,7 +6,7 @@ import * as rateLimiter from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { getContextWindow } from './context-window';
 import {
-  geminiChat, ollamaChat, openAICompatibleChat, resolveGeminiModel,
+  geminiChat, ollamaChat, openAICompatibleChat, ProviderUnavailableError, resolveGeminiModel, withRetry,
   type ChatTurn, type LLMReply, type LLMRequest, type PostJson,
 } from './llm-requests';
 
@@ -135,12 +135,12 @@ function toRequest(config: LLMCallConfig, model: string): LLMRequest {
   };
 }
 
-const postCloud = (apiKey?: string): PostJson => (url, body) => fetch(url, {
+const postCloud = (apiKey?: string): PostJson => withRetry((url, body) => fetch(url, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
   body: JSON.stringify(body),
   signal: AbortSignal.timeout(TIMEOUT_MS),
-});
+}));
 
 // Local models can take many minutes, so these requests have no timeout.
 const postOllama: PostJson = (url, body) => undiciFetch(url, {
@@ -185,7 +185,7 @@ function dispatch(config: LLMCallConfig): Promise<DispatchResult> {
 }
 
 function isRateLimitError(err: unknown): err is Error & { status?: number; response?: { headers?: Headers } } {
-  if (err instanceof Error) {
+  if (err instanceof Error && !(err instanceof ProviderUnavailableError)) {
     if ('status' in err && (err as { status?: number }).status === 429) return true;
     if (err.message.includes('429') || err.message.toLowerCase().includes('rate limit')) return true;
   }

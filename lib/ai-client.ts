@@ -24,7 +24,7 @@ import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
 import {
-  DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel,
+  DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, resolveGeminiModel, withRetry,
   type ChatTurn, type JsonFormat, type LLMReply, type PostJson,
 } from './llm-requests';
 
@@ -210,11 +210,11 @@ async function callAnthropic(apiKey: string, model: string, system: string, user
   return text;
 }
 
-const postJson = (apiKey?: string): PostJson => (url, body) => fetch(url, {
+const postJson = (apiKey?: string): PostJson => withRetry((url, body) => fetch(url, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
   body: JSON.stringify(body),
-});
+}));
 
 const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {
   method: 'POST',
