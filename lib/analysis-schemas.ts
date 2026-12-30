@@ -26,6 +26,7 @@ const character = obj({
   description: str,
   relationships: list(obj({ character: str, relationship: str })),
   recentEvents: str,
+  narrator: { type: 'boolean' },
 }, ['name', 'aliases', 'importance', 'status']);
 
 const location = obj({

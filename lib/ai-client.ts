@@ -3,7 +3,7 @@
  * Calls Anthropic, Gemini, OpenAI-compatible, or an Ollama endpoint directly from the browser.
  */
 
-import type { AnalysisResult, ChapterEvent, LocationInfo } from '@/types';
+import type { AnalysisResult, ChapterEvent, Character, LocationInfo } from '@/types';
 import type { ReconcileProposals } from './reconcile';
 import { askForMissing,
   SYSTEM_PROMPT,
@@ -19,6 +19,7 @@ import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
+import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { separateListed, separateUnproven, useCommonNames } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
@@ -429,8 +430,13 @@ function groundInText(delta: ChapterDelta, title: string, text: string, before: 
   const known = before.locations ?? [];
   const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
   const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
-  const named = separateListed(validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated);
-  const people = useCommonNames(separateUnproven(named, before.characters, text), before.characters, text)
+  const listedPeople = sanitizeEntityNames(delta.updatedCharacters);
+  const teller = isFirstPerson(text) ? narratorOf(listedPeople) : undefined;
+  const named = separateListed(validateCharactersAgainstText(listedPeople.filter((c) => c !== teller), text).validated);
+  // The narrator needn't be named in the chapter, but a name nobody has given yet is the model's own knowledge.
+  const isKnown = !!teller && (before.characters.some((c) => c.name.toLowerCase() === teller.name.toLowerCase()) || validateCharactersAgainstText([teller], text).validated.length > 0);
+  const narrator = teller && { ...teller, narrator: true, ...(!isKnown && { name: NARRATOR, aliases: [] }) };
+  const people = [...(narrator ? [narrator] : []), ...useCommonNames(separateUnproven(named, before.characters, text), before.characters, text).map(({ narrator: _, ...c }) => c as Character)]
     .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
   const found = addWhereabouts(addParents(places, known), known, updatedCharacters, text);
@@ -479,9 +485,14 @@ export async function analyzeChapterClient(
   if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
 
   let accumulated = previousResult && forgetShortNames(clearStops(previousResult), chapter.text);
-  const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
-    const grounded = groundInText(delta, chapter.title, chunk.text, base);
-    const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
+  const merge = (before: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
+    const grounded = groundInText(delta, chapter.title, chunk.text, before);
+    const narrator = narratorOf((grounded.updatedCharacters ?? []).filter((c) => c.narrator));
+    const base = nameNarrator(before, narrator);
+    const others = (grounded.updatedCharacters ?? []).filter((c) => c !== narrator);
+    const { characters: told, talkedAbout } = keepTalkedAbout(others, base.characters, chunk.text);
+    const { narrator: _, ...teller } = narrator ?? ({} as Character);
+    const updated = narrator ? [teller as Character, ...told] : told;
     grounded.updatedCharacters = updated;
     const characters = updated.filter((c) => !talkedAbout.has(c.name));
     for (const c of characters) present.add(c.name);
@@ -530,13 +541,16 @@ export async function analyzeChapterClient(
     const grounded = groundInText(delta, chapter.title, chunk.text, known);
     const soFar = mergeDelta(known, grounded);
     const missing = missingPeople(chunk.text, grounded.updatedCharacters ?? [], known.characters, soFar.locations);
+    if (isFirstPerson(chunk.text) && !grounded.updatedCharacters?.some((c) => c.narrator)) missing.push('the narrator, who says "I"');
     if (missing.length) {
       try {
         const more = await askForDelta(updatePrompt(soFar, chunk.text, text) + askForMissing(missing));
         const listed = new Set((delta.updatedCharacters ?? []).map((c) => c.name));
+        // The narrator may have been listed all along, without saying so.
+        const teller = narratorOf(more.updatedCharacters ?? [])?.name;
         delta = {
           ...delta,
-          updatedCharacters: [...(delta.updatedCharacters ?? []), ...(more.updatedCharacters ?? []).filter((c) => !listed.has(c.name) || c.aliases?.some((a) => missing.includes(a)))],
+          updatedCharacters: [...(delta.updatedCharacters ?? []).map((c) => (c.name === teller ? { ...c, narrator: true } : c)), ...(more.updatedCharacters ?? []).filter((c) => !listed.has(c.name) || c.aliases?.some((a) => missing.includes(a)))],
           updatedLocations: [...(delta.updatedLocations ?? []), ...(more.updatedLocations ?? [])],
         };
       } catch (err) {

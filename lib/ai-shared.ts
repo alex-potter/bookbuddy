@@ -25,9 +25,10 @@ CHARACTER EXTRACTION RULES:
 - Include every named character who LITERALLY APPEARS BY NAME in the text provided — protagonists, antagonists, and minor characters alike.
 - A character mentioned once by name still gets an entry.
 - Never filter, skip, or summarize away characters because they seem unimportant.
+- If the story is told by someone who says "I", they are a character in every chapter they tell, even if nobody says their name. List them with "narrator": true, under their name if the book has given it, otherwise as "Narrator".
 
 ANTI-HALLUCINATION RULES (critical):
-- ONLY include characters whose name or alias literally appears as text in the provided chapter.
+- ONLY include characters whose name or alias literally appears as text in the provided chapter, apart from the narrator.
 - Do NOT invent or infer characters from context clues, summaries, or your knowledge of the book/series.
 - Titles and epithets for the same person must be listed as aliases, not separate entries.
 

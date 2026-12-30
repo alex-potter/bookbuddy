@@ -27,6 +27,8 @@ export interface Character {
   name: string;
   aliases: string[];
   importance: 'main' | 'secondary' | 'minor';
+  /** Who says "I" in this chapter. Only while a chapter is analyzed. */
+  narrator?: boolean;
   status: 'alive' | 'dead' | 'unknown' | 'uncertain';
   lastSeen: string;
   currentLocation: string;
