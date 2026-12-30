@@ -7,6 +7,7 @@ import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames }
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
+import { matchSystemBars } from '@/lib/system-bars';
 import { fetchBook, listenForBooks } from '@/lib/open-with';
 import CharacterMap from '@/components/map/CharacterMap';
 import SeriesPicker from '@/components/SeriesPicker';
@@ -307,12 +308,14 @@ export default function Home() {
     const dark = stored !== 'light';
     setIsDark(dark);
     document.documentElement.classList.toggle('dark', dark);
+    matchSystemBars(dark);
   }, []);
 
   function toggleTheme() {
     const next = !isDark;
     setIsDark(next);
     document.documentElement.classList.toggle('dark', next);
+    matchSystemBars(next);
     localStorage.setItem('theme', next ? 'dark' : 'light');
   }
 
@@ -1984,19 +1987,30 @@ export default function Home() {
         )}
 
         {/* Empty state */}
-        {!result && !busy && !rebuildProgress && (
-          <div className="flex flex-col items-center justify-center flex-1 text-center gap-3">
-            <span className="text-5xl opacity-20">{isSeriesContinuation ? '📚' : '⌖'}</span>
-            <p className="text-ink-soft font-medium">
-              {isSeriesContinuation
-                ? 'Series characters loaded. Select a chapter and update.'
-                : 'Select your chapter and analyze.'}
+        {(!result || !hasStoredState) && !busy && !rebuildProgress && (
+          <div className="flex min-h-[55vh] flex-col items-center justify-center gap-3 px-4 text-center">
+            <p className="text-lg font-semibold text-ink">
+              {isSeriesContinuation ? 'Your series characters are ready' : 'How far have you read?'}
             </p>
-            <p className="text-sm text-ink-dim max-w-xs">
+            <p className="max-w-xs text-sm text-ink-soft">
               {isSeriesContinuation
-                ? 'Only new chapters will be read — your existing characters carry forward.'
-                : "Only what you've read is sent to the model — no spoilers."}
+                ? 'Only new chapters will be read. Everyone you already know carries forward.'
+                : 'BookBuddy reads only up to there, then shows you who is where. No spoilers.'}
             </p>
+            <select
+              value={currentIndex} onChange={(e) => handleChapterChange(Number(e.target.value))} aria-label="Last chapter you have read"
+              className="mt-2 h-12 w-full max-w-xs rounded-lg border border-border bg-paper-raised px-3 text-sm text-ink"
+            >
+              {book.chapters.map((ch, i) => (!visibleChapterOrders || visibleChapterOrders.has(i) || i === currentIndex) && (
+                <option key={ch.id} value={i}>{ch.title}</option>
+              ))}
+            </select>
+            <button
+              onClick={() => (needsSetup || isMetaOnly ? setShowWorkshop(true) : handleAnalyze())}
+              className="min-h-12 w-full max-w-xs rounded-lg bg-rust text-sm font-semibold text-white"
+            >
+              {needsSetup ? 'Set up this book' : isMetaOnly ? 'Add the EPUB again to analyze' : 'Analyze up to here'}
+            </button>
           </div>
         )}
 
@@ -2135,7 +2149,7 @@ export default function Home() {
           onClose={() => setShowChat(false)}
         />
       )}
-      {result && stored && !showSearch && !searchEntity && !showMap && (
+      {result && stored && hasStoredState && !showSearch && !searchEntity && !showMap && (
         <SearchFAB onClick={() => setShowSearch(true)} />
       )}
       {result && stored && (

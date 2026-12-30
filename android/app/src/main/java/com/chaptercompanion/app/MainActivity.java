@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(LlamaPlugin.class);
+        registerPlugin(SystemBarsPlugin.class);
         setIntent(shareAsOpen(getIntent()));
         super.onCreate(savedInstanceState);
     }
