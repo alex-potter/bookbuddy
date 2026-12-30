@@ -53,6 +53,9 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   const isInside = (x: LocationInfo, y: LocationInfo) => !!x.parentLocation && namesOf(y).some((n) => key(n) === key(x.parentLocation!));
   if (isInside(a, b) || isInside(b, a)) return false;
   if (a.size && b.size && a.size !== b.size) return false;
+  // "Canterbury bridge" and "Donnager bridge" both answer to "bridge".
+  const [ownA, ownB] = [nameParts(a.name), nameParts(b.name)];
+  if (a.size === 'room' && b.size === 'room' && ownA.length && ownB.length && !ownA.some((w) => ownB.includes(w))) return false;
   return similarNames(a, b);
 }
 
@@ -83,12 +86,44 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   return places.map(({ parentLocation, parentQuote, size, moves, ...place }) => ({
     ...place,
     ...(size && PLACE_SIZES.includes(size) ? { size } : {}),
-    ...(moves ? { moves } : {}),
+    ...(moves && size !== 'room' ? { moves } : {}), // a cabin goes where its ship goes
     ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && parentQuote && findQuote(paragraphs, parentQuote) >= 0
       && isSupported(place.name, parentLocation, size)
       ? { parentLocation: parentLocation.trim(), parentQuote }
       : {}),
   }));
+}
+
+/**
+ * Many ships have a bridge, and many castles a great hall. A room without a name of
+ * its own takes its building's: "Donnager bridge". Returns the new name for each old
+ * one, unless two rooms in this chapter shared it.
+ */
+export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; renamed: Map<string, string> } {
+  const renamed = new Map<string, string>();
+  const shared = new Set<string>();
+  const result = places.map((p) => {
+    const owner = p.parentLocation?.replace(/^the /i, '');
+    if (p.size !== 'room' || !owner || nameParts(p.name).length || !nameParts(owner).length) return p;
+    const plain = p.name.replace(/^the /i, '');
+    if (key(plain).includes(key(owner))) return p;
+    const name = `${owner} ${plain}`;
+    if (renamed.has(key(p.name)) && renamed.get(key(p.name)) !== name) shared.add(key(p.name));
+    renamed.set(key(p.name), name);
+    return { ...p, name, aliases: [...new Set([...(p.aliases ?? []), plain])] };
+  });
+  shared.forEach((k) => renamed.delete(k));
+  return { places: result, renamed };
+}
+
+/** Places named as a parent but left off the list. Only proper names: "the ship" could be any. */
+export function addParents(places: LocationInfo[], known: LocationInfo[]): LocationInfo[] {
+  const result = [...places];
+  for (const p of places) {
+    const parent = p.parentLocation;
+    if (isRealPlace(parent) && nameParts(parent).length && !findPlace(result, parent) && !findPlace(known, parent)) result.push({ name: parent, description: '' });
+  }
+  return result;
 }
 
 /**

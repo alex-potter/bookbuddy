@@ -3,7 +3,7 @@
  * Calls Anthropic, Gemini, OpenAI-compatible, or an Ollama endpoint directly from the browser.
  */
 
-import type { AnalysisResult, ChapterEvent } from '@/types';
+import type { AnalysisResult, ChapterEvent, LocationInfo } from '@/types';
 import type { ReconcileProposals } from './reconcile';
 import { askForMissing,
   SYSTEM_PROMPT,
@@ -17,7 +17,7 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { checkPlaces, clearStops, finishStops, formatPlaces } from './place-tree';
+import { addParents, checkPlaces, clearStops, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -381,11 +381,13 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 }
 
 /** Clean up names and drop characters and locations that the chunk's text never mentions. */
-function groundInText(delta: ChapterDelta, text: string): ChapterDelta {
+function groundInText(delta: ChapterDelta, text: string, known: LocationInfo[]): ChapterDelta {
+  const { places, renamed } = nameRooms(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text));
+  const people = validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated;
   return {
     ...delta,
-    updatedCharacters: validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated,
-    updatedLocations: checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text),
+    updatedCharacters: renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people,
+    updatedLocations: addParents(places, known),
   };
 }
 
@@ -428,7 +430,7 @@ export async function analyzeChapterClient(
 
   let accumulated = previousResult && clearStops(previousResult);
   const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
-    const grounded = groundInText(delta, chunk.text);
+    const grounded = groundInText(delta, chunk.text, base.locations ?? []);
     const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
     grounded.updatedCharacters = updated;
     const characters = updated.filter((c) => !talkedAbout.has(c.name));
@@ -474,7 +476,7 @@ export async function analyzeChapterClient(
     }
 
     // Now and then a model lists one or two people and stops. Ask once more, just for the rest.
-    const grounded = groundInText(delta, chunk.text);
+    const grounded = groundInText(delta, chunk.text, known.locations ?? []);
     const soFar = mergeDelta(known, grounded);
     const missing = missingPeople(chunk.text, grounded.updatedCharacters ?? [], known.characters, soFar.locations);
     if (missing.length) {

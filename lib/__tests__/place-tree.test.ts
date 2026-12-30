@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { checkPlaces, formatPlaces, placesAround, relinkPlaces } from '../place-tree';
+import { addParents, checkPlaces, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -51,6 +51,28 @@ describe('building the tree', () => {
 
   it('follows a parent that is later known by a longer name', () => {
     expect(chapters([place('Roke', 'region'), place('Great House', 'site', 'Roke')], [place('Roke Island', 'region')])).toContain('Great House < Roke Island');
+  });
+});
+
+describe('rooms and parents', () => {
+  it('names a nameless room after its building, so two ships keep their own bridges', () => {
+    const { places, renamed } = nameRooms([
+      place('bridge', 'room', 'the Donnager'), place('Hall of Fire', 'room', 'Rivendell'), place('corridor', 'room', 'Knight'), place('corridor', 'room', 'Donnager'),
+      place('Benbow parlour', 'room', 'Benbow'), place('cellar', 'room', 'the house'),
+    ]);
+    expect(places.map((p) => p.name)).toEqual(['Donnager bridge', 'Hall of Fire', 'Knight corridor', 'Donnager corridor', 'Benbow parlour', 'cellar']);
+    expect([...renamed]).toEqual([['bridge', 'Donnager bridge']]);
+    const canterbury = nameRooms([place('bridge', 'room', 'Canterbury')]).places;
+    expect(chapters([place('Canterbury', 'site'), ...canterbury], [place('Donnager', 'site'), ...places.slice(0, 1).map((p) => ({ ...p, parentLocation: 'Donnager' }))]))
+      .toEqual(['Canterbury', 'Canterbury bridge < Canterbury', 'Donnager', 'Donnager bridge < Donnager']);
+  });
+
+  it('adds a parent the model forgot to list, if it has a name', () => {
+    const added = (parent: string, known: LocationInfo[] = []) => addParents([place('bridge', 'room', parent)], known).slice(1).map((p) => p.name);
+    expect(added('Canterbury')).toEqual(['Canterbury']);
+    expect(added('the ship')).toEqual([]);
+    expect(added('Unknown')).toEqual([]);
+    expect(added('the Canterbury', [place('Canterbury')])).toEqual([]);
   });
 });
 
