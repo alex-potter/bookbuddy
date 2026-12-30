@@ -51,6 +51,17 @@ Still to watch with real chapters:
 4. **Early mistakes.** A place's first size and kind stick. Only its parent can be corrected by hand.
 5. **Storage.** Every chapter stores a full copy of everything. Earthsea's 67 chapters take 6 MB.
 
+### Next idea: stops within a chapter
+
+Keep the book's own chapters as the unit: readers think in them, and they are the spoiler boundary. The real loss is that the map only keeps where people are when a chapter *ends*, so a chapter that travels through four places shows one.
+
+Proposal: in the same request, ask for each character's places in order (`stops`, at most about 5, each a listed place), ending with `currentLocation`. The trail and slider could then show movement inside a chapter. It costs a longer reply, not more requests.
+
+Do this only after the current rules have been scored, and score it as its own change. Then check:
+
+- Long chapters (over 60,000 characters) are already sent in parts, and each part's result is kept in the snapshot's `events`. The map doesn't use that yet.
+- Books with very short chapters spend one request on each. If that proves wasteful when catching up, send several short ones together but still save a result for each chapter.
+
 ## 3. The Lord of the Rings test
 
 In `test_books/` (ignored by git), use **"The Lord of the Rings - John Ronald Reuel Tolkien.epub"**. The other two files are damaged.
