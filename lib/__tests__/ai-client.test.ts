@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { analyzeChapterClient, loadAiSettings } from '../ai-client';
+import { analyzeChapterClient, canAnalyze, loadAiSettings } from '../ai-client';
 
 function useSettings(settings: Record<string, unknown>) {
   const store: Record<string, string> = { 'cc-ai-settings': JSON.stringify(settings) };
@@ -12,6 +12,14 @@ beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('loadAiSettings', () => {
+  it('starts new readers on Gemini, which needs a key first', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    expect(loadAiSettings().provider).toBe('gemini');
+    expect(canAnalyze(loadAiSettings())).toBe(false);
+    expect(canAnalyze({ ...loadAiSettings(), geminiKey: 'k' })).toBe(true);
+  });
+
   it('ignores a context size saved by auto-detection but keeps a chosen one', () => {
     useSettings({ provider: 'ollama', ollamaContextLength: 262144, ollamaDetectedContextLength: 262144 });
     expect(loadAiSettings().ollamaContextLength).toBeUndefined();

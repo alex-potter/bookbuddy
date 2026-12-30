@@ -73,10 +73,10 @@ export function loadAiSettings(): AiSettings {
     }
   } catch { /* ignore */ }
   return {
-    provider: 'ollama',
+    provider: 'gemini',
     anthropicKey: '',
     ollamaUrl: 'http://localhost:11434/v1',
-    model: 'qwen2.5:14b',
+    model: DEFAULT_GEMINI_MODEL,
     geminiKey: '',
     openaiCompatibleUrl: '',
     openaiCompatibleKey: '',
@@ -84,6 +84,17 @@ export function loadAiSettings(): AiSettings {
     ollamaContextLength: undefined,
     localModel: undefined,
   };
+}
+
+/** Whether the chosen provider has what it needs to analyze chapters. */
+export function canAnalyze(s: AiSettings): boolean {
+  switch (s.provider) {
+    case 'anthropic': return !!s.anthropicKey;
+    case 'gemini': return !!s.geminiKey;
+    case 'ollama': return !!s.ollamaUrl;
+    case 'openai-compatible': return !!s.openaiCompatibleUrl;
+    case 'local': return false; // chat only
+  }
 }
 
 export function saveAiSettings(s: AiSettings) {

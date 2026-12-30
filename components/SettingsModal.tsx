@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import GeminiKeySetup from './GeminiKeySetup';
 import { loadAiSettings, saveAiSettings, testConnection, diagnoseOllamaConnection, type AiSettings } from '@/lib/ai-client';
 import type { ModelInfo, DownloadProgress } from '@/lib/llama-plugin';
 import type { ModelEntry } from '@/lib/local-llm';
@@ -374,24 +375,10 @@ export default function SettingsModal({ onClose }: Props) {
         {settings.provider === 'gemini' && (
           <div className="space-y-3">
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-ink-dim">API Key</label>
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[10px] text-amber-600 dark:text-amber-400 hover:underline"
-                >
-                  Get a free key
-                </a>
-              </div>
-              <input
-                type="password"
-                value={settings.geminiKey}
-                onChange={(e) => set('geminiKey', e.target.value)}
-                placeholder="AIza..."
-                className="w-full bg-paper border border-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-rust"
-              />
+              <p className="text-xs font-medium text-ink-dim mb-1.5">
+                {settings.geminiKey ? 'API key: saved. Follow the steps again to replace it.' : 'API key'}
+              </p>
+              <GeminiKeySetup onKey={(key) => { set('geminiKey', key); saveAiSettings({ ...settings, geminiKey: key }); }} />
             </div>
             <div>
               <label className="block text-xs font-medium text-ink-dim mb-1.5">Model</label>

@@ -9,6 +9,7 @@ import ChapterSelector from '@/components/ChapterSelector';
 import MapBoard from '@/components/MapBoard';
 import SeriesPicker from '@/components/SeriesPicker';
 import SettingsModal from '@/components/SettingsModal';
+import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
 import { normalizeTitle } from '@/lib/normalize-title';
@@ -276,81 +277,26 @@ async function maybeGenerateParentArcs(
   }
 }
 
-function SetupPrompt({ onComplete, onOpenSettings }: { onComplete: () => void; onOpenSettings: () => void }) {
-  const [key, setKey] = useState('');
-  const [testing, setTesting] = useState(false);
-  const [error, setError] = useState('');
-  const [guideOpen, setGuideOpen] = useState(false);
-
-  async function handleTestAndSave() {
-    if (!key.trim()) return;
-    setTesting(true);
-    setError('');
-    try {
-      const { saveAiSettings, testConnection } = await import('@/lib/ai-client');
-      const { DEFAULT_GEMINI_MODEL } = await import('@/lib/llm-requests');
-      const settings = {
-        provider: 'gemini' as const,
-        anthropicKey: '', ollamaUrl: 'http://localhost:11434/v1', model: DEFAULT_GEMINI_MODEL,
-        geminiKey: key.trim(),
-        openaiCompatibleUrl: '', openaiCompatibleKey: '', openaiCompatibleName: '',
-      };
-      await testConnection(settings);
-      saveAiSettings(settings);
-      onComplete();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connection failed');
-    } finally {
-      setTesting(false);
-    }
+function SetupPrompt({ onComplete, onOpenSettings, onClose }: { onComplete: () => void; onOpenSettings: () => void; onClose: () => void }) {
+  async function handleKey(geminiKey: string) {
+    const { loadAiSettings, saveAiSettings } = await import('@/lib/ai-client');
+    const { DEFAULT_GEMINI_MODEL } = await import('@/lib/llm-requests');
+    saveAiSettings({ ...loadAiSettings(), provider: 'gemini', model: DEFAULT_GEMINI_MODEL, geminiKey });
+    onComplete();
   }
 
   return (
-    <div className="flex flex-col items-center justify-center flex-1 text-center gap-4 px-4">
-      <div className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 max-w-md w-full space-y-4">
-        <h3 className="font-bold text-stone-900 dark:text-zinc-100 text-sm">Set up an AI provider to analyze this book</h3>
-        <div className="text-left space-y-2">
-          <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">Recommended: Google Gemini (free)</p>
-          <p className="text-xs text-stone-500 dark:text-zinc-400">Get a free API key in ~60 seconds — no credit card required.</p>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 text-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Connect Google Gemini" onClick={(e) => e.stopPropagation()} className="bg-paper-raised border border-border rounded-2xl p-6 max-w-md w-full max-h-full overflow-y-auto space-y-4">
+        <div>
+          <h3 className="font-bold text-ink text-sm">Connect Google Gemini to analyze this book</h3>
+          <p className="mt-1 text-xs text-ink-dim">It&apos;s free. Google may use what you send on the free tier to improve its products.</p>
         </div>
-        <button
-          onClick={() => setGuideOpen(!guideOpen)}
-          className="text-xs text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors w-full text-left"
-        >
-          {guideOpen ? '\u25be' : '\u25b8'} Step-by-step guide
+        <GeminiKeySetup onKey={handleKey} />
+        <button onClick={onOpenSettings} className="text-xs text-ink-dim hover:text-ink transition-colors">
+          Use a different provider
         </button>
-        {guideOpen && (
-          <ol className="text-xs text-stone-500 dark:text-zinc-400 space-y-1 list-decimal list-inside text-left">
-            <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-amber-600 dark:text-amber-400 hover:underline">Google AI Studio</a></li>
-            <li>Sign in with your Google account</li>
-            <li>Click &quot;Create API Key&quot;</li>
-            <li>Copy the key and paste it below</li>
-          </ol>
-        )}
-        <div className="flex gap-2">
-          <input
-            type="password"
-            value={key}
-            onChange={(e) => { setKey(e.target.value); setError(''); }}
-            placeholder="Paste Gemini API key"
-            className="flex-1 bg-stone-100 dark:bg-zinc-800 border border-stone-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm text-stone-800 dark:text-zinc-200 focus:outline-none focus:border-amber-500/50"
-            onKeyDown={(e) => e.key === 'Enter' && handleTestAndSave()}
-          />
-          <button
-            onClick={handleTestAndSave}
-            disabled={testing || !key.trim()}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-40 transition-colors whitespace-nowrap"
-          >
-            {testing ? 'Testing...' : 'Test & Save'}
-          </button>
-        </div>
-        {error && <p className="text-xs text-red-500">{error}</p>}
-        <button
-          onClick={onOpenSettings}
-          className="text-xs text-stone-400 dark:text-zinc-500 hover:text-stone-700 dark:hover:text-zinc-300 transition-colors"
-        >
-          Other providers
-        </button>
+        <button onClick={onClose} className="ml-6 text-xs text-ink-dim hover:text-ink transition-colors">Not now</button>
       </div>
     </div>
   );
@@ -453,6 +399,7 @@ export default function Home() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [mapState, setMapState] = useState<MapState | null>(null);
   const [showSetupPrompt, setShowSetupPrompt] = useState(false);
+  const setupRetryRef = useRef<() => void>(() => {});
 
   // Fire-and-forget save wrappers — surface errors instead of swallowing them
   function persistState(title: string, author: string, state: StoredBookState) {
@@ -1400,21 +1347,19 @@ export default function Home() {
     return result;
   }
 
+  /** If no AI provider is set up, ask for one and run `retry` once it is. */
+  async function providerReady(retry: () => void): Promise<boolean> {
+    const { canAnalyze, loadAiSettings } = await import('@/lib/ai-client');
+    if (canAnalyze(loadAiSettings())) return true;
+    setupRetryRef.current = retry;
+    setShowSetupPrompt(true);
+    return false;
+  }
+
   const handleAnalyze = useCallback(async () => {
     if (!book || needsSetup) return;
 
-    // Pre-flight: check if provider is configured
-    const { loadAiSettings } = await import('@/lib/ai-client');
-    const settings = loadAiSettings();
-    const hasCredentials =
-      (settings.provider === 'anthropic' && settings.anthropicKey) ||
-      (settings.provider === 'ollama' && settings.ollamaUrl) ||
-      (settings.provider === 'gemini' && settings.geminiKey) ||
-      (settings.provider === 'openai-compatible' && settings.openaiCompatibleUrl);
-    if (!hasCredentials) {
-      setShowSetupPrompt(true);
-      return;
-    }
+    if (!await providerReady(handleAnalyze)) return;
 
     analyzeCancelRef.current = false;
     setAnalyzing(true);
@@ -1468,6 +1413,7 @@ export default function Home() {
 
   const handleRebuild = useCallback(async () => {
     if (!book) return;
+    if (!await providerReady(handleRebuild)) return;
     rebuildCancelRef.current = false;
     setRebuilding(true);
     setAnalyzeError(null);
@@ -1514,6 +1460,7 @@ export default function Home() {
   // Process the full range start→end regardless of currentIndex
   const handleProcessBook = useCallback(async () => {
     if (!book) return;
+    if (!await providerReady(handleProcessBook)) return;
     rebuildCancelRef.current = false;
     setRebuilding(true);
     setAnalyzeError(null);
@@ -1930,6 +1877,13 @@ export default function Home() {
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}
+      {showSetupPrompt && (
+        <SetupPrompt
+          onComplete={() => { setShowSetupPrompt(false); setupRetryRef.current(); }}
+          onOpenSettings={() => { setShowSetupPrompt(false); setShowSettings(true); }}
+          onClose={() => setShowSetupPrompt(false)}
+        />
+      )}
       {showBookmarkModal && book && (
         <BookmarkModal
           chapters={book.chapters}
@@ -2073,13 +2027,6 @@ export default function Home() {
         )}
 
         {/* Setup prompt */}
-        {showSetupPrompt && (
-          <SetupPrompt
-            onComplete={() => { setShowSetupPrompt(false); handleAnalyze(); }}
-            onOpenSettings={() => { setShowSetupPrompt(false); setShowSettings(true); }}
-          />
-        )}
-
         {/* Progress indicator */}
         {(analyzing || rebuilding) && rebuildProgress && (
           <div className={`mb-4 rounded-xl border px-4 py-3 ${rebuilding ? 'border-violet-500/20 bg-violet-500/5' : 'border-amber-500/20 bg-amber-500/5'}`}>
