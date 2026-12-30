@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -260,4 +260,27 @@ describe('names of ships and stations', () => {
     expect(rooms.map((r) => r.name)).toEqual(['Rocinante', 'Rocinante galley', "Rocinante Captain's ops"]);
     expect(rooms[1].aliases).toEqual(['Tachi galley']);
   });
+});
+
+it('puts a room where its own name says it is', () => {
+  const known = [{ name: 'Somnambulist', description: '', size: 'site' as const, moves: true }, { name: 'London', description: '', size: 'settlement' as const }];
+  const placed = placeByName([
+    { name: 'Avasarala’s house kitchen', description: '' }, { name: 'Avasarala’s house backyard', description: '' }, { name: 'Somnambulist galley', description: '', size: 'room' },
+    { name: 'London Bridge', description: '', size: 'site' }, { name: 'Jim’s house', description: '' },
+  ], known);
+  expect(placed.map((p) => [p.name, p.parentLocation])).toEqual([
+    ['Avasarala’s house kitchen', 'Avasarala’s house'], ['Avasarala’s house backyard', 'Avasarala’s house'], ['Somnambulist galley', 'Somnambulist'],
+    ['London Bridge', undefined], ['Jim’s house', undefined], ['Avasarala’s house', undefined],
+  ]);
+});
+
+it('stops calling the hotel room on Eros just "hotel room" once the story has left', () => {
+  const r = {
+    summary: '', characters: [{ name: 'Holden', currentLocation: 'Rocinante galley' }] as Character[],
+    locations: [{ name: 'Eros', description: '', size: 'world' }, { name: 'Eros hotel room', description: '', size: 'room', parentLocation: 'Eros', aliases: ['hotel room'] },
+      { name: 'Rocinante', description: '', size: 'site' }, { name: 'Rocinante galley', description: '', size: 'room', parentLocation: 'Rocinante', aliases: ['galley'] }] as LocationInfo[],
+  };
+  const aliases = (text: string) => forgetShortNames(r, text).locations!.flatMap((l) => l.aliases ?? []);
+  expect(aliases('Holden woke in a hotel room.')).toEqual(['galley']);
+  expect(aliases('Eros was quiet. The hotel room was dark.')).toEqual(['hotel room']);
 });

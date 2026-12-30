@@ -87,7 +87,7 @@ Each location has a `size` (cosmos, world, region, settlement, district, site, r
 
 ### Other names for places
 
-`placeKey` ignores "the" and a navy's prefix ("MCRN Donnager"), and `isSamePlace` knows a ship by the end of its name ("the King") and a station by its asteroid ("Ceres"). `placeAliases` drops a nickname that is really the place around it: "Ceres Station" once became the port level's. When a ship gets a new name, `renameRooms` renames its rooms and joins those listed under both. Aliases like "bridge" stay, because matching needs them, so show aliases only through `otherNames` (`lib/names.ts`). Asking the model for better aliases in `PLACE_RULES` made place names worse.
+`placeKey` ignores "the" and a navy's prefix ("MCRN Donnager"), and `isSamePlace` knows a ship by the end of its name ("the King") and a station by its asteroid ("Ceres"). `placeAliases` drops a nickname that is really the place around it: "Ceres Station" once became the port level's. When a ship gets a new name, `renameRooms` renames its rooms and joins those listed under both. Aliases like "bridge" stay, because matching needs them, so show aliases only through `otherNames` (`lib/names.ts`). `forgetShortNames` drops them once the story leaves a building, or the next "hotel room" would be the one on Eros. `placeByName` puts "Avasarala's house kitchen" in her house. Asking the model for better aliases in `PLACE_RULES` made place names worse.
 
 ### Stops within a chapter
 
@@ -123,7 +123,7 @@ Normal use is one new chapter at a time. `lib/next-chapter.ts` works out what th
 
 ### Entity reconciliation
 
-The model proposes merges every few chapters, and `possibleMerges` in `lib/reconcile.ts` refuses the impossible ones: a room with its building, rooms of two buildings, Mr. with Mrs. New names come from `lib/unproven-names.ts`: people listed together aren't each other's nicknames, and people are called what the chapter mostly calls them.
+The model proposes merges every few chapters, and `possibleMerges` in `lib/reconcile.ts` refuses the impossible ones: a room with its building, rooms of two buildings, Mr. with Mrs., relatives with different first names, and people who have a relationship with each other. New names come from `lib/unproven-names.ts`: people listed together aren't each other's nicknames, and people are called what the chapter mostly calls them.
 
 `lib/reconcile.ts` detects duplicate entities (exact match, substring, Levenshtein distance <= 2) and proposes merges/splits. Accepted edits propagate retroactively across all historical snapshots via `lib/propagate-edit.ts`.
 

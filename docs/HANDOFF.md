@@ -4,9 +4,11 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 ## START HERE (2026-12-30, afternoon)
 
-**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.1, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
+**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.2, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
 
-**Harry Potter and Dune** are read, corrected by hand (`~/.cache/bookbuddy-work/fixbook.py`) and in the library, which now has six books. The older four were checked for places the old tidy-up had folded away; Minas Tirith and the Red Keep's godswood were put back where they were missing.
+**The library has seven books.** Caliban's War was read as a continuation of Leviathan Wakes, the first test past book one: the old cast and ships carried over without duplicates. Corrections by hand are in `~/.cache/bookbuddy-work` (`fixbook.py`, `fixlw.py`, `fixcal.py`). `label.py` writes which model really made each chapter: Dune and Caliban's War came from the backup model, Gemini 3.1 Flash-Lite, because the free requests of 3.5 had run out. Rereading them with 3.5 on a fresh day may be better. The scores of that afternoon (`eval/results`) were probably made by 3.1 too.
+
+**Next:** the third book, Abaddon's Gate (the state to continue from is `caliban-final.json`); a series in the library is still separate files, so a reader of book two starts from its own file.
 
 **Play Protect** accepts v0.1.1 (the user checked on their phone, 2026-12-30), which is now the latest release. The cause was the app downloading and installing its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to check any new permission with a pre-release first.
 
@@ -41,7 +43,7 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. In the Android app the file goes to Downloads (`SaveFilePlugin.java`), and GitHub opens in the browser. A maintainer then merges the pull request.
-4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes, A Game of Thrones, Harry Potter and the Sorcerer's Stone, and Dune. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
+4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes, A Game of Thrones, Harry Potter and the Sorcerer's Stone, Dune, and Caliban's War. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
 
 Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
 

@@ -711,6 +711,13 @@ function possibleMerges<T extends { name: string; aliases?: string[] }, S>(entit
   return { ...response, mergeGroups };
 }
 
+/** Nobody is their own ex-wife: a relationship between two people means there are two. */
+function areRelated(a: Character, b: Character): boolean {
+  const names = (c: Character) => new Set([c.name, ...(c.aliases ?? [])].map((n) => n.toLowerCase()));
+  const knows = (x: Character, y: Character) => (x.relationships ?? []).some((r) => r.character && names(y).has(r.character.toLowerCase()) && !names(x).has(r.character.toLowerCase()) && !/\b(same|alias|also known|identity|true name|real name)\b/i.test(r.relationship ?? ''));
+  return knows(a, b) || knows(b, a);
+}
+
 function canBeSamePlace(a: LocationInfo, b: LocationInfo, places: LocationInfo[]): boolean {
   if (a.size && b.size && a.size !== b.size) return false;
   const [aroundA, aroundB] = [placesAround(a, places), placesAround(b, places)];
@@ -740,7 +747,7 @@ export async function reconcileResult(
     'char-reconcile',
   );
 
-  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b));
+  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b));
   let nameMap = new Map<string, string>();
   if (charResponse && (charResponse.mergeGroups?.length || charResponse.splits?.length)) {
     const charResult = applyCharacterReconciliation(characters, charResponse);

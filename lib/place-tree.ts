@@ -220,6 +220,31 @@ export function roomsIndoors(places: LocationInfo[]): LocationInfo[] {
   return [...listed, ...outside.values()];
 }
 
+const HOME = /^(?:the )?(.+['’]s (?:house|home|apartment|flat|cottage|mansion|villa|farm|hut|cabin|ship|shop|palace))\s+(\S.*)$/i;
+
+/**
+ * Some names say where a room is: "Avasarala's house kitchen", or "Somnambulist galley" when that ship is
+ * known. Only for places the model left without a parent. The house is added if it isn't listed.
+ */
+export function placeByName(places: LocationInfo[], known: LocationInfo[]): LocationInfo[] {
+  const all = [...places, ...known];
+  const result = places.map((p) => {
+    if (p.parentLocation || findPlace(known, p.name)?.parentLocation) return p;
+    const home = HOME.exec(p.name.trim())?.[1];
+    const own = key(p.name);
+    const owner = home ?? (p.size === 'room' || ROOM_WORD.test(p.name)
+      ? all.filter((o) => o.size !== 'room' && nameParts(o.name).length && own.startsWith(`${key(o.name)} `) && /^\p{Ll}/u.test(p.name.trim().split(/\s+/).slice(-own.slice(key(o.name).length + 1).split(' ').length)[0]))
+        .sort((a, b) => b.name.length - a.name.length)[0]?.name
+      : undefined);
+    return owner ? { ...p, size: p.size ?? 'room', parentLocation: owner } : p;
+  });
+  for (const p of [...result]) {
+    const home = p.parentLocation && HOME.exec(p.name.trim())?.[1];
+    if (home && key(home) === key(p.parentLocation!) && !findPlace([...result, ...known], home)) result.push({ name: home, description: '', size: 'site', kind: 'home' });
+  }
+  return result;
+}
+
 /** Places named as a parent but left off the list. Only proper names: "the ship" could be any. */
 export function addParents(places: LocationInfo[], known: LocationInfo[]): LocationInfo[] {
   const result = [...places];
@@ -297,6 +322,30 @@ export function linkCharacters(characters: Character[], places: LocationInfo[]):
 export function stopsOf(c: Character): string[] {
   const stops = Array.isArray(c.stops) ? c.stops.filter((s) => typeof s === 'string') : [];
   return stops.length ? stops : [c.currentLocation].filter(isRealPlace);
+}
+
+/**
+ * "Hotel room" means the one on Eros only while the story is there. Before a chapter that neither names
+ * the building nor has someone who was in it, its rooms lose such short names, or the next hotel would be it.
+ */
+export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResult {
+  const places = r.locations ?? [];
+  const inText = capitalizedWords(text);
+  const isNamed = (names: string[]) => names.flatMap(nameParts).some((w) => inText.has(w));
+  const occupied = new Set(r.characters.filter((c) => isNamed([c.name, ...(c.aliases ?? [])])).flatMap((c) => {
+    const at = findPlace(places, c.currentLocation);
+    return at ? [at, ...placesAround(at, places)] : [];
+  }));
+  return {
+    ...r,
+    locations: r.locations?.map((p) => {
+      const short = p.size === 'room' && nameParts(p.name).length ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
+      if (!short.length) return p;
+      const building = placesAround(p, places).find((o) => o.size !== 'room');
+      if (!building || occupied.has(building) || isNamed(namesOf(building))) return p;
+      return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
+    }),
+  };
 }
 
 /** Forget last chapter's stops before a new one is analyzed. */

@@ -17,7 +17,7 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, nameRooms, roomsIndoors, placeKey, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, placeKey, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { separateListed, separateUnproven, useCommonNames } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
@@ -428,13 +428,13 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 function groundInText(delta: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
   const known = before.locations ?? [];
   const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
-  const { places, renamed } = nameRooms(roomsIndoors(listed));
+  const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
   const named = separateListed(validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated);
   const people = useCommonNames(separateUnproven(named, before.characters, text), before.characters, text)
     .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
   const found = addWhereabouts(addParents(places, known), known, updatedCharacters, text);
-  return { ...delta, updatedCharacters: found.people, updatedLocations: found.places };
+  return { ...delta, updatedCharacters: found.people, updatedLocations: placeByName(found.places, known) };
 }
 
 /** The first words of a passage, used to find it in the chapter again. */
@@ -474,7 +474,7 @@ export async function analyzeChapterClient(
   const chunks = splitChapterText(chapter.text, chunkBudget);
   if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
 
-  let accumulated = previousResult && clearStops(previousResult);
+  let accumulated = previousResult && forgetShortNames(clearStops(previousResult), chapter.text);
   const merge = (base: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
     const grounded = groundInText(delta, chapter.title, chunk.text, base);
     const { characters: updated, talkedAbout } = keepTalkedAbout(grounded.updatedCharacters ?? [], base.characters, chunk.text);
