@@ -18,9 +18,9 @@
 Drop in an EPUB, tell BookBuddy how far you've read, and it builds a living dashboard around the book — bounded strictly by what you've actually read.
 
 - **Characters** — relationships, status, current location, recent events
-- **Locations** — descriptions plus an interactive **map** with pinned places
+- **Map** — see where every character is, chapter by chapter, on a zoomable map built from the text
 - **Arcs** — every plot thread tracked through the chapters, including arcs that span an entire series
-- **Timeline & subway map** — see who was where, when
+- **Timeline & journeys** — see who was where, when
 - **Chat** — ask spoiler-free questions about anything in the read range
 - **Bookmarks** — scrub to any past chapter and the dashboard rewinds with you
 
@@ -90,7 +90,7 @@ Both modes share the same on-disk format — switch freely. No analysis is waste
 
 ### 4. Read the dashboard
 
-As you advance the chapter selector, characters appear, locations get pinned to the map, and arcs extend. Tap any card for the full modal. Use the **search FAB** to jump to any entity globally, or open **Chat** to ask questions ("who is the cloaked figure from chapter 7?") that are answered using only what you've read.
+As you advance the chapter selector, characters move across the map, new places appear, and arcs extend. Tap any card for the full modal. Use the **search FAB** to jump to any entity globally, or open **Chat** to ask questions ("who is the cloaked figure from chapter 7?") that are answered using only what you've read.
 
 ### 5. Submit it back to the library
 
@@ -101,7 +101,7 @@ If your book is public domain or one you own, share the analysis so other reader
 3. Download the generated ZIP and drop it onto the GitHub issue that auto-opens
 4. A maintainer turns the issue into a pull request
 
-Behind the scenes, BookBuddy generates a `.bookbuddy` file: pure JSON containing only the analysis (characters, locations, arcs, snapshots, map state). It contains **no EPUB text** and no copyrighted content from the source book.
+Behind the scenes, BookBuddy generates a `.bookbuddy` file: pure JSON containing only the analysis (characters, locations, arcs, snapshots). It contains **no EPUB text** and no copyrighted content from the source book.
 
 ---
 

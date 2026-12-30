@@ -21,7 +21,7 @@ Instructions for capturing screenshots to fill the README placeholders.
 | `hero.png` | Full character dashboard, 3-4 cards visible, chapter sidebar open |
 | `characters.png` | Characters tab with cards showing varied statuses (alive, dead, unknown) |
 | `locations.png` | Locations tab with several location entries |
-| `map.png` | Map tab with pinned locations visible |
+| `map.png` | Map tab with a character selected |
 | `arcs.png` | Arcs tab with 2+ narrative arcs tracked |
 
 ## Optional Captures

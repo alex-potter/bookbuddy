@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AnalysisResult, LocationInfo, LocationRelationship, PinUpdates, Snapshot } from '@/types';
+import type { AnalysisResult, LocationInfo, LocationRelationship, Snapshot } from '@/types';
 import { applyLocationReconciliation } from '@/lib/reconcile';
 import { renameLocation, mergeLocations, splitLocation, deleteLocation, setParentLocation } from '@/lib/propagate-edit';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
@@ -67,7 +67,7 @@ interface Props {
   snapshots: Snapshot[];
   chapterTitles?: string[];
   currentResult?: AnalysisResult;
-  onResultEdit?: (r: AnalysisResult, propagate?: SnapshotTransform, pinUpdates?: PinUpdates) => void;
+  onResultEdit?: (r: AnalysisResult, propagate?: SnapshotTransform) => void;
   onClose: () => void;
   currentChapterIndex?: number;
   onEntityClick?: (type: 'character' | 'location' | 'arc', name: string) => void;
@@ -174,7 +174,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       );
       if (target) {
         const transform = mergeLocations(target.name, oldName);
-        onResultEdit(transform(currentResult), transform, { renames: { [oldName]: target.name } });
+        onResultEdit(transform(currentResult), transform);
         onClose();
         return;
       }
@@ -227,8 +227,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       ? (r: AnalysisResult) => transforms.reduce((acc, fn) => fn(acc), r)
       : undefined;
 
-    const pins: PinUpdates | undefined = oldName !== newName ? { renames: { [oldName]: newName } } : undefined;
-    onResultEdit({ ...currentResult, locations, characters }, propagate, pins);
+    onResultEdit({ ...currentResult, locations, characters }, propagate);
     onClose();
   }
 
@@ -254,7 +253,6 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       onResultEdit(
         { ...currentResult, locations: newLocs, characters },
         mergeLocations(locationName, targetName),
-        { renames: { [targetName]: locationName } },
       );
     } else {
       // Source is character-only (no LocationInfo entry) — absorb into target
@@ -272,7 +270,6 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       onResultEdit(
         { ...currentResult, locations, characters },
         mergeLocations(targetName, locationName),
-        { renames: { [locationName]: targetName } },
       );
     }
     onClose();
@@ -312,7 +309,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
         ? { ...c, currentLocation: 'Unknown' }
         : c,
     );
-    onResultEdit({ ...currentResult, locations, characters }, deleteLocation(locationName), { deletes: [locationName] });
+    onResultEdit({ ...currentResult, locations, characters }, deleteLocation(locationName));
     onClose();
   }
 

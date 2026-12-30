@@ -23,7 +23,7 @@ Unit tests use Vitest: `npm test`. `npm run eval` scores real models against lab
 
 BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. All AI calls go directly from the browser or app to the provider, with the reader's key from localStorage. The priority is Gemini's free tier (`gemini-3.5-flash-lite`: 15 requests a minute, 500 a day). It runs in three deployment modes:
 
-1. **Web server** (`npm run dev`): the few API routes only proxy Calibre and map images past CORS
+1. **Web server** (`npm run dev`): the few API routes only proxy Calibre past CORS
 2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView
 3. **GitHub Pages PWA** (`npm run deploy:gh-pages`): Static export with `/bookbuddy` base path
 
@@ -52,6 +52,10 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 ### Place tree
 
 Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote found in the chapter, can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. Character locations are pointed at a listed place where possible. `npm run eval` scores this as `inside` and `linked`.
+
+### Character map
+
+The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into circles inside circles plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one circle per position. `useMapCamera.ts` has the gestures and animation loop. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
 
 ### Entity reconciliation
 

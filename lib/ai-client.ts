@@ -180,7 +180,7 @@ async function wrapOllamaFetch(url: string, init: RequestInit): Promise<Response
 // API callers
 // ---------------------------------------------------------------------------
 
-async function callAnthropic(apiKey: string, model: string, system: string, userPrompt: string, images: LLMRequest['images'] = []): Promise<string> {
+async function callAnthropic(apiKey: string, model: string, system: string, userPrompt: string): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -196,7 +196,6 @@ async function callAnthropic(apiKey: string, model: string, system: string, user
       messages: [{
         role: 'user',
         content: [
-          ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.data } })),
           { type: 'text', text: userPrompt },
         ],
       }],
@@ -225,7 +224,7 @@ const postOllama: PostJson = (url, body) => wrapOllamaFetch(url, {
   body: JSON.stringify(body),
 });
 
-interface ChatOptions { maxTokens: number; json?: JsonFormat; images?: LLMRequest['images'] }
+interface ChatOptions { maxTokens: number; json?: JsonFormat }
 
 /** Send a chat to any provider except Anthropic and on-device, which have their own callers. */
 async function chatVia(settings: AiSettings, system: string, messages: ChatTurn[], opts: ChatOptions): Promise<LLMReply> {
@@ -252,7 +251,7 @@ async function callAi(settings: AiSettings, userPrompt: string, system: string, 
     let result: string;
     if (settings.provider === 'anthropic') {
       if (!settings.anthropicKey) throw new Error('Anthropic API key not set. Open Settings to configure.');
-      result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt, opts.images);
+      result = await callAnthropic(settings.anthropicKey, settings.model || 'claude-haiku-4-5-20251001', system, userPrompt);
     } else {
       result = (await chatVia(settings, system, [{ role: 'user', content: userPrompt }], opts)).text;
       if (!result) throw new Error('The model returned an empty response.');

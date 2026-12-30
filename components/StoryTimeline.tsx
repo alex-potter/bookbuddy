@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { AnalysisResult, BookContainer, ChapterEvent, PinUpdates, ReadingPosition, Snapshot } from '@/types';
+import type { AnalysisResult, BookContainer, ChapterEvent, ReadingPosition, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import BookBuddyIcon from './BookBuddyIcon';
 import CharacterModal from './CharacterModal';
@@ -14,7 +14,7 @@ interface StoryTimelineProps {
   chapterTitles: string[];
   currentIndex: number;
   currentResult?: AnalysisResult;
-  onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform, pinUpdates?: PinUpdates) => void;
+  onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   readingPosition?: ReadingPosition;
   onSetReadingPosition?: (position: ReadingPosition) => void;
   onClose: () => void;

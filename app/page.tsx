@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseEpub } from '@/lib/epub-parser';
-import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, MapState, NarrativeArc, ParentArc, ParsedEbook, PinUpdates, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import CalibreLibrary from '@/components/CalibreLibrary';
 import ChapterSelector from '@/components/ChapterSelector';
-import MapBoard from '@/components/MapBoard';
+import CharacterMap from '@/components/map/CharacterMap';
 import SeriesPicker from '@/components/SeriesPicker';
 import SettingsModal from '@/components/SettingsModal';
 import GeminiKeySetup from '@/components/GeminiKeySetup';
@@ -14,7 +14,7 @@ import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
 import { normalizeTitle } from '@/lib/normalize-title';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
-import { listSavedBooks, loadBookState, saveBookState, deleteBookState, loadBookMapState, saveBookMapState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
+import { listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
 import ArcsPanel from '@/components/ArcsPanel';
@@ -59,7 +59,6 @@ async function importBookBuddy(file: File): Promise<{ title: string; author: str
   }
 
   let state: StoredBookState;
-  let mapState: MapState | null = null;
 
   if (payload.version === 3) {
     const v3 = payload as unknown as BookBuddyExport;
@@ -71,7 +70,6 @@ async function importBookBuddy(file: File): Promise<{ title: string; author: str
       chapterRange: undefined,
       container: v3.container,
     };
-    mapState = v3.mapState ?? null;
   } else if (payload.version === 2 && payload.state && typeof payload.state === 'object') {
     // Legacy v2 export (still produced by some library submissions). Migrate to v3 shape.
     const s = payload.state as Partial<StoredBookState> & {
@@ -99,13 +97,11 @@ async function importBookBuddy(file: File): Promise<{ title: string; author: str
       chapterRange: undefined,
       container,
     };
-    mapState = (payload.mapState as MapState | null | undefined) ?? null;
   } else {
     throw new Error('Invalid or unrecognised .bookbuddy file.');
   }
 
   await saveBookState(payload.title, payload.author, state);
-  if (mapState) await saveBookMapState(payload.title, payload.author, mapState);
   return { title: payload.title, author: payload.author };
 }
 
@@ -397,7 +393,6 @@ export default function Home() {
 
   const [chapterRange, setChapterRangeState] = useState<{ start: number; end: number } | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [mapState, setMapState] = useState<MapState | null>(null);
   const [showSetupPrompt, setShowSetupPrompt] = useState(false);
   const setupRetryRef = useRef<() => void>(() => {});
 
@@ -406,11 +401,6 @@ export default function Home() {
     saveBookState(title, author, state).catch((err) => {
       console.error('[book-storage] Save failed:', err);
       setSaveError('Failed to save analysis data. Your browser storage may be full.');
-    });
-  }
-  function persistMapState(title: string, author: string, state: MapState) {
-    saveBookMapState(title, author, state).catch((err) => {
-      console.error('[book-storage] Map save failed:', err);
     });
   }
 
@@ -426,7 +416,6 @@ export default function Home() {
         books: liveParsed.books,
       }};
     }
-    const ms = isActiveBook ? mapState : await loadBookMapState(title, author);
     const payload: BookBuddyExport = {
       version: 3,
       title,
@@ -435,7 +424,6 @@ export default function Home() {
       bookMeta: state.bookMeta!,
       snapshots: state.snapshots,
       result: state.result,
-      mapState: ms,
     };
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -775,7 +763,7 @@ export default function Home() {
     setCurrentIndex(range.start);
   }
 
-  const [tab, setTab] = useState<MainTab>('characters');
+  const [tab, setTab] = useState<MainTab>('map');
   const [sortKey, setSortKey] = useState<SortKey>('importance');
 
   const [playing, setPlaying] = useState(false);
@@ -819,10 +807,7 @@ export default function Home() {
   useEffect(() => {
     return onCrossTabSync(async (msg) => {
       if (!book || msg.title !== book.title || msg.author !== book.author) return;
-      if (msg.type === 'map') {
-        const ms = await loadBookMapState(msg.title, msg.author);
-        setMapState(ms);
-      } else if (msg.type === 'state') {
+      if (msg.type === 'state') {
         const updated = await loadBookState(msg.title, msg.author);
         if (!updated) return;
         storedRef.current = updated;
@@ -837,8 +822,6 @@ export default function Home() {
 
   const storedRef = useRef<StoredBookState | null>(null);
   const seriesBaseRef = useRef<AnalysisResult | null>(null);
-  const mapStateRef = useRef<MapState | null>(null);
-  useEffect(() => { mapStateRef.current = mapState; }, [mapState]);
 
   const visibleChapterOrders = useMemo(() => {
     void containerRev; // reactive trigger — containerRev increments on every container save
@@ -891,7 +874,6 @@ export default function Home() {
   const applyResultEdit = useCallback((
     updatedResult: AnalysisResult,
     propagate?: SnapshotTransform,
-    pinUpdates?: PinUpdates,
   ) => {
     if (!book) return;
     // When propagating, shallow-copy to guarantee a new reference so React re-renders
@@ -951,27 +933,6 @@ export default function Home() {
         rebuildEntityGraph(containerKey(book.title, book.author), updated.snapshots).catch((err) => {
           console.error('[entity-graph] rebuildEntityGraph failed:', err);
         });
-      }
-    }
-
-    if (pinUpdates) {
-      const ms = mapStateRef.current;
-      if (ms) {
-        const pins = { ...ms.pins };
-        if (pinUpdates.renames) {
-          for (const [oldName, newName] of Object.entries(pinUpdates.renames)) {
-            if (oldName in pins) {
-              if (!(newName in pins)) pins[newName] = pins[oldName];
-              delete pins[oldName];
-            }
-          }
-        }
-        if (pinUpdates.deletes) {
-          for (const name of pinUpdates.deletes) delete pins[name];
-        }
-        const next = { ...ms, pins };
-        setMapState(next);
-        persistMapState(book.title, book.author, next);
       }
     }
   }, [book]);
@@ -1122,7 +1083,7 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue]);
 
-  function activateBook(parsed: ParsedEbook, initialStored: StoredBookState | null, initialMapState?: MapState | null) {
+  function activateBook(parsed: ParsedEbook, initialStored: StoredBookState | null) {
     const bookMeta: BookMeta = {
       chapters: parsed.chapters.map(({ id, title, order, bookIndex, bookTitle, preview, contentType }) =>
         ({ id, title, order, bookIndex, bookTitle, preview, contentType })),
@@ -1156,7 +1117,6 @@ export default function Home() {
     }
     seriesBaseRef.current = initialStored?.lastAnalyzedIndex === -1 ? initialStored.result : null;
     setChapterRangeState(initialStored?.chapterRange ?? null);
-    setMapState(initialMapState ?? null);
     setBook(parsed);
     setBookFilter({ mode: 'all' });
     if (initialStored && initialStored.lastAnalyzedIndex >= 0) {
@@ -1226,8 +1186,7 @@ export default function Home() {
           chapters: [],
           books: [],
         };
-    const ms = await loadBookMapState(title, author);
-    activateBook(parsed, stored, ms);
+    activateBook(parsed, stored);
   }
 
   /** Called whenever the user selects a chapter in the sidebar */
@@ -1296,8 +1255,7 @@ export default function Home() {
       const parsed = await parseEpub(file);
       const ownStored = await loadBookState(parsed.title, parsed.author);
       if (ownStored) {
-        const ownMap = await loadBookMapState(parsed.title, parsed.author);
-        activateBook(parsed, ownStored, ownMap);
+        activateBook(parsed, ownStored);
         return;
       }
       const others = listSavedBooks(parsed.title, parsed.author).filter((b) => b.lastAnalyzedIndex >= 0);
@@ -1873,6 +1831,9 @@ export default function Home() {
   const isBeyondBookmark = stored?.readingBookmark != null && currentIndex > effectiveBookmark;
   const showSpoilerBanner = isBeyondBookmark && spoilerDismissedIndex !== currentIndex;
 
+  // The map fills the screen and has its own chapter control.
+  const showMap = tab === 'map' && !!result && hasStoredState;
+
   return (
     <main className="h-screen flex flex-col overflow-hidden bg-paper">
       {/* Modals — unchanged */}
@@ -1987,12 +1948,12 @@ export default function Home() {
       />
 
       {/* RecapStrip */}
-      {result?.summary && (
+      {result?.summary && !showMap && (
         <RecapStrip summary={result.summary} onOpenTimeline={() => setShowTimeline(true)} />
       )}
 
       {/* Main scrollable content area */}
-      <div className="flex-1 overflow-y-auto p-4 pb-32 lg:pl-20">
+      <div className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-32 lg:pl-20'}>
 {/* Spoiler banner */}
         {showSpoilerBanner && (
           <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex-shrink-0">
@@ -2061,7 +2022,7 @@ export default function Home() {
         )}
 
         {/* Tab content */}
-        {result && (
+        {result && !showMap && (
           <div>
             {tab === 'characters' && (
               <>
@@ -2115,42 +2076,34 @@ export default function Home() {
                 ))}
               </div>
             )}
-
-            {tab === 'map' && (
-              <div className="flex-1 min-h-0 flex flex-col">
-                <MapBoard
-                  characters={characters}
-                  arcs={result?.arcs}
-                  locationInfos={result?.locations}
-                  bookTitle={book.title}
-                  mapState={mapState}
-                  snapshots={visibleSnapshots}
-                  currentResult={result ?? undefined}
-                  onResultEdit={applyResultEdit}
-                  resolvedCharacters={derived.resolvedCharacters}
-                  locationAliasMap={derived.locationAliasMap}
-                  locationGroups={derived.locationGroups}
-                  currentChapterIndex={currentChapterIndex}
-                  parentArcs={stored?.container.books[0]?.parentArcs}
-                  onMapStateChange={(state) => {
-                    setMapState(state);
-                    persistMapState(book.title, book.author, state);
-                  }}
-                />
-              </div>
-            )}
           </div>
         )}
       </div>
 
+      {showMap && (
+        <CharacterMap
+          characters={result.characters}
+          snapshots={visibleSnapshots}
+          lastChapter={currentChapterIndex}
+          chapterIndex={currentIndex}
+          chapterTitles={book.chapters.map((ch) => ch.title)}
+          onChapterChange={handleChapterChange}
+          currentResult={result}
+          onResultEdit={applyResultEdit}
+          onSearch={() => setShowSearch(true)}
+          parentArcs={stored?.container.books[0]?.parentArcs}
+          locationAliasMap={derived.locationAliasMap}
+        />
+      )}
+
       {/* PullUpSheet — bottom chapter navigation */}
-      <PullUpSheet
+      {!showMap && <PullUpSheet
         chapters={book.chapters}
         currentIndex={currentIndex}
         snapshots={visibleSnapshots}
         onChapterSelect={(i) => handleChapterChange(i)}
         visibleChapterOrders={visibleChapterOrders}
-      />
+      />}
 
       {/* BottomNav — 4-tab bar */}
       <BottomNav activeTab={tab} onChange={setTab} />
@@ -2169,7 +2122,7 @@ export default function Home() {
           onClose={() => setShowChat(false)}
         />
       )}
-      {result && stored && !showSearch && !searchEntity && (
+      {result && stored && !showSearch && !searchEntity && !showMap && (
         <SearchFAB onClick={() => setShowSearch(true)} />
       )}
       {result && stored && (

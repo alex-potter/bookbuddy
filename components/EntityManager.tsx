@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import type { AnalysisResult, PinUpdates, Snapshot } from '@/types';
+import type { AnalysisResult, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import { mergeCharacters, splitCharacter, deleteCharacter, mergeLocations, splitLocation, deleteLocation, mergeArcs, splitArc, deleteArc } from '@/lib/propagate-edit';
 import { aggregateEntities } from '@/lib/aggregate-entities';
@@ -20,7 +20,7 @@ interface Props {
   snapshots: Snapshot[];
   currentResult: AnalysisResult;
   chapterTitles: string[];
-  onResultEdit: (result: AnalysisResult, propagate?: SnapshotTransform, pinUpdates?: PinUpdates) => void;
+  onResultEdit: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   aggregated?: { characters: AggregatedCharacter[]; locations: AggregatedLocation[]; arcs: AggregatedArc[] };
   bookTitle: string;
   bookAuthor: string;
@@ -124,8 +124,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
     } else {
       transform = mergeArcs(targetName, name);
     }
-    const pins: PinUpdates | undefined = entityTab === 'locations' ? { renames: { [name]: targetName } } : undefined;
-    onResultEdit(transform(currentResult), transform, pins);
+    onResultEdit(transform(currentResult), transform);
     setExpandedHistorical(null);
     setMergeTarget(null);
   }
@@ -140,8 +139,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
     } else {
       transform = deleteArc(name);
     }
-    const pins: PinUpdates | undefined = entityTab === 'locations' ? { deletes: [name] } : undefined;
-    onResultEdit(transform(currentResult), transform, pins);
+    onResultEdit(transform(currentResult), transform);
     setExpandedHistorical(null);
   }
 
@@ -161,10 +159,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       return mergeArcs(targetName, name);
     });
     const composed = composeTransforms(transforms);
-    const pins: PinUpdates | undefined = entityTab === 'locations'
-      ? { renames: Object.fromEntries([...selected].map(name => [name, targetName])) }
-      : undefined;
-    onResultEdit(composed(currentResult), composed, pins);
+    onResultEdit(composed(currentResult), composed);
     setSelected(new Set());
     setBatchMergeOpen(false);
   }
@@ -177,8 +172,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       return deleteArc(name);
     });
     const composed = composeTransforms(transforms);
-    const pins: PinUpdates | undefined = entityTab === 'locations' ? { deletes: [...selected] } : undefined;
-    onResultEdit(composed(currentResult), composed, pins);
+    onResultEdit(composed(currentResult), composed);
     setSelected(new Set());
   }
 
@@ -429,12 +423,8 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       // Arcs have no aliases — nothing to patch
     }
 
-    // Build pin updates for location merges
-    const pinUpdates: PinUpdates | undefined = type === 'locations' && acceptedMerges.length > 0
-      ? { renames: Object.fromEntries(acceptedMerges.flatMap((m) => m.absorbedNames.map((n) => [n, m.primaryName]))) }
-      : undefined;
 
-    onResultEdit(patchedResult, composed, pinUpdates);
+    onResultEdit(patchedResult, composed);
     clearProposals();
   }
 

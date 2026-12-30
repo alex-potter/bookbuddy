@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Character, LocationInfo, ParentArc, Snapshot } from '@/types';
 import { withResolvedLocations, buildLocationAliasMap, resolveLocationName } from '@/lib/resolve-locations';
+import { isRealPlace as isRealLocation } from '@/lib/place-tree';
 
 /* ── Types ────────────────────────────────────────────────────────────── */
 
@@ -136,15 +137,6 @@ function findNearestNode(x: number, y: number, nodes: Node[]): Node {
 }
 
 /* ── Graph extraction (structure only — no character data) ────────────── */
-
-// Returns true only for real, concrete place names.
-// Filters out placeholder values the LLM emits when a location is uncertain.
-const FAKE_LOC_RE = /^(unknown|not specified|unspecified|unclear|n\/a|none|various|en route|in transit|travelling|traveling|returning|heading|journeying|fleeing|marching|riding|sailing|making (his|her|their|its|the) way|dead|killed|deceased|slain|captured|imprisoned|on the road|on the move|on (his|her|their|its) way|on the run|whereabouts)/i;
-function isRealLocation(loc: string | undefined): loc is string {
-  if (!loc) return false;
-  const t = loc.trim();
-  return t.length > 0 && !FAKE_LOC_RE.test(t);
-}
 
 function buildGraph(snapshots: Snapshot[], locationMergeMap?: Map<string, string>, currentLocations?: LocationInfo[], prebuiltAliasMap?: Map<string, string>, parentArcs?: ParentArc[]): { nodes: Node[]; edges: Edge[]; arcLanes: ArcLane[]; maxChapter: number } {
   const sorted = [...snapshots].sort((a, b) => a.index - b.index);

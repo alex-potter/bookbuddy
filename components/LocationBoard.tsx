@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { AnalysisResult, Character, LocationInfo, PinUpdates, Snapshot } from '@/types';
+import type { AnalysisResult, Character, LocationInfo, Snapshot } from '@/types';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import CharacterModal from './CharacterModal';
 import LocationModal from './LocationModal';
@@ -42,7 +42,7 @@ interface Props {
   snapshots?: Snapshot[];
   chapterTitles?: string[];
   currentResult?: AnalysisResult;
-  onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform, pinUpdates?: PinUpdates) => void;
+  onResultEdit?: (result: AnalysisResult, propagate?: SnapshotTransform) => void;
   resolvedCharacters?: Character[];
   locationAliasMap?: Map<string, string>;
   locationGroups?: LocationGroup[];

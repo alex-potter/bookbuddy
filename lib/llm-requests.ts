@@ -15,7 +15,6 @@ export interface LLMRequest {
   model: string;
   system?: string;
   messages: ChatTurn[];
-  images?: Array<{ data: string; mimeType: string }>; // attached to the last user turn
   maxTokens: number;
   temperature?: number;
   json?: JsonFormat;
@@ -98,10 +97,6 @@ function contentText(content: ChatTurn['content']): string {
   return content.map((p) => (typeof p.text === 'string' ? p.text : '')).filter(Boolean).join('\n');
 }
 
-function lastUserIndex(messages: ChatTurn[]): number {
-  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === 'user') return i;
-  return -1;
-}
 
 /** Strip thinking tags some models leave in their visible reply. */
 export function stripThinkTags(text: string): string {
@@ -131,13 +126,9 @@ export async function geminiChat(req: LLMRequest, apiKey: string, post: PostJson
   const model = resolveGeminiModel(req.model);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
-  const contents = req.messages.map((m, i) => ({
+  const contents = req.messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [
-      ...(i === imageTurn ? req.images!.map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data } })) : []),
-      { text: contentText(m.content) },
-    ],
+    parts: [{ text: contentText(m.content) }],
   }));
 
   const send = (json: JsonFormat | undefined) => {
@@ -170,14 +161,7 @@ export async function geminiChat(req: LLMRequest, apiKey: string, post: PostJson
 // ─── OpenAI-compatible ───────────────────────────────────────────────────────
 
 export async function openAICompatibleChat(req: LLMRequest, baseUrl: string, post: PostJson, name = 'OpenAI-compatible'): Promise<LLMReply> {
-  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
-  const messages: ChatTurn[] = req.messages.map((m, i) => i !== imageTurn ? m : {
-    role: m.role,
-    content: [
-      ...req.images!.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.data}` } })),
-      { type: 'text', text: contentText(m.content) },
-    ],
-  });
+  const messages: ChatTurn[] = [...req.messages];
   if (req.system) messages.unshift({ role: 'system', content: req.system });
 
   const send = (json: JsonFormat | undefined) => post(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
@@ -215,11 +199,9 @@ export function ollamaRoot(baseUrl: string): string {
  * `truncate: false` turns any remaining overflow into an error.
  */
 export async function ollamaChat(req: LLMRequest, baseUrl: string, numCtx: number, post: PostJson): Promise<LLMReply> {
-  const imageTurn = req.images?.length ? lastUserIndex(req.messages) : -1;
-  const messages: Array<{ role: string; content: string; images?: string[] }> = req.messages.map((m, i) => ({
+  const messages: Array<{ role: string; content: string }> = req.messages.map((m) => ({
     role: m.role,
     content: contentText(m.content),
-    ...(i === imageTurn ? { images: req.images!.map((img) => img.data) } : {}),
   }));
   if (req.system) messages.unshift({ role: 'system', content: req.system });
 

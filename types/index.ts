@@ -132,11 +132,6 @@ export interface Snapshot {
   appVersion?: string;   // BookBuddy version that processed this chapter (e.g. "0.1.0")
 }
 
-export interface LocationPin {
-  x: number;  // percentage of image width  (0–100)
-  y: number;  // percentage of image height (0–100)
-}
-
 export interface QueueJob {
   id: string;
   title: string;
@@ -144,18 +139,6 @@ export interface QueueJob {
   status: 'waiting' | 'running' | 'done' | 'error';
   progress?: { current: number; total: number; chapterTitle?: string };
   error?: string;
-}
-
-export interface MapState {
-  imageDataUrl: string;
-  pins: Record<string, LocationPin>;  // location name → coordinates
-  locationImage?: string;             // Locations-tab display-only map image
-  locationLabel?: string;
-}
-
-export interface PinUpdates {
-  renames?: Record<string, string>;  // oldName → newName
-  deletes?: string[];
 }
 
 export interface BookMeta {
@@ -197,5 +180,4 @@ export interface BookBuddyExport {
   bookMeta: BookMeta;
   snapshots: Snapshot[];
   result: AnalysisResult;
-  mapState: MapState | null;
 }

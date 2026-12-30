@@ -7,12 +7,12 @@
  * synchronous listing on the "My Books" tab.  Actual state lives in IDB.
  */
 
-import type { MapState, StoredBookState, SavedBookEntry } from '@/types';
+import type { StoredBookState, SavedBookEntry } from '@/types';
 
 const DB_NAME = 'bookbuddy-state';
 const DB_VERSION = 2;
 const STATE_STORE = 'book-state';
-const MAP_STORE = 'map-state';
+const MAP_STORE = 'map-state'; // held imported map images; no longer used, kept so existing databases still open
 const ENTITY_STORE = 'entity-graph';
 const INDEX_KEY = 'bookbuddy-index';
 
@@ -147,33 +147,6 @@ export async function deleteBookState(title: string, author: string): Promise<vo
 }
 
 // ---------------------------------------------------------------------------
-// Map state  (IndexedDB)
-// ---------------------------------------------------------------------------
-
-export async function loadBookMapState(title: string, author: string): Promise<MapState | null> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(MAP_STORE, 'readonly');
-    const req = tx.objectStore(MAP_STORE).get(dbKey(title, author));
-    req.onsuccess = () => resolve((req.result as MapState) ?? null);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-export async function saveBookMapState(title: string, author: string, state: MapState): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(MAP_STORE, 'readwrite');
-    tx.objectStore(MAP_STORE).put(state, dbKey(title, author));
-    tx.oncomplete = () => {
-      syncChannel?.postMessage({ type: 'map', title, author });
-      resolve();
-    };
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Migration from localStorage → IndexedDB  (runs once)
 // ---------------------------------------------------------------------------
 
@@ -185,7 +158,6 @@ export async function migrateFromLocalStorage(): Promise<void> {
 
   // Collect keys to migrate
   const stateKeys: Array<{ key: string; title: string; author: string }> = [];
-  const mapKeys: Array<{ key: string; title: string; author: string }> = [];
 
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
@@ -193,14 +165,10 @@ export async function migrateFromLocalStorage(): Promise<void> {
     if (key.startsWith('bookbuddy::') || key.startsWith('ebook-tracker::')) {
       const parts = key.split('::');
       if (parts.length >= 3) stateKeys.push({ key, title: parts[1], author: parts.slice(2).join('::') });
-    } else if (key.startsWith('bookbuddy-map::')) {
-      const rest = key.slice('bookbuddy-map::'.length);
-      const sep = rest.indexOf('::');
-      if (sep >= 0) mapKeys.push({ key, title: rest.slice(0, sep), author: rest.slice(sep + 2) });
     }
   }
 
-  if (stateKeys.length === 0 && mapKeys.length === 0 && existingIndex.length === 0) {
+  if (stateKeys.length === 0 && existingIndex.length === 0) {
     localStorage.setItem('bookbuddy-migrated', '1');
     return;
   }
@@ -225,28 +193,12 @@ export async function migrateFromLocalStorage(): Promise<void> {
     } catch { /* skip corrupted entries */ }
   }
 
-  // Migrate map state
-  for (const { key, title, author } of mapKeys) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const mapState = JSON.parse(raw) as MapState;
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(MAP_STORE, 'readwrite');
-        tx.objectStore(MAP_STORE).put(mapState, dbKey(title, author));
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      localStorage.removeItem(key);
-    } catch { /* skip corrupted entries */ }
-  }
-
   localStorage.setItem('bookbuddy-migrated', '1');
 }
 
 /** Subscribe to cross-tab state changes. Returns a cleanup function. */
 export function onCrossTabSync(
-  handler: (msg: { type: 'state' | 'map'; title: string; author: string }) => void,
+  handler: (msg: { type: 'state'; title: string; author: string }) => void,
 ): () => void {
   if (typeof BroadcastChannel === 'undefined') return () => {};
   const ch = new BroadcastChannel('bookbuddy-sync');

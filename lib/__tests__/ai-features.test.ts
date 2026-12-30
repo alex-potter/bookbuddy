@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChapterEvent, NarrativeArc, ParentArc } from '@/types';
 import { analyzeChapterClient, askAi } from '../ai-client';
-import { detectPins } from '../detect-pins';
 import { generateParentArcs, generateSeriesArcs } from '../generate-arcs';
 
 type Sent = { url: string; headers: Record<string, string>; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -43,17 +42,6 @@ describe('arc grouping', () => {
     const parent: ParentArc = { name: 'P', children: ['c'], summary: 's' };
     expect(await generateSeriesArcs('B', 'A', [{ bookTitle: '1', parentArcs: [parent] }])).toEqual([]);
     expect(sent).toHaveLength(0);
-  });
-});
-
-describe('detectPins', () => {
-  it.each([
-    [gemini, (s: Sent) => s.body.contents[0].parts[0].inlineData.data],
-    [{ provider: 'anthropic', anthropicKey: 'k' }, (s: Sent) => s.body.messages[0].content[0].source.data],
-  ])('sends the map image and reads the pins', async (settings, image) => {
-    setup(settings, { pins: { Kansas: { x: 20, y: 130 } } });
-    expect(await detectPins('data:image/png;base64,QUJD', ['Kansas'])).toEqual({ Kansas: { x: 20, y: 100 } });
-    expect(image(sent[0])).toBe('QUJD');
   });
 });
 
