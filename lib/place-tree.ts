@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote } from './find-quote';
-import { nameParts } from './names';
+import { capitalizedWords, nameParts } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -246,4 +246,24 @@ export function isRealPlace(loc: string | undefined): loc is string {
   if (!loc) return false;
   const t = loc.trim();
   return t.length > 0 && !FAKE_LOC_RE.test(t);
+}
+
+/** "With Frodo" or "near the inn" says who or what is close, not which place it is. */
+const VAGUE = /^(with|in|on|at|inside|aboard|under|among|somewhere|between)\b/i;
+
+/**
+ * Places where people end up but that the model left off its list, as it often does
+ * with someone's house. Once listed, a later chapter can say what they are inside.
+ */
+export function addWhereabouts(places: LocationInfo[], known: LocationInfo[], people: Character[], text: string): LocationInfo[] {
+  const result = [...places];
+  const inText = capitalizedWords(text);
+  for (const c of people) {
+    const all = [...result, ...known];
+    const at = linkCharacters([c], all)[0].currentLocation?.trim();
+    if (!isRealPlace(at) || findPlace(all, at) || VAGUE.test(at) || ELSEWHERE.test(at) || /[,;(]/.test(at) || at.split(/\s+/).length > 5) continue;
+    const parts = nameParts(at);
+    if (parts.length && parts.every((w) => inText.has(w))) result.push({ name: at, description: '' });
+  }
+  return result;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { addParents, checkPlaces, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
+import { addParents, addWhereabouts, checkPlaces, formatPlaces, nameRooms, placesAround, relinkPlaces } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -75,6 +75,22 @@ describe('rooms and parents', () => {
     expect(added('the ship')).toEqual([]);
     expect(added('Unknown')).toEqual([]);
     expect(added('the Canterbury', [place('Canterbury')])).toEqual([]);
+  });
+});
+
+describe('addWhereabouts', () => {
+  const text = 'They rode from Pentos to Drogo’s manse. The Khal laughed. With that, Ned went down to the crypt.';
+  const added = (at: string, listed: LocationInfo[] = [], known: LocationInfo[] = []) =>
+    addWhereabouts(listed, known, [person('Dany', at), person('Drogo', at)], text).slice(listed.length).map((p) => p.name);
+
+  it('lists the place where someone is when the model forgot to', () => {
+    expect(added("Khal Drogo's manse")).toEqual(["Khal Drogo's manse"]);
+    expect(added("Khal Drogo's manse", [], [place("Khal Drogo's manse")])).toEqual([]);
+    expect(added('Pentos, upstairs', [place('Pentos')])).toEqual([]);
+  });
+
+  it('leaves out anything vague, unnamed or not in the text', () => {
+    for (const at of ['crypt', 'Winterfell', 'With Ned', 'road to Pentos', 'Unknown', '']) expect(added(at)).toEqual([]);
   });
 });
 

@@ -41,3 +41,9 @@ describe('mergeDelta', () => {
     expect(merge(person('Mary Bennet'), person('Jane Bennet'), person('Bennet'))).toHaveLength(3);
   });
 });
+
+it('recognizes an arc when the model copies its status into the name', () => {
+  const arc = (name: string) => ({ name, status: 'active' as const, characters: ['Ned'], summary: '' });
+  const once = mergeDelta({ characters: [], summary: '' }, { updatedArcs: [arc('Ned goes south [active]')] });
+  expect(mergeDelta(once, { updatedArcs: [arc('Ned goes south'), arc('Ned goes south [active]')] }).arcs?.map((a) => a.name)).toEqual(['Ned goes south']);
+});

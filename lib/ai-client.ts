@@ -17,7 +17,7 @@ import { askForMissing,
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, checkPlaces, clearStops, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, finishStops, formatPlaces, nameRooms, placeKey, renameWhereabouts } from './place-tree';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -384,11 +384,8 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 function groundInText(delta: ChapterDelta, text: string, known: LocationInfo[]): ChapterDelta {
   const { places, renamed } = nameRooms(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text));
   const people = validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated;
-  return {
-    ...delta,
-    updatedCharacters: renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people,
-    updatedLocations: addParents(places, known),
-  };
+  const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
+  return { ...delta, updatedCharacters, updatedLocations: addWhereabouts(addParents(places, known), known, updatedCharacters, text) };
 }
 
 /** The first words of a passage, used to find it in the chapter again. */

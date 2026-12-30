@@ -463,8 +463,10 @@ export function mergeDelta(
   const linkedLocations = relinkPlaces(mergedLocations);
   const prevArcs = previous.arcs ?? [];
   const mergedArcs = [...prevArcs];
-  for (const updated of delta.updatedArcs ?? []) {
-    if (!updated.name) continue;
+  for (const arc of delta.updatedArcs ?? []) {
+    if (!arc.name) continue;
+    // The prompt lists arcs as "Name [active]", and the model sometimes copies all of it.
+    const updated = { ...arc, name: arc.name.replace(/\s*\[(active|resolved|dormant)\]\s*$/i, '') };
     const idx = mergedArcs.findIndex((a) => a.name?.toLowerCase() === updated.name.toLowerCase());
     // The model lists whoever is in the chapter, so add them to those already in the arc.
     if (idx >= 0) mergedArcs[idx] = { ...mergedArcs[idx], ...updated, characters: [...new Set([...(mergedArcs[idx].characters ?? []), ...(updated.characters ?? [])])] };
