@@ -31,6 +31,8 @@ BookBuddy is a Next.js 16 App Router application that tracks characters, locatio
 
 EPUBs are parsed entirely client-side (JSZip). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel.
 
+On Android, an EPUB can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
+
 ### Snapshot system
 
 Analysis is incremental. The first chapter produces a full `AnalysisResult` (characters, locations, arcs, summary). Subsequent chapters produce deltas merged via `mergeDelta` in `lib/ai-shared.ts`. Each snapshot is stored by chapter index, allowing rollback to any prior state.

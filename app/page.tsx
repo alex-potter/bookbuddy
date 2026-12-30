@@ -7,6 +7,7 @@ import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames }
 import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
+import { fetchBook, listenForBooks } from '@/lib/open-with';
 import CharacterMap from '@/components/map/CharacterMap';
 import SeriesPicker from '@/components/SeriesPicker';
 import SettingsModal from '@/components/SettingsModal';
@@ -1275,6 +1276,20 @@ export default function Home() {
     }
   }, []);
 
+  // Books opened from other Android apps. One that arrives during an analysis waits for it to finish.
+  const [incomingUrl, setIncomingUrl] = useState<string | null>(null);
+  useEffect(() => listenForBooks(setIncomingUrl), []);
+  useEffect(() => {
+    if (!incomingUrl || !migrationDone || analyzing || rebuilding) return;
+    setIncomingUrl(null);
+    setShowWorkshop(false);
+    fetchBook(incomingUrl).then(handleFile, (err: Error) => {
+      setBook(null);
+      setUploadTab('file');
+      setParseError(err.message);
+    });
+  }, [incomingUrl, migrationDone, analyzing, rebuilding, handleFile]);
+
   async function handleContinueFrom(prevTitle: string, prevAuthor: string) {
     if (!pendingBook) return;
     const prevStored = await loadBookState(prevTitle, prevAuthor);
@@ -1639,8 +1654,8 @@ export default function Home() {
           {uploadTab === 'file' ? (
             <>
               <WelcomeBanner />
+              {parseError && <p role="alert" className="mx-auto mb-4 max-w-sm rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{parseError}</p>}
               <UploadZone onFile={handleFile} parsing={parsing} />
-              {parseError && <p className="mt-4 text-center text-danger text-sm">{parseError}</p>}
             </>
           ) : uploadTab === 'library' ? (
             <GithubLibrary onFile={handleFile} />
@@ -1987,6 +2002,9 @@ export default function Home() {
 
         {/* Setup prompt */}
         {/* Progress indicator */}
+        {incomingUrl && (analyzing || rebuilding) && (
+          <p className="mb-3 text-[13px] text-ink-soft">Your new book will open when this finishes.</p>
+        )}
         {(analyzing || rebuilding) && rebuildProgress && (
           <div className={`mb-4 rounded-xl border px-4 py-3 ${rebuilding ? 'border-teal/20 bg-teal/5' : 'border-rust/20 bg-rust/5'}`}>
             <div className="flex items-center gap-3">
