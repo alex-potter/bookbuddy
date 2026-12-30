@@ -59,6 +59,19 @@ Same model, 2026-12-30, with the final `PLACE_RULES`. Totals are over the runs s
 
 The gain carried over to Eighty Days but not to The Secret Garden, where fewer characters were linked to a place and recall was about 6 points lower. Its "before" runs used the older code (3068dd7) on the same day, because scores for that book vary a lot from run to run.
 
+### Stops within a chapter
+
+Two runs per book, 2026-12-30, after adding `stops` to the chapter request. The labels were written before the first run. Precision and recall leave out `inside`, `linked` and `stops`.
+
+| Book | Precision / recall | `stops` right, wrong, missed | `inside` right, wrong, missed | `linked` right, wrong |
+|---|---|---|---|---|
+| Treasure Island (tuned on) | 94 / 79, 100 / 78 | 11, 0, 10 | 8, 0, 10 | 20, 0 |
+| Wizard of Oz (tuned on) | 100 / 97, 97 / 95 | 14, 0, 18 | 6, 4, 12 | 37, 1 |
+| Eighty Days (held out) | 94 / 92, 90 / 92 | 23, 0, 1 | 16, 0, 14 | 40, 0 |
+| The Secret Garden (held out) | 92 / 74, 89 / 76 | 31, 0, 3 | 4, 2, 14 | 27, 0 |
+
+Stops didn't lower recall, and in The Secret Garden every character with a location is now linked to a listed place. Precision there fell from about 97 to 91. The four wrong `inside` answers in Oz are one mistake: the house stays in Kansas after the cyclone has carried it off.
+
 Tried and dropped:
 
 - **More thinking** (`medium` or `high`; the default is `minimal`): more than twice as many wrong answers on the tuning books.
@@ -73,6 +86,7 @@ The free limits for Flash-Lite are 15 requests a minute and 500 a day. The brows
 - **Recall:** of the facts it should have given, how many it got right. "Unknown" counts as missed, not wrong.
 - **inside:** whether each place is recorded inside the right bigger place. A place left unplaced counts as missed, not wrong.
 - **linked:** whether each character's location is a place on the list. This and `inside` are left out of the totals, so those stay comparable with older runs.
+- **stops:** whether each labelled place someone goes through is in their list, in order. Only a place that is just talked about counts as wrong. Left out of the totals too.
 - **outside-knowledge:** it used a name the reader hasn't met yet, so it came from the model's memory of the book.
 
 Read the raw results too: the scorer only knows the mistakes the answer key anticipates. Descriptions, events and summaries are only checked for outside knowledge, because their wording can't be compared automatically. All four books are famous, so models may do better here than on an obscure one. Thirteen chapters is a small sample: treat differences of a few points as noise, and repeat runs before drawing conclusions.
@@ -86,6 +100,8 @@ Read the raw results too: the scorer only knows the mistakes the answer key anti
 - `notLocation`, `not`: words that make a location or relationship wrong
 - `nested`: containment it should record, with a quote; `a|b` accepts either place
 - `inside`: everything each place really is inside. On a chapter, it replaces the book's entry for a place that moved
+- `stops`: the places someone goes through, in order; any of the listed words is right
+- `notStops`: places those people only talk about or remember
 - `optional`: unnamed or background characters, graded if listed but not required
 - `forbidden`: names that haven't appeared yet
 

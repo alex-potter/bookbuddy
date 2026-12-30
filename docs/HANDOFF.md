@@ -34,30 +34,29 @@ Still to watch with real chapters:
 4. **Early mistakes.** A place's first size and kind stick. Only its parent can be corrected by hand.
 5. **Storage.** Every chapter stores a full copy of everything. Earthsea's 67 chapters take 6 MB.
 
-### Ask first: stops within a chapter
+### Stops within a chapter (built 2026-12-30)
 
-**Don't build this yet.** The user wants to see how big the gap is first. After the first Lord of the Rings chapters are analyzed with Gemini, compare the places people pass through in the text with the one place the map shows for each of them. "Three Is Company" is a good chapter for it, since the hobbits travel all through it. Show the user what was missed, chapter by chapter, and ask whether to go ahead.
+The user said yes. See `CLAUDE.md` for how it works and `eval/README.md` for the scores. With it, "Three Is Company" shows Bag End, Hobbiton, Bywater, Green Hill Country, Woody End. Still wrong there: the hobbits never enter Bywater, Merry stays in Hobbiton instead of reaching Crickhollow, and the hollow tree and the Elves' hall are missing.
 
-Keep the book's own chapters as the unit: readers think in them, and they are the spoiler boundary. The real loss is that the map only keeps where people are when a chapter *ends*, so a chapter that travels through four places shows one.
+Long chapters are sent in parts, and their stops are joined in order. That hasn't been tried on a real one yet; the Council of Elrond is the first.
 
-Proposal: in the same request, ask for each character's places in order (`stops`, at most about 5, each a listed place), ending with `currentLocation`. The trail and slider could then show movement inside a chapter. It costs a longer reply, not more requests.
+Very short chapters still cost one request each, unless they are unnamed files, which are now packed together.
 
-If they say yes, do it only after the current rules have been scored, and score it as its own change. Then check:
+### Messy EPUBs (built 2026-12-30)
 
-- Long chapters (over 60,000 characters) are already sent in parts, and each part's result is kept in the snapshot's `events`. The map doesn't use that yet.
-- Books with very short chapters spend one request on each. If that proves wasteful when catching up, send several short ones together but still save a result for each chapter.
+`lib/epub-sections.ts` sorts out books with everything in one file, chapters scattered over many files, or no chapters. Tested on made-up EPUBs only; try some real messy ones. There are no users yet, so books analyzed before this don't need to be supported: re-adding one may move its chapters.
 
 ## 3. The Lord of the Rings test
 
 Chapters 1 to 3 were analyzed with Gemini on 2026-12-30:
 
 - The place tree is right: Bag End in Hobbiton in the Shire, Crickhollow in Buckland.
-- Chapter 3 shows Frodo, Sam and Pippin going straight from Bag End to Woodhall. The Tookland, the fir-wood camp, the Woody End and the hollow tree are missing. In chapter 1 the party field is missing, and in chapter 2 the Green Dragon, where Sam starts. This is the gap to show the user before building stops.
+- Chapter 3 shows Frodo, Sam and Pippin going straight from Bag End to Woodhall. The Tookland, the fir-wood camp, the Woody End and the hollow tree are missing. In chapter 1 the party field is missing, and in chapter 2 the Green Dragon, where Sam starts. Stops now cover part of this.
 - "Proudfoot" (Odo) and Sancho Proudfoot were joined by `isSameEntity`. Fixed.
 - "Sandyman" (the miller) and Ted Sandyman, his son, are still joined. Their names alone can't tell them apart.
 - After chapter 1, Gandalf and Sam were at "Bagshot Row", which isn't on the place list (it has "Number 3 Bagshot Row"). Gandalf had really just left Bag End.
 
-Next: chapter 4 onwards.
+These notes are from before stops were added. Next: chapter 4 onwards.
 
 In `test_books/` (ignored by git), use **"The Lord of the Rings - John Ronald Reuel Tolkien.epub"**. The other two files are damaged.
 

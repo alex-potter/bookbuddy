@@ -55,6 +55,14 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 
 Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote found in the chapter, can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. Character locations are pointed at a listed place where possible. `npm run eval` scores this as `inside` and `linked`.
 
+### Stops within a chapter
+
+A character's `stops` are the places they were in during that chapter, in order, ending at `currentLocation`; absent if they stayed put. They come from the normal chapter request, must be listed places, and are cleared before each new chapter (`clearStops`, `finishStops` in `lib/place-tree.ts`). `lineUp` in `lib/place-layout.ts` fits everyone's stops to the longest journey, giving a chapter one `MapFrame` per step. The arrow buttons go stop by stop and the slider chapter by chapter. Change a place's name with `renameWhereabouts`, so stops follow. `npm run eval` scores this as `stops`.
+
+### Chapters from an EPUB
+
+`lib/epub-sections.ts` turns files into chapters. The book's own structure comes first: table of contents links, then "Chapter N" headings, and unnamed files rejoin the chapter before them. Word counts are for what's left: tiny unnamed files are packed together, and sections over 20,000 words are cut into parts of about 6,000. Well made books pass through unchanged. Each chapter needs its own `id`, because its text is stored by id.
+
 ### Character map
 
 The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. `useMapCamera.ts` has the gestures and animation loop. The reader can limit it to a group (`followed` in the stored state), which rebuilds the layout from just those people. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
