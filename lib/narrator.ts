@@ -6,7 +6,7 @@
 
 import type { Character } from '@/types';
 import { actors } from './missing-people';
-import { nameParts } from './names';
+import { countCapitalized, nameParts } from './names';
 
 /** A narrator tells in the past: "I walked", "I was". Characters who think in someone else's story do it in the present: "I must not fear". */
 const TELLS = /\bI (?:\p{Ll}{2,}ed|was|wasn['’]t|had|hadn['’]t|did|didn['’]t|could|couldn['’]t|said|told|shook|sat|stood|ran|went|came|took|gave|held|drew|put|felt|saw|heard|found|woke|slept|got|knew|thought|made|left|began|spoke|kept|let|caught|fell|threw|rose|led|met|brought|spent|read)(?![\p{L}])/gu;
@@ -28,23 +28,24 @@ export function isFirstPerson(text: string): boolean {
 export const NARRATOR = 'Narrator';
 const isPlaceholder = (name: string) => /^(the )?(unnamed )?narrator$/i.test(name.trim());
 
-const RANK = { main: 0, secondary: 1, minor: 2 };
+/** Chapter headings, and the odd "said I, Jim Hawkins". */
+const RARELY = 2;
 
 /**
  * The narrator of a first-person text, if the reply lists them. Models often forget the mark, and asking
- * costs a request, but an important person whom the telling never has say or do anything is the narrator:
- * "Landers nodded", but never "Bob nodded".
+ * costs a request, but one main character whom the telling hardly names and never has do anything can only
+ * be the narrator: "Landers nodded", but never "Bob nodded". With any doubt it's better to ask, because
+ * whoever is taken for the narrator counts as being in the scene.
  */
 export function narratorOf(people: Character[], text = ''): Character | undefined {
   const marked = people.find((c) => c.narrator) ?? people.find((c) => isPlaceholder(c.name));
   if (marked || !text) return marked;
-  const acting = actors(withoutSpeech(text));
-  const unnamed = people.filter((c) => {
+  const told = withoutSpeech(text), acting = actors(told), named = countCapitalized(told);
+  const silent = people.filter((c) => {
     const parts = nameParts(c.name);
-    return c.importance !== 'minor' && parts.length > 0 && !parts.some((w) => acting.has(w));
-  }).sort((a, b) => RANK[a.importance] - RANK[b.importance]);
-  // Two equally important people leave it open.
-  return unnamed.length && RANK[unnamed[0].importance] !== RANK[unnamed[1]?.importance ?? 'minor'] ? unnamed[0] : undefined;
+    return c.importance === 'main' && parts.length > 0 && !parts.some((w) => acting.has(w) || (named.get(w) ?? 0) > RARELY);
+  });
+  return silent.length === 1 ? silent[0] : undefined;
 }
 
 /** Once a narrator gets a name, use it for the "Narrator" of earlier chapters, unless that was someone else. */

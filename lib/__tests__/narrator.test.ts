@@ -37,4 +37,7 @@ it('works out who the narrator is when the reply does not say', () => {
   expect(narratorOf(cast, text)?.name).toBe('Bob');
   expect(narratorOf([person('Bob'), person('Kevin')], text)).toBeUndefined();
   expect(narratorOf([person('Dr. Landers')], text)).toBeUndefined();
+  // Left out of the reply, so nobody else will do.
+  const inn = 'I sat down. The man they called Black Dog was there. Black Dog again! Then Black Dog left, and I stood up.';
+  expect(narratorOf([person('Black Dog')], inn)).toBeUndefined();
 });
