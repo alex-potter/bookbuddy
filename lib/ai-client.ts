@@ -261,8 +261,8 @@ export function askAi(prompt: string, opts: ChatOptions): Promise<string> {
 }
 
 /** Send one prompt to the provider chosen in Settings and parse the JSON reply. */
-export async function askAiForJson<T>(prompt: string, label: string): Promise<T> {
-  const reply = await callAndParseClient<T>(loadAiSettings(), '', prompt, label);
+export async function askAiForJson<T>(prompt: string, label: string, schema: JsonFormat = true): Promise<T> {
+  const reply = await callAndParseClient<T>(loadAiSettings(), '', prompt, label, schema);
   if (!reply) throw new Error('The AI returned an unreadable reply. Try again.');
   return reply;
 }
@@ -487,11 +487,12 @@ async function callAndParseClient<T>(
   system: string,
   userPrompt: string,
   label: string,
+  json: JsonFormat = true,
 ): Promise<T | null> {
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const raw = await callAi(settings, userPrompt, system, { maxTokens: 8192, json: true });
+      const raw = await callAi(settings, userPrompt, system, { maxTokens: 8192, json });
       const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
       try {
         return JSON.parse(cleaned) as T;

@@ -61,11 +61,3 @@ export function recordRateLimit(provider: ProviderType, retryAfterMs?: number): 
   p.consecutiveSuccesses = 0;
   return p.currentDelay;
 }
-
-/** Parse Retry-After header value (seconds) to milliseconds. */
-export function parseRetryAfter(headers?: Headers | { get(name: string): string | null }): number | undefined {
-  const val = headers?.get?.('retry-after');
-  if (!val) return undefined;
-  const secs = parseFloat(val);
-  return isNaN(secs) ? undefined : Math.ceil(secs * 1000);
-}

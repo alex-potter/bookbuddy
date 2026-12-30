@@ -10,11 +10,7 @@ cd bookbuddy
 npm install
 ```
 
-Create a `.env.local` file with your Anthropic API key (optional — Ollama works without one):
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
+The app calls AI providers straight from the browser. Add your own key in **Settings**; a free Gemini key works, and so does a local Ollama.
 
 Start the dev server:
 
@@ -28,7 +24,7 @@ Open http://localhost:3000.
 
 - **Focused PRs** — one feature or fix per pull request.
 - **Tailwind CSS** — use the existing utility-class style; avoid custom CSS unless necessary.
-- **Test both AI paths** — features should work with both Ollama (local) and the Anthropic API.
+- **Test with Gemini's free tier** — `gemini-3.5-flash-lite` is the default, so features should work well on it.
 - **No spoilers in test data** — use public-domain books for testing when possible.
 
 ## Reporting Bugs

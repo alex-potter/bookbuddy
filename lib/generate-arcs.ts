@@ -1,5 +1,6 @@
 import type { NarrativeArc, ParentArc } from '@/types';
 import { askAiForJson } from './ai-client';
+import { groupsJson } from './analysis-schemas';
 
 const PARENT_ARC_SCHEMA = `{
   "parentArcs": [
@@ -87,8 +88,10 @@ export async function generateParentArcs(
   arcs: NarrativeArc[],
 ): Promise<ParentArc[]> {
   if (!arcs.length) return [];
-  const reply = await askAiForJson<{ parentArcs?: ParentArc[] }>(buildGroupArcsPrompt(bookTitle, bookAuthor, arcs), 'group-arcs');
   const names = new Map(arcs.map((a) => [a.name.toLowerCase(), a.name]));
+  const reply = await askAiForJson<{ parentArcs?: ParentArc[] }>(
+    buildGroupArcsPrompt(bookTitle, bookAuthor, arcs), 'group-arcs', groupsJson('parentArcs', [...names.values()]),
+  );
 
   const assigned = new Set<string>();
   const groups = (reply.parentArcs ?? []).map((g) => {
@@ -111,7 +114,9 @@ export async function generateSeriesArcs(
 ): Promise<ParentArc[]> {
   const books = bookArcs.filter((b) => b.parentArcs.length > 0);
   if (books.length < 2) return [];
-  const reply = await askAiForJson<{ seriesArcs?: ParentArc[] }>(buildGroupSeriesArcsPrompt(bookTitle, bookAuthor, books), 'group-series-arcs');
   const names = new Map(books.flatMap((b) => b.parentArcs.map((a) => [a.name.toLowerCase(), a.name] as const)));
+  const reply = await askAiForJson<{ seriesArcs?: ParentArc[] }>(
+    buildGroupSeriesArcsPrompt(bookTitle, bookAuthor, books), 'group-series-arcs', groupsJson('seriesArcs', [...names.values()]),
+  );
   return (reply.seriesArcs ?? []).map((g) => resolveChildren(g, names)).filter((g) => g.children.length > 0);
 }

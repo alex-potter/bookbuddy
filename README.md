@@ -137,7 +137,7 @@ Prebuilt APKs are published on the [**Releases page**](https://github.com/alex-p
 
 Updates are not automatic — check the Releases page periodically, or **Watch → Custom → Releases** on the GitHub repo to get notified.
 
-The APK ships with the on-device llama.cpp engine bundled, so it can run analysis fully offline once you download a model in **Settings**.
+The APK ships with the on-device llama.cpp engine bundled, so chat can run fully offline once you download a model in **Settings**. Analyzing chapters needs one of the other providers; Gemini's free tier is the default.
 
 ---
 
@@ -149,12 +149,7 @@ cd bookbuddy
 npm install
 ```
 
-Optional, only needed if you want the Next.js server to make Anthropic calls on your behalf:
-
-```
-# .env.local
-ANTHROPIC_API_KEY=sk-ant-...
-```
+AI calls go straight from the browser to the provider you pick in **Settings**, so there are no server keys to set up. To run the accuracy test (`npm run eval`) with Gemini, put `GEMINI_API_KEY=...` in `.env.local`.
 
 Common scripts:
 

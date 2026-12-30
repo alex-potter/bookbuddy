@@ -4,8 +4,7 @@ Runs BookBuddy's real analysis on nine public-domain chapters and scores the res
 
 ```bash
 npm run eval -- --model qwen3.5:4b                       # all books, Ollama
-npm run eval -- --model qwen3.5:4b --path client         # browser/Android code path
-GEMINI_API_KEY=... npm run eval -- --provider gemini     # Gemini's default model
+npm run eval -- --provider gemini                        # Gemini's default model, key from .env.local
 npm run eval -- --model qwen3.5:4b --verify              # with fact checking (lib/claims.ts)
 npm run eval -- --model qwen3.5:4b --from <file>         # fact-check a saved run, without re-analyzing
 npm run eval -- --rescore eval/results/<file>.json       # rescore after editing labels
@@ -20,6 +19,8 @@ Don't adjust prompts or code to fix mistakes seen in *The Secret Garden*. Tune o
 `--from` is quicker than `--verify`, but each chapter's analysis was made without the checked results of the chapter before. Use `--verify` for final comparisons.
 
 ## Results so far
+
+The server path was removed on 2026-12-29, and all analysis now takes the browser path. Server scores are kept for comparison; the local model hasn't been scored on the browser path since the merge fix.
 
 `qwen3.5:4b`, server path, one run each, 2026-12-29. Precision / recall:
 

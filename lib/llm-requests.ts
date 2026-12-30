@@ -1,7 +1,6 @@
 /**
- * Request/response handling shared by the server (lib/llm.ts) and browser
- * (lib/ai-client.ts) LLM paths. Callers supply the fetch function, so this file
- * has no Node or browser dependencies.
+ * Request/response handling for each LLM provider. Callers supply the fetch
+ * function, so this file has no Node or browser dependencies.
  */
 
 /** true = any JSON object; an object = JSON Schema the reply must follow. */

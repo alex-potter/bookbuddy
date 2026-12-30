@@ -16,11 +16,10 @@
     "pwa:assets:check": "node scripts/generate-pwa-assets.js && git diff --exit-code public/icons public/manifest.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "eval": "tsx eval/run.ts",
+    "eval": "node --env-file-if-exists=.env.local --import tsx eval/run.ts",
     "prepare": "husky"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.40.0",
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
@@ -32,7 +31,6 @@
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "undici": "^7.30.5",
     "workbox-window": "^7.4.0"
   },
   "lint-staged": {

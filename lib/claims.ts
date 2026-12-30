@@ -7,7 +7,7 @@
  * new state from the previous chapter's.
  * Anything without support stays as it was, or becomes unknown.
  *
- * Pure TypeScript: callers supply the model call, so server and browser share it.
+ * Pure TypeScript: callers supply the model call.
  */
 
 import type { AnalysisResult, Character } from '@/types';

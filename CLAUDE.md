@@ -17,14 +17,14 @@ The mobile build (`scripts/mobile-build.js`) temporarily removes `app/api/` befo
 
 Android builds need JDK 21 and Android SDK 35 (Capacitor 7).
 
-Unit tests use Vitest: `npm test`. `npm run eval` scores real models against labelled chapters (see `eval/README.md`).
+Unit tests use Vitest: `npm test`. `npm run eval` scores real models against labelled chapters (see `eval/README.md`); it reads `GEMINI_API_KEY` from `.env.local`.
 
 ## Architecture
 
-BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. It runs in three deployment modes:
+BookBuddy is a Next.js 16 App Router application that tracks characters, locations, and narrative arcs as you read through an ebook. All AI calls go directly from the browser or app to the provider, with the reader's key from localStorage. The priority is Gemini's free tier (`gemini-3.5-flash-lite`: 15 requests a minute, 500 a day). It runs in three deployment modes:
 
-1. **Web server** (`npm run dev`): Next.js handles API routes server-side, Anthropic key in `.env.local`
-2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView, AI calls made directly from browser, keys in localStorage
+1. **Web server** (`npm run dev`): the few API routes only proxy Calibre and map images past CORS
+2. **Android APK** (`npm run cap:android`): Static export in Capacitor WebView
 3. **GitHub Pages PWA** (`npm run deploy:gh-pages`): Static export with `/bookbuddy` base path
 
 ### Data flow
@@ -37,7 +37,7 @@ Analysis is incremental. The first chapter produces a full `AnalysisResult` (cha
 
 ### AI provider abstraction
 
-`lib/llm.ts` dispatches to Anthropic, Ollama, Gemini, OpenAI-compatible, or on-device llama.cpp. The server path (`app/api/analyze/route.ts`) uses Anthropic with the key from `.env.local`. The client path (`lib/ai-client.ts`) reads provider settings from localStorage and calls APIs directly from the browser. Both build Ollama, Gemini and OpenAI-compatible requests with `lib/llm-requests.ts`, and constrain output with the JSON Schemas in `lib/analysis-schemas.ts`.
+`lib/ai-client.ts` makes every AI call: Anthropic, Gemini, OpenAI-compatible or Ollama, chosen in Settings. Requests are built in `lib/llm-requests.ts`, which also retries busy providers (`withRetry`), and output is constrained with the JSON Schemas in `lib/analysis-schemas.ts`. A chapter takes one request unless it is long enough to split. On-device models can only be used for chat.
 
 On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.kt`) that bridges to native llama.cpp via JNI. Models are downloaded on demand with idle timeout unloading.
 
@@ -59,7 +59,7 @@ System prompts forbid outside knowledge. Only text up to the reader's current ch
 
 ### Context window management
 
-`lib/text-budget.ts` (pure, shared with the browser) estimates tokens at 3.5 chars/token, sizes output budgets, and splits large chapters into overlapping chunks (up to 500 chars). `lib/context-window.ts` adds server-side detection per provider.
+`lib/text-budget.ts` estimates tokens at 3.5 chars/token, sizes output budgets, and splits large chapters into overlapping chunks (up to 500 chars).
 
 Ollama is called through its native `/api/chat` so `num_ctx` is really applied; its OpenAI-compatible endpoint silently cuts long prompts to the server default. Unless the user or Modelfile sets a size, 16k is requested. `truncate: false` turns overflow into a `ContextOverflowError`.
 

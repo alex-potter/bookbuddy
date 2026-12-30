@@ -40,22 +40,10 @@ const arc = obj({
   summary: str,
 });
 
-// Server: one schema per pass
-export const CHARACTERS_JSON = obj({ characters: list(character) });
-export const CHARACTERS_DELTA_JSON = obj({ updatedCharacters: list(character) });
-export const LOCATIONS_JSON = obj({ locations: list(location), summary: str });
-export const LOCATIONS_DELTA_JSON = obj({ updatedLocations: list(location), summary: str });
-export const ARCS_JSON = obj({ arcs: list(arc) });
-export const ARCS_DELTA_JSON = obj({
-  updatedArcs: list(arc),
-  renamedArcs: list(obj({ from: str, to: str })),
-  retiredArcs: strings,
-});
-export const VERDICTS_JSON = obj({
-  verdicts: list(obj({ index: { type: 'integer' }, action: oneOf('keep', 'drop'), reason: str }, ['index', 'action'])),
-});
+/** Groups whose children must be chosen from the given names. */
+export const groupsJson = (field: string, names: string[]) =>
+  obj({ [field]: list(obj({ name: str, children: list(oneOf(...names)), summary: str })) });
 
-// Browser: everything in one call
 export const FULL_JSON = obj({ characters: list(character), locations: list(location), arcs: list(arc), summary: str });
 export const DELTA_JSON = obj({
   updatedCharacters: list(character),

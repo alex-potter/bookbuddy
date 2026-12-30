@@ -1,6 +1,6 @@
 /**
  * Shared AI prompt-building and response-parsing logic.
- * Pure TypeScript — works in both browser (mobile/APK) and Node.js (server route).
+ * Pure TypeScript — works in the browser and in Node.js (tests and eval).
  */
 
 import type { AnalysisResult } from '@/types';
@@ -264,7 +264,7 @@ export function sanitizeEntityNames<T extends { name: string; aliases?: string[]
 }
 
 // ---------------------------------------------------------------------------
-// Fuzzy name matching (mirrored from analyze/route.ts)
+// Name matching
 // ---------------------------------------------------------------------------
 
 export function levenshtein(a: string, b: string): number {

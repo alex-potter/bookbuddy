@@ -2,7 +2,7 @@
  * Accuracy test. Analyzes labelled chapters with a real model and scores the result.
  *
  *   npm run eval -- --model qwen3.5:4b
- *   GEMINI_API_KEY=... npm run eval -- --provider gemini --book wizard-of-oz
+ *   npm run eval -- --provider gemini --book wizard-of-oz # key from .env.local
  *   npm run eval -- --model qwen3.5:4b --verify           # with fact checking
  *   npm run eval -- --model qwen3.5:4b --from <file>      # fact-check saved results only
  *   npm run eval -- --rescore eval/results/<file>.json
@@ -21,7 +21,6 @@ const { values: opts } = parseArgs({
     url: { type: 'string', default: 'http://localhost:11434/v1' },
     context: { type: 'string' },
     book: { type: 'string' },
-    path: { type: 'string', default: 'server' }, // server = multi-pass route, client = browser/Android
     verify: { type: 'boolean', default: false },
     from: { type: 'string' },
     rescore: { type: 'string' },
@@ -37,36 +36,17 @@ const loadLabels = (book: string): BookLabels => JSON.parse(readFileSync(join(fi
 
 async function analyze(labels: BookLabels, index: number, text: string, previous: AnalysisResult | null, saved?: AnalysisResult): Promise<{ result: AnalysisResult; claims?: Claim[] }> {
   const chapter = { title: labels.chapters[index].title, text };
-  if (opts.path === 'client' || saved) {
-    const settings = JSON.stringify({
-      provider: opts.provider, model: opts.model, ollamaUrl: opts.url,
-      geminiKey: process.env.GEMINI_API_KEY, anthropicKey: process.env.ANTHROPIC_API_KEY,
-      openaiCompatibleUrl: opts.url, openaiCompatibleKey: process.env.OPENAI_COMPATIBLE_KEY,
-      verifyFacts: opts.verify,
-      ollamaContextLength: opts.context ? Number(opts.context) : undefined,
-    });
-    Object.assign(globalThis, { window: {}, localStorage: { getItem: () => settings } });
-    const { analyzeChapterClient, verifyFactsClient } = await import('../lib/ai-client');
-    if (saved) return verifyFactsClient(saved, previous, text);
-    return { result: await analyzeChapterClient(labels.title, labels.author, chapter, previous) };
-  }
-  const { POST } = await import('../app/api/analyze/route');
-  const { NextRequest } = await import('next/server');
-  const res = await POST(new NextRequest('http://localhost/api/analyze', {
-    method: 'POST',
-    body: JSON.stringify({
-      bookTitle: labels.title, bookAuthor: labels.author, currentChapterTitle: chapter.title,
-      ...(previous ? { newChapters: [chapter], previousResult: previous } : { chaptersRead: [chapter] }),
-      _provider: opts.provider, _model: opts.model, _ollamaUrl: opts.url, _openaiCompatibleUrl: opts.url,
-      _openaiCompatibleKey: process.env.OPENAI_COMPATIBLE_KEY,
-      _verifyFacts: opts.verify,
-      _ollamaContextLength: opts.context ? Number(opts.context) : undefined,
-    }),
-  }));
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error);
-  const { characters, locations, arcs, summary } = body;
-  return { result: { characters, locations, arcs, summary }, claims: body._claims };
+  const settings = JSON.stringify({
+    provider: opts.provider, model: opts.model, ollamaUrl: opts.url,
+    geminiKey: process.env.GEMINI_API_KEY, anthropicKey: process.env.ANTHROPIC_API_KEY,
+    openaiCompatibleUrl: opts.url, openaiCompatibleKey: process.env.OPENAI_COMPATIBLE_KEY,
+    verifyFacts: opts.verify,
+    ollamaContextLength: opts.context ? Number(opts.context) : undefined,
+  });
+  Object.assign(globalThis, { window: {}, localStorage: { getItem: () => settings } });
+  const { analyzeChapterClient, verifyFactsClient } = await import('../lib/ai-client');
+  if (saved) return verifyFactsClient(saved, previous, text);
+  return { result: await analyzeChapterClient(labels.title, labels.author, chapter, previous) };
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`.padStart(4);
@@ -98,8 +78,8 @@ async function main() {
   if (!opts.verbose) for (const k of ['warn', 'debug'] as const) console[k] = () => {};
   const log = console.log;
 
-  const run: Run = { config: { provider: opts.provider, model: opts.model ?? 'default', path: opts.path, verify: opts.verify, from: opts.from, context: opts.context ?? 'auto' }, books: {} };
-  const file = join(root, 'results', `${new Date().toISOString().slice(0, 19).replace(/:/g, '')}-${(opts.model ?? opts.provider)!.replace(/[^\w.-]/g, '_')}-${opts.path}${opts.verify || opts.from ? '-verified' : ''}-${opts.book ?? 'all'}.json`);
+  const run: Run = { config: { provider: opts.provider, model: opts.model ?? 'default', verify: opts.verify, from: opts.from, context: opts.context ?? 'auto' }, books: {} };
+  const file = join(root, 'results', `${new Date().toISOString().slice(0, 19).replace(/:/g, '')}-${(opts.model ?? opts.provider)!.replace(/[^\w.-]/g, '_')}${opts.verify || opts.from ? '-verified' : ''}-${opts.book ?? 'all'}.json`);
   if (!existsSync(join(root, 'results'))) mkdirSync(join(root, 'results'));
 
   const saved: Run | undefined = opts.from ? JSON.parse(readFileSync(opts.from, 'utf8')) : undefined;
