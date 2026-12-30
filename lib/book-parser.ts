@@ -69,8 +69,21 @@ function nameOf(file: File): { title: string; author: string } {
   return m ? { title: m[1].trim(), author: m[2].trim() } : { title: name || 'Untitled book', author: '' };
 }
 
-const fromPages = (title: string, author: string, pages: Page[], books?: Map<string, { bookIndex: number; bookTitle: string }>) =>
-  assembleBook(title.trim(), author.trim() || 'Unknown Author', pages.flatMap((p) => pageSections(p)), books && (() => books), pages);
+type BookMap = Map<string, { bookIndex: number; bookTitle: string }>;
+
+const fromPages = (title: string, author: string, pages: Page[], books: BookMap = booksInContents(pages)) =>
+  assembleBook(title.trim(), author.trim() || 'Unknown Author', pages.flatMap((p) => pageSections(p)),
+    // Chapters cut out of a page are named after it.
+    books.size ? (chapters) => new Map(chapters.flatMap((c) => { const b = books.get(c.id.split('~')[0]); return b ? [[c.id, b] as const] : []; })) : undefined, pages);
+
+/** A contents list with only a few names, each far from the next, lists the books of a collection. */
+function booksInContents(pages: Page[]): BookMap {
+  const map: BookMap = new Map();
+  const starts = pages.flatMap((p, i) => (p.toc?.length === 1 ? [{ at: i, label: p.toc[0].label }] : []));
+  if (starts.length < 2 || pages.length < 20 || pages.some((p) => (p.toc?.length ?? 0) > 1) || starts.length > pages.length / 8) return map;
+  starts.forEach((s, bookIndex) => pages.slice(s.at, starts[bookIndex + 1]?.at).forEach((p) => map.set(p.id, { bookIndex, bookTitle: s.label })));
+  return map;
+}
 
 // ─── FB2 ─────────────────────────────────────────────────────────────────────
 

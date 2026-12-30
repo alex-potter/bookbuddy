@@ -60,9 +60,22 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   if (ELSEWHERE.test(a.name) !== ELSEWHERE.test(b.name)) return false;
   if ((a.size === 'room' || b.size === 'room') && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
   // Sharing "castle" doesn't make the castle by the Trident into Castle Black, but an alias would.
-  if (!ownA.length !== !ownB.length) return namesOf(a).some((n) => namesOf(b).some((m) => key(n) === key(m)));
+  const sameName = () => namesOf(a).some((n) => namesOf(b).some((m) => key(n) === key(m)));
+  if (!ownA.length !== !ownB.length) return sameName();
+  // "Hogwarts" can be short for "Hogwarts castle", but not for the "Hogwarts Express" or the "Hogwarts grounds".
+  const [short, long] = [key(a.name).split(' '), key(b.name).split(' ')].sort((x, y) => x.length - y.length);
+  if (short.length < long.length && short.every((w) => long.includes(w)) && !long.every((w) => short.includes(w) || KIND_WORD.test(w))) return sameName();
   return similarNames(a, b);
 }
+
+/** Words that say what kind of place it is, and are often left out: "the Prancing Pony" is the "Prancing Pony inn". */
+const KIND_WORD = /^(of|the|castle|city|town|village|inn|tavern|pub|house|station|ship|island|isle|mountains?|mount|river|lake|forest|woods?|planet|moon|world|kingdom|land|lands|school|manor|keep|fortress|fort|palace|abbey|hotel|farm|valley|vale|desert|hills?|system|empire|country|realm)$/;
+
+/** Words for a part of a building or ship. "Hall" and "chamber" need no owner to be a place someone can be in. */
+const ROOM_WORD = /\b(rooms?|halls?|hallways?|corridors?|passage(?:way)?s?|dungeons?|cellars?|basement|attic|kitchens?|library|wing|office|study|bathrooms?|toilets?|staircase|stairs|stairwell|classrooms?|chambers?|bar|cells?|decks?|bridge|cockpit|hold|galley|infirmary|bay|balcony|gallery|vault|crypt|chapel|tower|courtyard|yard|stables?|garden|greenhouses?|laboratory|lab|dormitory|dormitories|common room|gym|pantry|parlou?r|lounge|foyer|lobby)\b/i;
+
+/** Places without rooms of their own. A corridor mentioned after a scene on the field is in the building next to it. */
+const OUTDOORS = /\b(fields?|pitch|grounds?|lawns?|gardens?|forest|woods?|lake|river|shore|beach|desert|plains?|hills?|mountains?|street|road|path|square|courtyard|bridge)\b/i;
 
 /** A region this many words from any mention of its parent wasn't placed there by the text. */
 const NEARBY = 100;
@@ -261,20 +274,45 @@ export function isRealPlace(loc: string | undefined): loc is string {
 const VAGUE = /^(with|in|on|at|inside|aboard|under|among|somewhere|between)\b/i;
 
 /**
- * Places where people end up but that the model left off its list, as it often does
- * with someone's house. Once listed, a later chapter can say what they are inside.
+ * Places where people are but that the model left off its list, as it often does with
+ * someone's house or the rooms of a castle. Once listed, a later chapter can say more.
  */
-export function addWhereabouts(places: LocationInfo[], known: LocationInfo[], people: Character[], text: string): LocationInfo[] {
+export function addWhereabouts(places: LocationInfo[], known: LocationInfo[], people: Character[], text: string): { places: LocationInfo[]; people: Character[] } {
   const result = [...places];
   const inText = capitalizedWords(text);
-  for (const c of people) {
-    const all = [...result, ...known];
-    const at = linkCharacters([c], all)[0].currentLocation?.trim();
-    if (!isRealPlace(at) || findPlace(all, at) || VAGUE.test(at) || ELSEWHERE.test(at) || /[,;(]/.test(at) || at.split(/\s+/).length > 5) continue;
-    const parts = nameParts(at);
-    if (parts.length && parts.every((w) => inText.has(w))) result.push({ name: at, description: '' });
-  }
-  return result;
+  const plainText = ` ${key(text).replace(/[^\p{L}\p{N}']+/gu, ' ')} `;
+  const says = (name: string) => plainText.includes(` ${key(name).replace(/[^\p{L}\p{N}']+/gu, ' ').trim()} `);
+  /** The listed place a name stands for, or nothing. */
+  const listed = (name: string | undefined) => { const all = [...result, ...known]; return findPlace(all, linkCharacters([{ currentLocation: name } as Character], all)[0].currentLocation); };
+  const isUsable = (at: string | undefined): at is string => isRealPlace(at) && !VAGUE.test(at) && !ELSEWHERE.test(at) && !/[,;(]/.test(at) && at.split(/\s+/).length <= 5;
+
+  const moved = people.map((c) => {
+    const renamed = new Map<string, string>();
+    // The building they were last known to be in, for the rooms that follow.
+    let around: LocationInfo | undefined;
+    for (const at of [...(c.stops ?? []), c.currentLocation].map((s) => s?.trim())) {
+      const place = listed(at);
+      // "The dungeons" are those of the castle they are in, not of another one.
+      const isElsewhere = place?.size === 'room' && !!at && !nameParts(at).length && !!around && !!place.parentLocation && key(place.parentLocation) !== key(around.name)
+        && !placesAround(place, [...result, ...known]).includes(around);
+      if (place && !isElsewhere) { if (place.size !== 'room') around = place; continue; }
+      if (!isUsable(at)) continue;
+      const parts = nameParts(at);
+      if (parts.length ? parts.every((w) => inText.has(w)) : ROOM_WORD.test(at) && says(at) && around) {
+        // A room without a name of its own is only a place as part of its building.
+        let building = around;
+        for (const seen = new Set<LocationInfo>(); building && OUTDOORS.test(`${building.name} ${building.kind ?? ''}`) && !seen.has(building);) { seen.add(building); building = findPlace([...result, ...known], building.parentLocation); }
+        const isRoom = ROOM_WORD.test(at) && !!building && ['site', 'settlement'].includes(building.size ?? '');
+        if (!parts.length && !isRoom) continue;
+        const plain = at.replace(/^the /i, '');
+        const name = parts.length ? at : `${building!.name.replace(/^the /i, '')} ${plain}`;
+        if (!parts.length) renamed.set(key(at), name);
+        if (!findPlace(result, name)) result.push({ name, description: '', ...(!parts.length && { aliases: [plain] }), ...(isRoom && { size: 'room' as const, parentLocation: building!.name }) });
+      }
+    }
+    return renamed.size ? renameWhereabouts(c, (at) => renamed.get(key(at)) ?? at) : c;
+  });
+  return { places: result, people: moved };
 }
 
 /**

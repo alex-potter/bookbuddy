@@ -63,6 +63,9 @@ export function splitFile(html: string, toc: TocEntry[] = []): Piece[] {
   return [{ html: before, continues: true }, ...pieces];
 }
 
+/** Who said the quote above a chapter: "—from 'Manual of Muad'Dib'", or the tail of it, with a quote mark that was never opened. */
+export const isAttribution = (t: string) => /^\s*[—–―-]+\s*\p{L}/u.test(t) || /^\s*from\s+[“"‘]/i.test(t) || (/[”]\s*$/.test(t) && !/[“"]/.test(t));
+
 /**
  * A chapter heading set as plain paragraphs, often with the number on its own line:
  * "CHAPTER / 1 / To Keep the Bargain" gives "Chapter 1: To Keep the Bargain".
@@ -70,7 +73,7 @@ export function splitFile(html: string, toc: TocEntry[] = []): Piece[] {
 export function openingTitle(html: string): string | undefined {
   const body = html.replace(/^[\s\S]*?<body[^>]*>/i, '').slice(0, 6000);
   const blocks = body.split(/<\/(?:p|div|h[1-6]|blockquote|li)>/i).map((b) => plain(b.replace(/<br\b[^>]*>/gi, ' '))).filter(Boolean).slice(0, 5);
-  const isTitle = (t: string | undefined) => !!t && t.length <= 80 && !/[.!?,;:]["”’']?$/.test(t);
+  const isTitle = (t: string | undefined) => !!t && t.length <= 80 && !isAttribution(t) && !/[.!?,;:]["”’']?$/.test(t);
   let [first, second, third] = blocks;
   if (/^chapter$/i.test(first ?? '') && BARE_NUMBER.test(second ?? '')) [first, second, third] = [`${first} ${second}`, blocks[2], blocks[3]];
   // Two short lines in a row are a poem at the head of the chapter.
@@ -154,6 +157,8 @@ export function tidySections(sections: Section[]): Section[] {
   const lastNamed = sections.reduce((last, s, i) => (s.title ? i : last), -1);
   const mostlyNamed = sections.length - unnamed.length > unnamed.length;
   const lengths = unnamed.map((s) => countWords(s.text)).sort((a, b) => a - b);
+  // Page after page as long as a chapter: this book just doesn't name them.
+  const areChapters = unnamed.length >= 10 && lengths[lengths.length >> 1] >= 1500;
   const areScraps = unnamed.length >= 20 && lengths[lengths.length >> 1] < PAGE;
 
   // Some converters name every file in the book this way, which says nothing about chapters.
@@ -168,7 +173,7 @@ export function tidySections(sections: Section[]): Section[] {
       s.continues
       || (fits(last, s, HUGE) && splitFrom(s) !== undefined && splitFrom(s) === splitFrom(last))
       // In a book that names its chapters, an unnamed file carries on the chapter before it.
-      || (mostlyNamed && last.title && !ASIDE.test(last.title) && i < lastNamed && fits(last, s, HUGE))
+      || (mostlyNamed && !(areChapters && countWords(s.text) >= PAGE) && last.title && !ASIDE.test(last.title) && i < lastNamed && fits(last, s, HUGE))
       || (areScraps && countWords(last.text) < PACK && fits(last, s)));
     if (belongs) joined[joined.length - 1] = join(last, s);
     else joined.push(s);

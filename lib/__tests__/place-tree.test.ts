@@ -81,7 +81,7 @@ describe('rooms and parents', () => {
 describe('addWhereabouts', () => {
   const text = 'They rode from Pentos to Drogo’s manse. The Khal laughed. With that, Ned went down to the crypt.';
   const added = (at: string, listed: LocationInfo[] = [], known: LocationInfo[] = []) =>
-    addWhereabouts(listed, known, [person('Dany', at), person('Drogo', at)], text).slice(listed.length).map((p) => p.name);
+    addWhereabouts(listed, known, [person('Dany', at), person('Drogo', at)], text).places.slice(listed.length).map((p) => p.name);
 
   it('lists the place where someone is when the model forgot to', () => {
     expect(added("Khal Drogo's manse")).toEqual(["Khal Drogo's manse"]);
@@ -92,6 +92,45 @@ describe('addWhereabouts', () => {
   it('leaves out anything vague, unnamed or not in the text', () => {
     for (const at of ['crypt', 'Winterfell', 'With Ned', 'road to Pentos', 'Unknown', '']) expect(added(at)).toEqual([]);
   });
+});
+
+describe('rooms people pass through', () => {
+  const text = 'They ate in the Great Hall, then went down to the dungeons. Later the library was closed.';
+  const castle = place('Hogwarts castle', 'site');
+  const go = (stops: string[], known: LocationInfo[] = [castle]) => {
+    const { places, people } = addWhereabouts([], known, [{ ...person('Harry', stops[stops.length - 1]), stops }], text);
+    return { places: places.map((p) => `${p.name} < ${p.parentLocation ?? '-'}`), stops: people[0].stops };
+  };
+
+  it('keeps them, inside the building they are in', () => {
+    expect(go(['Hogwarts castle', 'Great Hall', 'dungeons', 'Hogwarts castle'])).toEqual({
+      places: ['Great Hall < Hogwarts castle', 'Hogwarts castle dungeons < Hogwarts castle'],
+      stops: ['Hogwarts castle', 'Great Hall', 'Hogwarts castle dungeons', 'Hogwarts castle'],
+    });
+  });
+
+  it('needs a room to be in the text, and an unnamed one to have a building', () => {
+    expect(go(['Hogwarts castle', 'kitchens']).places).toEqual([]);
+    expect(go(['dungeons', 'library']).places).toEqual([]);
+  });
+
+  it('puts a room after a scene outdoors in the building next to it', () => {
+    const field = place('Quidditch field', 'site', 'Hogwarts castle');
+    expect(go(['Quidditch field', 'dungeons'], [castle, field]).places).toEqual(['Hogwarts castle dungeons < Hogwarts castle']);
+    expect(go(['Quidditch field', 'dungeons'], [place('Quidditch field', 'site')]).places).toEqual([]);
+  });
+
+  it('tells apart the same room in two buildings', () => {
+    const manor = place('Malfoy Manor', 'site'), dungeons = place('Hogwarts castle dungeons', 'room', 'Hogwarts castle', { aliases: ['dungeons'] });
+    expect(go(['Malfoy Manor', 'dungeons'], [castle, manor, dungeons]).stops).toEqual(['Malfoy Manor', 'Malfoy Manor dungeons']);
+    expect(go(['Hogwarts castle', 'dungeons'], [castle, manor, dungeons]).places).toEqual([]);
+  });
+});
+
+it('does not take a train or the grounds for the castle that shares their name', () => {
+  expect(chapters([place('Hogwarts Express', 'site')], [place('Hogwarts')])).toEqual(['Hogwarts Express', 'Hogwarts']);
+  expect(chapters([place('Hogwarts')], [place('Hogwarts castle', 'site')])).toEqual(['Hogwarts castle']);
+  expect(chapters([place('Prancing Pony')], [place('The Prancing Pony inn', 'site')])).toHaveLength(1);
 });
 
 describe('checkPlaces with an unnamed parent', () => {

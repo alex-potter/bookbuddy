@@ -5,7 +5,7 @@
  */
 
 import { longestRun, readHeading } from './chapter-check';
-import { countWords, openingTitle, type Section } from './epub-sections';
+import { countWords, isAttribution, openingTitle, type Section } from './epub-sections';
 
 export interface SourcePage { id: string; html: string; href: string }
 
@@ -28,7 +28,7 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&(?:nbsp|#
 
 /** Short, and not a sentence: a heading, or a line of verse. */
 const isTitle = (t: string) => t.length > 0 && t.length <= 90 && /[\p{L}\p{N}]/u.test(t) && t.split(' ').length <= 14
-  && (!/[.!?,;:]["”’')]*$/.test(t) || !!readHeading(t)) && !/^[“"‘\p{Ll}]/u.test(t) && !/\.{4}|(?:\. ){3}/.test(t);
+  && !isAttribution(t) && (!/[.!?,;:]["”’')]*$/.test(t) || !!readHeading(t)) && !/^[“"‘\p{Ll}]/u.test(t) && !/\.{4}|(?:\. ){3}/.test(t);
 
 function blocksOf(pages: SourcePage[]): { blocks: Block[]; words: number } {
   const blocks: Block[] = [];

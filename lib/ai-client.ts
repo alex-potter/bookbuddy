@@ -432,7 +432,8 @@ function groundInText(delta: ChapterDelta, title: string, text: string, before: 
   const people = separateUnproven(validateCharactersAgainstText(sanitizeEntityNames(delta.updatedCharacters), text).validated, before.characters, text)
     .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
-  return { ...delta, updatedCharacters, updatedLocations: addWhereabouts(addParents(places, known), known, updatedCharacters, text) };
+  const found = addWhereabouts(addParents(places, known), known, updatedCharacters, text);
+  return { ...delta, updatedCharacters: found.people, updatedLocations: found.places };
 }
 
 /** The first words of a passage, used to find it in the chapter again. */

@@ -1,7 +1,7 @@
 import type { EbookChapter, ParsedEbook } from '@/types';
 import { checkChapters, type Doubt } from './chapter-check';
 import { chapterCandidates, type SourcePage } from './find-chapters';
-import { countWords, cutOverlong, headingsIn, openingTitle, splitFile, tidySections, withName, type Section, type TocEntry } from './epub-sections';
+import { countWords, cutOverlong, headingsIn, isAttribution, openingTitle, splitFile, tidySections, withName, type Section, type TocEntry } from './epub-sections';
 
 // Runs entirely in the browser using JSZip
 export async function parseEpub(file: File): Promise<ParsedEbook> {
@@ -108,7 +108,7 @@ export function pageSections({ id, html, href, toc = [] }: Page, opens = false):
     const heading = piece.html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1];
     return [{
       id: i === 0 ? id : `${id}~${i + 1}`,
-      title: piece.continues ? undefined : label || (heading && extractText(heading).replace(/\s+/g, ' ').trim()) || openingTitle(piece.html) || notProse(extractExtendedHeading(piece.html)) || undefined,
+      title: piece.continues ? undefined : [label, heading && extractText(heading).replace(/\s+/g, ' ').trim(), openingTitle(piece.html), notProse(extractExtendedHeading(piece.html))].find((t) => t && !isAttribution(t)) || undefined,
       text,
       href,
       head: piece.html.slice(0, 1024),

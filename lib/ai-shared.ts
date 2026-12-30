@@ -40,6 +40,7 @@ Your output must be valid JSON and nothing else.`;
 
 const PLACE_RULES = `PLACE RULES:
 - List each place where someone is or stops on the way, and the bigger places the text says it is in. Skip places only mentioned in passing.
+- In a big building, ship or grounds, every room or spot where a scene happens is a place of its own, inside it: "Great Hall", "kitchens", "north tower", "boathouse". Don't leave people at the building when the text says which room. Furniture, such as a table, isn't a place.
 - "name": the proper name alone. If it has none, start with its owner or building: "Anna's cottage", "Red Lion kitchen". Never just "kitchen".
 - "size": cosmos (galaxy, solar system), world (planet, moon, separate realm), region (country, island, sea, forest), settlement (city, village), district (neighborhood, street), site (building, ship, cave, field), room (room, deck, cell).
 - "parentLocation": a room is in its building, a building in its street or town, a town in its country. Only if the text says so, even for real places.
