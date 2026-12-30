@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accept } from '@/lib/file-types';
-import { parseEpub } from '@/lib/epub-parser';
+import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
+import { withoutBookText } from '@/lib/share-book';
 import type { AnalysisResult, BookBuddyExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import ChapterSelector from '@/components/ChapterSelector';
@@ -430,7 +431,7 @@ export default function Home() {
         books: liveParsed.books,
       }};
     }
-    const payload: BookBuddyExport = {
+    const payload: BookBuddyExport = withoutBookText({
       version: 3,
       title,
       author,
@@ -438,7 +439,7 @@ export default function Home() {
       bookMeta: state.bookMeta!,
       snapshots: state.snapshots,
       result: state.result,
-    };
+    });
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -969,7 +970,7 @@ export default function Home() {
         if (!stored?.bookMeta) throw new Error('No book metadata — open the book first');
 
         const entries = await loadChapters(title, author);
-        if (!entries?.length) throw new Error('EPUB text not available — re-upload the file');
+        if (!entries?.length) throw new Error('The book’s text isn’t here. Open its file again.');
         const textMap = new Map(entries.map(({ id: cid, text }) => [cid, text]));
 
         const chapters = stored.bookMeta.chapters.map((ch) => ({ ...ch, text: textMap.get(ch.id) ?? '' }));
@@ -1167,7 +1168,7 @@ export default function Home() {
       setNeedsSetup(false);
     }
 
-    // Show book structure editor for EPUBs with unconfirmed structure
+    // Show book structure editor for books with unconfirmed structure
     if (stateToSave.container.books.some((b) => !b.confirmed)) {
       setBookStructureMode('setup');
       setShowBookStructureEditor(true);
@@ -1266,7 +1267,7 @@ export default function Home() {
     storedRef.current = null;
     seriesBaseRef.current = null;
     try {
-      const parsed = await parseEpub(file);
+      const parsed = await parseBook(file);
       const ownStored = await loadBookState(parsed.title, parsed.author);
       if (ownStored) {
         activateBook(parsed, ownStored);
@@ -1284,7 +1285,7 @@ export default function Home() {
         activateBook(parsed, null);
       }
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Failed to parse EPUB.');
+      setParseError(err instanceof Error ? err.message : 'That book couldn’t be read.');
     } finally {
       setParsing(false);
     }
@@ -1322,13 +1323,13 @@ export default function Home() {
     if (!book || !stored) return;
     setAnalyzeError(null);
     try {
-      const parsed = await parseEpub(file);
+      const parsed = await parseBook(file);
       if (!isSameBook(book.chapters, parsed.chapters)) {
-        throw new Error(`That EPUB doesn’t match “${book.title}”. It needs to be the same edition, with the same chapters.`);
+        throw new Error(`That file doesn’t match “${book.title}”. It needs to be the same edition, with the same chapters.`);
       }
       activateBook({ ...parsed, title: book.title, author: book.author }, stored);
     } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'That EPUB couldn’t be read.');
+      setAnalyzeError(err instanceof Error ? err.message : 'That book couldn’t be read.');
     }
   }
 
@@ -2034,7 +2035,7 @@ export default function Home() {
               onClick={() => (isMetaOnly ? epubInputRef.current?.click() : needsSetup ? setShowWorkshop(true) : handleAnalyze())}
               className="min-h-12 w-full max-w-xs rounded-lg bg-rust text-sm font-semibold text-white"
             >
-              {isMetaOnly ? 'Add the EPUB to analyze' : needsSetup ? 'Set up this book' : startBook ? `Read all ${upToHere.length} chapters` : 'Analyze up to here'}
+              {isMetaOnly ? 'Add the book’s file to analyze' : needsSetup ? 'Set up this book' : startBook ? `Read all ${upToHere.length} chapters` : 'Analyze up to here'}
             </button>
             {!isMetaOnly && !needsSetup && startBook && (
               <button
@@ -2147,7 +2148,7 @@ export default function Home() {
       </div>
 
       <input
-        ref={epubInputRef} type="file" accept={accept('.epub')} className="hidden" aria-label="Add the EPUB"
+        ref={epubInputRef} type="file" accept={accept(BOOK_TYPES)} className="hidden" aria-label="Add the book’s file"
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addText(file); }}
       />
 

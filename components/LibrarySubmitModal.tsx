@@ -3,7 +3,8 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
-import type { BookBuddyExport, StoredBookState } from '@/types';
+import { withoutBookText } from '@/lib/share-book';
+import type { StoredBookState } from '@/types';
 
 interface Props {
   title: string;
@@ -43,7 +44,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
   async function handleSubmit() {
     const state = await loadBookState(title, author);
     if (!state) return;
-    const payload: BookBuddyExport = {
+    const payload = withoutBookText({
       version: 3,
       title,
       author,
@@ -51,7 +52,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
       bookMeta: state.bookMeta!,
       snapshots: state.snapshots,
       result: state.result,
-    };
+    });
 
     // Create .zip containing the .bookbuddy file
     const JSZip = (await import('jszip')).default;
@@ -131,7 +132,7 @@ or click **Attach files** below.
               </div>
             )}
 
-            <p className="text-xs text-ink-soft">Only analysis data is shared — no EPUB text or personal data.</p>
+            <p className="text-xs text-ink-soft">Only analysis data is shared — none of the book’s text and no personal data.</p>
 
             <button
               onClick={handleSubmit}

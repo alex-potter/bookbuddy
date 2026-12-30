@@ -17,10 +17,9 @@ export async function fetchBook(url: string, get: typeof fetch = fetch): Promise
   } catch {
     throw new Error("BookBuddy couldn't read that file. Try saving it to your phone first, then open it from there.");
   }
-  // EPUBs are zip files, which start with "PK". Other apps don't always label files correctly.
-  const [a, b] = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
-  if (a !== 0x50 || b !== 0x4b) throw new Error("That file isn't an EPUB.");
-  return new File([bytes], 'book.epub', { type: 'application/epub+zip' });
+  if (!bytes.byteLength) throw new Error('That file is empty.');
+  // The address says nothing about the format, so the parser works it out from the contents.
+  return new File([bytes], 'book');
 }
 
 /** Call `onOpen` with each address the app is asked to open. Does nothing outside Android. Returns a cleanup function. */

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { BOOK_TYPES } from '@/lib/book-parser';
 import { accept } from '@/lib/file-types';
 import BookBuddyIcon from './BookBuddyIcon';
 
@@ -17,7 +18,7 @@ export default function UploadZone({ onFile, parsing }: Props) {
       e.preventDefault();
       setDragging(false);
       const file = e.dataTransfer.files[0];
-      if (file?.name.endsWith('.epub')) onFile(file);
+      if (file) onFile(file);
     },
     [onFile],
   );
@@ -38,7 +39,7 @@ export default function UploadZone({ onFile, parsing }: Props) {
       </div>
 
       <label
-        htmlFor="epub-upload"
+        htmlFor="book-upload"
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
@@ -55,19 +56,19 @@ export default function UploadZone({ onFile, parsing }: Props) {
         {parsing ? (
           <>
             <div className="w-8 h-8 border-2 border-rust border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-ink-soft text-sm font-medium">Parsing EPUB…</p>
+            <p className="text-ink-soft text-sm font-medium">Opening your book…</p>
           </>
         ) : (
           <>
             <BookBuddyIcon className="w-12 h-12 mb-3 text-[color:var(--rust)]" />
-            <p className="text-ink font-semibold text-center px-4">Tap to open EPUB</p>
-            <p className="text-ink-soft text-sm mt-1 hidden sm:block">or drop a file here</p>
+            <p className="text-ink font-semibold text-center px-4">Tap to open a book</p>
+            <p className="text-ink-soft text-sm mt-1 text-center px-4">EPUB, Kindle, FB2, HTML or text</p>
           </>
         )}
         <input
-          id="epub-upload"
+          id="book-upload"
           type="file"
-          accept={accept('.epub,.bookbuddy,.etbook')}
+          accept={accept(`${BOOK_TYPES},.bookbuddy,.etbook`)}
           className="sr-only"
           onChange={handleChange}
           disabled={parsing}

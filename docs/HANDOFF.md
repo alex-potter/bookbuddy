@@ -4,7 +4,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 ## Where things are
 
-- `main` has everything up to the morning of 2026-12-30 and publishes the public site. `feat/character-map` is ahead of it with the fixes below, not merged.
+- Everything is on `main`, which publishes the public site. `feat/character-map` is at the same commit.
 - Goal, in the user's words: accurate tracking of locations and events for characters in complex stories (Lord of the Rings, The Expanse, Malazan, Wheel of Time, Game of Thrones), free, for people who fall asleep, forget, and have kids.
 - Touch and portrait only. No map images. No users yet, so old saved books don't matter.
 - `CLAUDE.md` explains how each part works. `/map-preview` on the dev server shows the map with an invented story.
@@ -25,10 +25,8 @@ Fixed on 2026-12-30 after those readings: chapters named only in capitals, the m
 
 ## Next
 
-1. **Merge into `main`** when the user agrees. It publishes the site.
-2. **On the phone.** The Galaxy has the build from 07:15 on 2026-12-30, without the fixes above. Its Downloads folder has three readings (Lord of the Rings, Malazan, The Expanse) as `.bookbuddy` files, to open with "Open a book"; ask the user what they thought of them. Check that Back closes sheets in the Android app, that the screen stays on while analyzing, and how smooth the map is with a long book.
-3. **FB2 files.** The user's Game of Thrones is an `.fb2`, which the app can't open. It was converted to EPUB for testing. Ask whether to support it.
-4. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
+1. **On the phone.** The Galaxy has the build from 07:15 on 2026-12-30, without the fixes above. Its Downloads folder has three readings (Lord of the Rings, Malazan, The Expanse) as `.bookbuddy` files, to open with "Open a book"; ask the user what they thought of them. Check that Back closes sheets in the Android app, that the screen stays on while analyzing, and how smooth the map is with a long book.
+2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
 
 ## Known mistakes
 

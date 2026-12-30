@@ -539,7 +539,7 @@ export default function ChapterSelector({
       ) : (
         <button
           onClick={onAnalyze} disabled={busy}
-          title={metaOnly ? 'Re-upload EPUB to analyze' : undefined}
+          title={metaOnly ? 'Add the book’s file to analyze' : undefined}
           className={`w-full min-h-12 rounded-lg text-sm font-semibold transition-colors ${
             busy ? 'bg-paper-dark text-ink-dim cursor-not-allowed' : 'bg-rust text-white hover:bg-rust/90'
           }`}
@@ -548,7 +548,7 @@ export default function ChapterSelector({
         </button>
       )}
       {metaOnly && (
-        <p className="mt-1.5 text-xs text-center text-ink-dim">Re-upload EPUB to analyze</p>
+        <p className="mt-1.5 text-xs text-center text-ink-dim">Add the book’s file to analyze</p>
       )}
       {!busy && !metaOnly && lastAnalyzedIndex !== null && lastAnalyzedIndex >= 0 && lastAnalyzedIndex < currentIndex && (
         <p className="mt-1.5 text-xs text-center text-ink-dim">From “{shortTitle(chapters[lastAnalyzedIndex + 1]?.title ?? '')}”, one chapter at a time</p>

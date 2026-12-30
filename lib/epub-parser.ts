@@ -79,28 +79,43 @@ async function readEpub(file: File): Promise<ParsedEbook> {
     if (!html) continue;
 
     const path = pathFrom(opfPath, href);
-    const count = sections.length;
-    const entries = entriesFor(path) ?? [];
-    splitFile(html, entries).forEach((piece, i, pieces) => {
-      const text = extractText(piece.html).trim();
-      if (text.length < 100) return; // skip nav/toc/empty files
-      // The table of contents is the most reliable name, then a heading.
-      const label = pieces.length > 1 ? piece.title : entries.filter((e) => !isGenericTitle(e.label)).pop()?.label;
-      const heading = piece.html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1];
-      sections.push({
-        id: i === 0 ? itemId : `${itemId}~${i + 1}`,
-        title: piece.continues ? undefined : label || (heading && extractText(heading).trim()) || openingTitle(piece.html) || notProse(extractExtendedHeading(piece.html)) || undefined,
-        text,
-        href: candidates[0],
-        head: piece.html.slice(0, 1024),
-        continues: piece.continues,
-        opens: i === 0 && blank.some((b) => entriesFor(b)?.length),
-      });
-    });
-    if (sections.length === count) blank.push(path);
+    const found = pageSections({ id: itemId, html, href: candidates[0], toc: entriesFor(path) }, blank.some((b) => entriesFor(b)?.length));
+    sections.push(...found);
+    if (!found.length) blank.push(path);
     else { for (const b of blank) after.set(b, path); blank = []; }
   }
 
+  // 5. Detect omnibus structure (NCX hierarchy or title patterns)
+  return assembleBook(title, author, sections, (chapters) => detectOmnibusStructure(zip, opfDir, opfXml, chapters, after));
+}
+
+/** One file of a book, or one part of it in formats that keep everything in a single file. */
+export interface Page { id: string; html: string; href: string; toc?: TocEntry[] }
+type Chapter = EbookChapter & { _href: string; _htmlHead?: string };
+type BookMap = Map<string, { bookIndex: number; bookTitle: string }>;
+
+/** The chapters, or pieces of one, in a page. None if it has no text worth keeping. */
+export function pageSections({ id, html, href, toc = [] }: Page, opens = false): Section[] {
+  return splitFile(html, toc).flatMap((piece, i, pieces) => {
+    const text = extractText(piece.html).trim();
+    if (text.length < 100) return []; // skip nav/toc/empty files
+    // The table of contents is the most reliable name, then a heading.
+    const label = pieces.length > 1 ? piece.title : toc.filter((e) => !isGenericTitle(e.label)).pop()?.label;
+    const heading = piece.html.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1];
+    return [{
+      id: i === 0 ? id : `${id}~${i + 1}`,
+      title: piece.continues ? undefined : label || (heading && extractText(heading).replace(/\s+/g, ' ').trim()) || openingTitle(piece.html) || notProse(extractExtendedHeading(piece.html)) || undefined,
+      text,
+      href,
+      head: piece.html.slice(0, 1024),
+      continues: piece.continues,
+      opens: i === 0 && opens,
+    }];
+  });
+}
+
+/** Tidy the sections into chapters and sort them into books. Every format ends here. */
+export async function assembleBook(title: string, author: string, sections: Section[], findBooks: (chapters: Chapter[]) => BookMap | Promise<BookMap> = titlePatternDetection): Promise<ParsedEbook> {
   const chapters = tidySections(sections).map((s, order) => {
     // Not "Part N", which looks like the start of a new book.
     const title = s.title ? withName(s.title, s.text) : `Section ${order + 1}`;
@@ -114,11 +129,10 @@ async function readEpub(file: File): Promise<ParsedEbook> {
   });
 
   if (chapters.length === 0) {
-    throw new Error('Could not extract any chapters from this EPUB. The file may be DRM-protected or use an unsupported format.');
+    throw new Error('No chapters could be found in this book. It may be copy-protected, or have pictures instead of text.');
   }
 
-  // 5. Detect omnibus structure (NCX hierarchy or title patterns)
-  const bookMap = await detectOmnibusStructure(zip, opfDir, opfXml, chapters, after);
+  const bookMap = await findBooks(chapters);
   const books: string[] = [];
   if (bookMap.size > 0) {
     for (const ch of chapters) {
@@ -462,6 +476,25 @@ function titlePatternDetection(
   return result;
 }
 
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", mdash: '—', ndash: '–', hellip: '…', copy: '©', reg: '®', trade: '™',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', shy: '', deg: '°', middot: '·',
+  aelig: 'æ', AElig: 'Æ', oelig: 'œ', OElig: 'Œ', oslash: 'ø', Oslash: 'Ø', szlig: 'ß', eth: 'ð', thorn: 'þ',
+};
+const ACCENTS: Record<string, string> = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308', ring: '\u030a', cedil: '\u0327', caron: '\u030c' };
+
+function decodeEntity(whole: string, name: string): string {
+  if (name[0] === '#') {
+    const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    if (code === 160) return ' ';
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  }
+  if (Object.hasOwn(ENTITIES, name)) return ENTITIES[name];
+  // "eacute" is an e with an accent.
+  const accent = ACCENTS[name.slice(1)];
+  return accent ? (name[0] + accent).normalize('NFC') : whole;
+}
+
 export function extractText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -470,15 +503,7 @@ export function extractText(html: string): string {
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/div>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#x27;/g, "'")
-    .replace(/&mdash;/g, '—')
-    .replace(/&ndash;/g, '–')
+    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, decodeEntity)
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

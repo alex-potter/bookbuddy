@@ -19,10 +19,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('fetchBook', () => {
-  it('reads an EPUB, and explains files it cannot use', async () => {
-    expect((await fetchBook('content://x/1', reply('PK\u0003\u0004data'))).name).toBe('book.epub');
-    await expect(fetchBook('content://x/1', reply('%PDF-1.7'))).rejects.toThrow("isn't an EPUB");
-    await expect(fetchBook('content://x/1', reply(''))).rejects.toThrow("isn't an EPUB");
+  it('reads a book in any format, and explains files it cannot get', async () => {
+    expect((await fetchBook('content://x/1', reply('PK\u0003\u0004data'))).size).toBe(8);
+    await expect(fetchBook('content://x/1', reply(''))).rejects.toThrow('empty');
     await expect(fetchBook('content://x/1', reply('', 404))).rejects.toThrow("couldn't read");
   });
 });

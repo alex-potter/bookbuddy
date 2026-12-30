@@ -29,9 +29,9 @@ BookBuddy is a Next.js 16 App Router application that tracks characters, locatio
 
 ### Data flow
 
-EPUBs are parsed entirely client-side (JSZip). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel.
+Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (`lib/mobi.ts`), FB2, HTML and text by looking at the contents, not the file name, and every format becomes pages that go through the same chapter rules (`pageSections`, `assembleBook` in `lib/epub-parser.ts`). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel.
 
-On Android, an EPUB can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
+On Android, a book can also be opened from another app or shared to BookBuddy (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
 
 ### Snapshot system
 
@@ -78,6 +78,10 @@ A character's `stops` are the places they were in during that chapter, in order,
 ### Character map
 
 The default tab (`components/map/CharacterMap.tsx`). `lib/place-layout.ts` turns snapshots into boxes inside boxes (a treemap shaped to the screen) plus who is where in each chapter. Positions are computed once for all the chapters the reader may see, so places don't jump while scrubbing; never pass it later chapters. Something that `moves` gets one box per position. It opens on the place where most of the chapter's people are (`gatheringPlace`), and minor characters leave the map a few chapters after they were last seen. Layout must stay fast for hundreds of chapters and people, so look things up with `indexOf`, not `find`. `useMapCamera.ts` has the gestures and animation loop. The reader can limit it to a group (`followed` in the stored state), which rebuilds the layout from just those people. There are no imported map images. `/map-preview` shows it with an invented story (`lib/sample-story.ts`), no key or book needed.
+
+### Shared library
+
+`books/` on `main` is the public library, which the app lists through GitHub. Shared files hold none of the book's text: every export goes through `withoutBookText` (`lib/share-book.ts`), so add any new field that quotes the book there. Only finished books belong in it.
 
 ### Recap
 
