@@ -324,3 +324,13 @@ describe('ships that leave', () => {
     expect(ports(at('Ganymede tunnels'))).toEqual(['Ganymede', 'Tycho Station']);
   });
 });
+
+describe('names of rooms', () => {
+  it('does not say a word twice when a room takes its building’s name', () => {
+    const named = (room: string, owner: string) => nameRooms([place(room, 'room', owner)]).places[0].name;
+    expect(named('hotel lobby', 'Las Vegas hotel')).toBe('Las Vegas hotel lobby');
+    expect(named('convention center seminar room', 'The Vortex SF convention')).toBe('Vortex SF convention center seminar room');
+    expect(named('hotel', 'Las Vegas hotel')).toBe('hotel');
+    expect(named('lobby', 'Las Vegas hotel')).toBe('Las Vegas hotel lobby');
+  });
+});

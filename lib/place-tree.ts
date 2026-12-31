@@ -203,6 +203,14 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   }));
 }
 
+/** "Las Vegas hotel" and "hotel lobby" make "Las Vegas hotel lobby", without saying "hotel" twice. */
+function joinNames(owner: string, room: string): string {
+  const theirs = owner.split(/\s+/), words = room.split(/\s+/);
+  let n = Math.min(theirs.length, words.length - 1);
+  while (n > 0 && key(theirs.slice(-n).join(' ')) !== key(words.slice(0, n).join(' '))) n--;
+  return [...theirs, ...words.slice(n)].join(' ');
+}
+
 /**
  * Many ships have a bridge, and many castles a great hall. A room without a name of
  * its own takes its building's: "Donnager bridge". Returns the new name for each old
@@ -215,8 +223,8 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
     const owner = p.parentLocation?.replace(/^the /i, '');
     if (p.size !== 'room' || !isRealPlace(owner) || nameParts(p.name).length || !nameParts(owner).length) return p;
     const plain = p.name.replace(/^the /i, '');
-    if (key(plain).includes(key(owner))) return p;
-    const name = `${owner} ${plain}`;
+    if (key(plain).includes(key(owner)) || key(owner).endsWith(` ${key(plain)}`)) return p;
+    const name = joinNames(owner, plain);
     if (renamed.has(key(p.name)) && renamed.get(key(p.name)) !== name) shared.add(key(p.name));
     renamed.set(key(p.name), name);
     return { ...p, name, aliases: [...new Set([...(p.aliases ?? []), plain])] };
