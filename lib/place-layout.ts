@@ -7,7 +7,7 @@
  */
 
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { isRealPlace, nameInside, placeKey } from './place-tree';
+import { isRealPlace, placeKey, placeLabel } from './place-tree';
 
 export interface MapNode {
   id: string;
@@ -22,6 +22,8 @@ export interface MapNode {
   /** Most people here at once, in any chapter. */
   crowd: number;
   weight: number;
+  /** How its children are arranged, which stays the same when they change size. */
+  rows: Row[];
   x: number;
   y: number;
   w: number;
@@ -70,29 +72,30 @@ const key = (s: string) => s.toLowerCase().trim();
 const HEADER = 0.1;
 const PADDING = 0.02;
 
+/** Items next to each other, across the box or down it. */
+interface Row { across: boolean; items: number[] }
+
 /**
- * Divide a box between items by weight, filling it completely. Rows are built one
- * at a time, adding items while that brings them closer to the wanted shape
+ * Which items go next to each other, so that boxes get close to the wanted shape. Rows are built one
+ * at a time, adding items while that brings them closer to it
  * (a squarified treemap, Bruls et al., but aiming for `aspect` = width / height).
  */
-export function divide(weights: number[], box: Box, aspect: number): Box[] {
+function planRows(weights: number[], box: Box, aspect: number): Row[] {
   const order = weights.map((_, i) => i).sort((a, b) => weights[b] - weights[a] || a - b);
-  const result: Box[] = [];
-  let left = box.x - box.w / 2, top = box.y - box.h / 2, { w, h } = box;
-  let remaining = weights.reduce((a, b) => a + b, 0);
-
+  const rows: Row[] = [];
+  let { w, h } = box, remaining = weights.reduce((a, b) => a + b, 0);
   for (let start = 0; start < order.length;) {
     const across = w / h > aspect; // cut a column off a wide space, a row off a tall one
     const plan = (count: number) => {
-      const row = order.slice(start, start + count);
-      const sum = row.reduce((t, i) => t + weights[i], 0);
+      const items = order.slice(start, start + count);
+      const sum = items.reduce((t, i) => t + weights[i], 0);
       const depth = (across ? w : h) * (sum / remaining);
-      const boxes = row.map((i) => {
+      const worst = Math.max(...items.map((i) => {
         const length = (across ? h : w) * (weights[i] / sum);
-        return across ? { w: depth, h: length } : { w: length, h: depth };
-      });
-      const worst = Math.max(...boxes.map((b) => Math.max(b.w / b.h / aspect, (b.h / b.w) * aspect)));
-      return { row, sum, depth, boxes, worst };
+        const shape = across ? depth / length : length / depth;
+        return Math.max(shape / aspect, aspect / shape);
+      }));
+      return { items, sum, depth, worst };
     };
     let best = plan(1);
     for (let n = 2; start + n <= order.length; n++) {
@@ -100,18 +103,36 @@ export function divide(weights: number[], box: Box, aspect: number): Box[] {
       if (next.worst > best.worst) break;
       best = next;
     }
-    let along = across ? top : left;
-    best.row.forEach((item, n) => {
-      const b = best.boxes[n];
-      result[item] = { ...b, x: (across ? left : along) + b.w / 2, y: (across ? along : top) + b.h / 2 };
-      along += across ? b.h : b.w;
-    });
-    if (across) { left += best.depth; w -= best.depth; } else { top += best.depth; h -= best.depth; }
+    rows.push({ across, items: best.items });
+    if (across) w -= best.depth; else h -= best.depth;
     remaining -= best.sum;
-    start += best.row.length;
+    start += best.items.length;
+  }
+  return rows;
+}
+
+/** Fill a box with those rows, each item getting its share. */
+function fillRows(rows: Row[], weights: number[], box: Box): Box[] {
+  const result: Box[] = [];
+  let left = box.x - box.w / 2, top = box.y - box.h / 2, { w, h } = box;
+  let remaining = weights.reduce((a, b) => a + b, 0);
+  for (const { across, items } of rows) {
+    const sum = items.reduce((t, i) => t + weights[i], 0), depth = (across ? w : h) * (sum / remaining);
+    let along = across ? top : left;
+    for (const i of items) {
+      const length = (across ? h : w) * (weights[i] / sum);
+      const b = across ? { w: depth, h: length } : { w: length, h: depth };
+      result[i] = { ...b, x: (across ? left : along) + b.w / 2, y: (across ? along : top) + b.h / 2 };
+      along += length;
+    }
+    if (across) { left += depth; w -= depth; } else { top += depth; h -= depth; }
+    remaining -= sum;
   }
   return result;
 }
+
+/** Divide a box between items by weight, filling it completely. */
+export const divide = (weights: number[], box: Box, aspect: number): Box[] => fillRows(planRows(weights, box, aspect), weights, box);
 
 const seatWeight = (crowd: number) => (crowd ? 0.6 + 0.4 * crowd : 0);
 
@@ -140,9 +161,112 @@ function layOut(node: MapNode, box: Box, aspect: number): void {
     h -= strip;
   }
   const gap = 0.012 * Math.min(w, h);
-  divide(node.children.map((c) => c.weight), { x: box.x, y: top + h / 2, w, h }, aspect)
+  const weights = node.children.map((c) => c.weight), inner = { x: box.x, y: top + h / 2, w, h };
+  node.rows = planRows(weights, inner, aspect);
+  fillRows(node.rows, weights, inner)
     .forEach((b, i) => layOut(node.children[i], { ...b, w: b.w - 2 * gap, h: b.h - 2 * gap }, aspect));
 }
+
+/** Where a place's children go, with room for its name, and for people who are in no smaller place. */
+function childBoxes(node: MapNode, box: Box, rows: Row[], weights: number[], crowd: number, sy: number): { boxes: Box[]; seats: Box } {
+  const pad = node.parent ? PADDING * Math.min(box.w, box.h) : 0;
+  const header = node.parent ? Math.min(box.h * 0.3, Math.max(HEADER * box.h, TITLE / sy)) : 0;
+  let top = box.y - box.h / 2 + header, h = box.h - header - pad, seats = box;
+  const w = box.w - 2 * pad;
+  if (crowd) {
+    const seat = seatWeight(crowd), strip = h * Math.min(0.4, Math.max(0.14, seat / (seat + weights.reduce((a, b) => a + b, 0))));
+    seats = { x: box.x, y: top + strip / 2, w, h: strip };
+    top += strip;
+    h -= strip;
+  }
+  const gap = 0.012 * Math.min(w, h);
+  return { seats, boxes: fillRows(rows, weights, { x: box.x, y: top + h / 2, w, h }).map((b) => ({ ...b, w: b.w - 2 * gap, h: b.h - 2 * gap })) };
+}
+
+/** A place opens up on the screen, showing what is inside, from this size in pixels. */
+export const OPEN_W = 120;
+export const OPEN_H = 150;
+/** Room for the smallest faces under a name. */
+export const FACE_ROOM = 24;
+/** Height of the name of a place that is open, in pixels. */
+export const TITLE = 22;
+
+export interface Placed {
+  box: Box;
+  seats: Box;
+  /** Too small to name everything inside, so it stays closed until it is wider than this many pixels. */
+  shutBelow?: number;
+}
+
+/**
+ * The layout for one moment, when `focus` fills `screen` pixels: places keep their position next to each other,
+ * but those with people in them take room from the others until their name fits. `fits` says if it does.
+ * Everything outside `focus` stays as it is, and places the reader hasn't got to (not `shown`) take next to no room.
+ */
+export function makeRoom(focus: MapNode, screen: { w: number; h: number }, people: MapNode[], shown: (n: MapNode) => boolean, fits: (n: MapNode, w: number, h: number) => boolean): Map<MapNode, Placed> {
+  const placed = new Map<MapNode, Placed>();
+  const inside = new Map<MapNode, number>(), here = new Map<MapNode, number>();
+  for (const n of people) { here.set(n, (here.get(n) ?? 0) + 1); for (let p: MapNode | null = n; p; p = p.parent) inside.set(p, (inside.get(p) ?? 0) + 1); }
+  const sx = screen.w / focus.w, sy = screen.h / focus.h;
+  const base = (n: MapNode) => n.children.map((c) => (shown(c) ? c.weight : c.weight / 1000));
+  const isOpen = (n: MapNode, b: Box) => n === focus || (n.children.some(shown) && b.w * sx > OPEN_W && b.h * sy > OPEN_H);
+
+  const cramped = new Set<MapNode>();
+  /** Children with people in them whose name doesn't fit. */
+  const tooSmall = (node: MapNode, boxes: Box[]) => node.children.flatMap((c, i) => {
+    const w = boxes[i].w * sx, h = boxes[i].h * sy;
+    return inside.get(c) && !fits(c, w, isOpen(c, boxes[i]) ? TITLE : h - FACE_ROOM) ? [i] : [];
+  });
+  /** Returns how many names inside didn't fit. */
+  const fill = (node: MapNode, box: Box): number => {
+    placed.set(node, { box, seats: box });
+    if (!node.children.length) return 0;
+    if (!inside.get(node) || !isOpen(node, box)) return settle(node, box, node.rows, base(node));
+    // Growing in place is best. If too many share a row, arrange them anew, first in the shape of the box and then wider.
+    let best = { short: Infinity, rows: node.rows, weights: base(node) };
+    const total = best.weights.reduce((a, b) => a + b, 0);
+    for (const aspect of [0, 1, 1.6, 2.4, 0.7]) {
+      const own = base(node), weights = node.children.map((c, i) => (aspect && shown(c) ? (inside.get(c) ? 1 + 0.1 * Math.min(5, inside.get(c)!) : 0.12) * total / node.children.length : own[i]));
+      const rows = aspect ? planRows(weights, { x: 0, y: 0, w: box.w * sx, h: box.h * sy }, aspect) : node.rows;
+      for (let round = 0; round < ROUNDS; round++) {
+        const { boxes } = childBoxes(node, box, rows, weights, here.get(node) ?? 0, sy);
+        const short = tooSmall(node, boxes);
+        if (short.length < best.short) best = { short: short.length, rows, weights: [...weights] };
+        if (!short.length) break;
+        for (const i of short) weights[i] *= 1.25;
+      }
+      if (!best.short) break;
+    }
+    let left = best.short + settle(node, box, best.rows, best.weights);
+    // A place that is open may need more room for what is in it.
+    let { weights } = best;
+    for (let round = 0; left > best.short && round < 8; round++) {
+      weights = weights.map((w, i) => (cramped.has(node.children[i]) ? w * 1.2 : w));
+      const { boxes } = childBoxes(node, box, best.rows, weights, here.get(node) ?? 0, sy);
+      const short = tooSmall(node, boxes);
+      if (short.length > best.short) { for (const i of short) weights[i] *= 1.2; continue; }
+      const now = best.short + settle(node, box, best.rows, weights);
+      if (now < left) { left = now; best.weights = weights; }
+    }
+    left = best.short + settle(node, box, best.rows, best.weights);
+    if (best.short && node !== focus) placed.get(node)!.shutBelow = box.w * sx * 1.4;
+    return left;
+  };
+  const settle = (node: MapNode, box: Box, rows: Row[], weights: number[]) => {
+    const { boxes, seats } = childBoxes(node, box, rows, weights, here.get(node) ?? 0, sy);
+    placed.set(node, { box, seats });
+    let short = 0;
+    node.children.forEach((c, i) => {
+      const n = fill(c, boxes[i]);
+      if (n) cramped.add(c); else cramped.delete(c);
+      short += n;
+    });
+    return short;
+  };
+  fill(focus, focus);
+  return placed;
+}
+const ROUNDS = 24;
 
 // ─── Moves within a chapter ──────────────────────────────────────────────────
 
@@ -250,7 +374,7 @@ export function buildCharacterMap(snapshots: Snapshot[], aspect = PORTRAIT, grou
 
   const around = (n: MapNode | null): string[] => (n?.parent ? [n.name, ...around(n.parent)] : []);
   const blank = (id: string, name: string, place: LocationInfo, parent: MapNode | null): MapNode => ({
-    id, name, label: nameInside(name, around(parent)), place, parent, children: [], crowd: 0, weight: 0, x: 0, y: 0, w: 0, h: 0, seats: { x: 0, y: 0, w: 0, h: 0 },
+    id, name, label: placeLabel(name, around(parent)), place, parent, children: [], crowd: 0, weight: 0, rows: [], x: 0, y: 0, w: 0, h: 0, seats: { x: 0, y: 0, w: 0, h: 0 },
   });
   const root = blank('', 'Everywhere', { name: 'Everywhere', description: '' }, null);
   const nodes = new Map<string, MapNode>([['', root]]);

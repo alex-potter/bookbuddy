@@ -5,7 +5,8 @@ import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import GroupPicker from './GroupPicker';
-import { buildCharacterMap, castOf, openingPlace, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
+import { buildCharacterMap, castOf, FACE_ROOM, makeRoom, openingPlace, OPEN_H, OPEN_W, pathTo, PORTRAIT, TITLE, type MapFrame, type MapNode, type Placed } from '@/lib/place-layout';
+import { fitLabel, LABEL_PAD, type Label } from '@/lib/place-label';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
@@ -45,9 +46,6 @@ interface Props {
 type Selection = { type: 'character'; name: string } | { type: 'place'; id: string } | null;
 type Details = { type: 'character' | 'location' | 'arc'; name: string } | null;
 
-/** A place smaller than this on screen shows as one box with everyone in it. */
-const OPEN_W = 120;
-const OPEN_H = 150;
 const FACE = 36;
 /** Corners in pixels: soft for whole worlds, square for rooms. */
 const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, settlement: 12, district: 9, site: 6, room: 3 };
@@ -74,10 +72,18 @@ function seat(n: number, w: number, h: number, gap: number): Array<{ x: number; 
   });
 }
 
-/** Space the name takes at the top of a box, in pixels. 0 = too small for a name. */
-function titleRoom(name: string, w: number, h: number): number {
-  if (w < 46 || h < 30) return 0;
-  return name.length * 6.4 > w - 14 && h > 74 ? 34 : 20;
+/** Width of a text at 1px, in the app's own font. */
+const widths = new Map<string, number>();
+let pen: CanvasRenderingContext2D | null = null;
+function measure(text: string): number {
+  if (typeof document === 'undefined') return text.length * 0.6; // while building the site
+  let w = widths.get(text);
+  if (w === undefined) {
+    if (!pen) { pen = document.createElement('canvas').getContext('2d')!; pen.font = `500 100px ${getComputedStyle(document.body).fontFamily}`; }
+    w = pen.measureText(text).width / 100;
+    widths.set(text, w);
+  }
+  return w;
 }
 
 /** Says that a line opens something. */
@@ -146,8 +152,6 @@ export default function CharacterMap({
     return ids;
   }, [frames, nodes, reached]);
   const kids = useCallback((n: MapNode) => n.children.filter((c) => known.has(c.id) || frame?.visible.has(c.id)), [frame, known]);
-  const isOpen = useCallback((n: MapNode, cam: Camera): boolean =>
-    n === root || (n.w * cam.k > OPEN_W && n.h * cam.k * cam.tall > OPEN_H && kids(n).length > 0 && isOpen(n.parent!, cam)), [root, kids]);
 
   // Chapters are counted by those analyzed, since a book can have title pages between them.
   const onMap = useCallback((name: string) => {
@@ -156,6 +160,31 @@ export default function CharacterMap({
     const since = ends.filter((i) => frames[i].index > at.seen && frames[i].index <= frame.index).length;
     return since <= FORGET[cast.find((c) => c.name === name)?.importance ?? 'minor'];
   }, [frame, frames, ends, group, cast]);
+
+  // ── Making room ────────────────────────────────────────────────────────────
+  /** The place that fills the screen. Inside it, places with people in them grow until their names fit. */
+  const [focusId, setFocusId] = useState('');
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const focus = nodes.get(focusId) ?? root;
+  const placed = useMemo(() => {
+    if (!size.w || !frame) return new Map<MapNode, Placed>();
+    const people = [...frame.where].filter(([name]) => onMap(name)).map(([, w]) => w.node);
+    return makeRoom(focus, { w: size.w - 12, h: size.h - 12 }, people, (n) => known.has(n.id) || frame.visible.has(n.id), (n, w, h) => !!fitLabel(n.label, w, h, measure));
+  }, [focus, size, frame, known, onMap]);
+  /** Where a place belongs now. On the screen it may still be on its way there (`live`). */
+  const target = useCallback((n: MapNode): Placed => placed.get(n) ?? { box: n, seats: n.seats }, [placed]);
+  const live = useRef(new Map<MapNode, Placed>());
+  const at = (n: MapNode): Placed => live.current.get(n) ?? target(n);
+  const isOpen = useCallback((n: MapNode, cam: Camera): boolean => {
+    if (n === root) return true;
+    const { box: { w, h }, shutBelow = 0 } = target(n);
+    return w * cam.k > Math.max(OPEN_W, shutBelow) && h * cam.k * cam.tall > OPEN_H && kids(n).length > 0 && isOpen(n.parent!, cam);
+  }, [root, kids, target]);
+  /** The name as it fits, leaving room for the people if there are any. */
+  const labelFor = useCallback((n: MapNode, w: number, h: number, open: boolean, lived: boolean): Label | null => {
+    if (!lived) return fitLabel(n.label, w, open ? TITLE : h, measure);
+    return fitLabel(n.label, w, open ? TITLE : h - FACE_ROOM, measure) ?? fitLabel(n.label, w, h, measure) ?? { lines: [n.label], size: 11, height: 19 };
+  }, []);
 
   /** Everyone's place on screen, given how far in we are zoomed. */
   const arrange = useCallback((cam: Camera) => {
@@ -171,8 +200,8 @@ export default function CharacterMap({
     const spots = new Map<string, Spot & { extra?: number }>();
     for (const [node, names] of groups) {
       const open = isOpen(node, cam);
-      const area: Box = open ? node.seats : node;
-      const w = area.w * k, title = open ? 0 : titleRoom(node.label, w, area.h * ky), h = area.h * ky - title;
+      const { box, seats } = target(node), area = open ? seats : box;
+      const w = area.w * k, title = open ? 0 : Math.min(labelFor(node, w, area.h * ky, false, true)?.height ?? 0, Math.max(0, area.h * ky - 20)), h = area.h * ky - title;
       const room = Math.min(w, h);
       const size = room < 26 ? 20 : room < 42 ? 26 : FACE;
       const places = seat(names.length, w - 6, h - 4, size + 5);
@@ -186,15 +215,27 @@ export default function CharacterMap({
       });
     }
     return spots;
-  }, [frame, cast, selected, isOpen, onMap]);
+  }, [frame, cast, selected, isOpen, onMap, target, labelFor]);
 
   // ── Movement ───────────────────────────────────────────────────────────────
   const faces = useRef(new Map<string, Spot>());
+  /** Put everything in place at once next time, instead of moving it there. */
+  const jump = useRef(true);
   const onFrame = useCallback((dt: number, cam: Camera) => {
     const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const targets = arrange(cam);
     const pull = still ? 1 : 1 - Math.exp(-dt / 130);
     let moving = false;
+    for (const n of nodes.values()) {
+      const to = target(n), was = live.current.get(n);
+      if (was === to) continue;
+      if (!was || jump.current || still) { live.current.set(n, to); continue; }
+      const mix = (a: typeof to.box, b: typeof to.box) => ({ x: a.x + (b.x - a.x) * pull, y: a.y + (b.y - a.y) * pull, w: a.w + (b.w - a.w) * pull, h: a.h + (b.h - a.h) * pull });
+      const far = Math.max(...(['x', 'y', 'w', 'h'] as const).map((d) => Math.abs(to.box[d] - was.box[d]) + Math.abs(to.seats[d] - was.seats[d]))) * cam.k;
+      live.current.set(n, far < 0.4 ? to : { box: mix(was.box, to.box), seats: mix(was.seats, to.seats) });
+      if (far >= 0.4) moving = true;
+    }
+    jump.current = false;
     for (const name of [...faces.current.keys()]) if (!targets.has(name)) faces.current.delete(name);
     for (const [name, to] of targets) {
       const at = faces.current.get(name);
@@ -208,7 +249,7 @@ export default function CharacterMap({
       faces.current.set(name, { ax: mix(at.ax, to.ax), ay: mix(at.ay, to.ay), ox: mix(at.ox, to.ox), oy: mix(at.oy, to.oy), size: mix(at.size, to.size), alpha: mix(at.alpha, to.alpha) });
     }
     return moving;
-  }, [arrange]);
+  }, [arrange, nodes, target]);
 
   const holder = useRef<HTMLDivElement>(null);
   const range = useMemo(() => ({ min: 0.15, max: 40 }), []);
@@ -222,13 +263,13 @@ export default function CharacterMap({
 
     const wx = x + (px - size.w / 2) / k, wy = y + (py - size.h / 2) / (k * tall);
     let node = root;
-    for (let next: MapNode | undefined = root; next; next = isOpen(node, camera.current) ? kids(node).find((c) => Math.abs(c.x - wx) <= c.w / 2 && Math.abs(c.y - wy) <= c.h / 2) : undefined) node = next;
+    for (let next: MapNode | undefined = root; next; next = isOpen(node, camera.current) ? kids(node).find((c) => { const b = at(c).box; return Math.abs(b.x - wx) <= b.w / 2 && Math.abs(b.y - wy) <= b.h / 2; }) : undefined) node = next;
     // Tapping the place already filling the screen steps back out of it.
     if (node === centre) node = node.parent ?? root;
     showPlace(node);
   };
 
-  const { camera, size, wake, flyToBox } = useMapCamera(holder, { onTap: tap, onFrame, range });
+  const { camera, wake, flyToBox } = useMapCamera(holder, { onTap: tap, onFrame, range, size, setSize });
 
   /** Set by "All": the whole map stays in place while the reader looks through chapters. */
   const [locked, setLocked] = useState(false);
@@ -236,48 +277,37 @@ export default function CharacterMap({
   const overview = useCallback((instant = false) => {
     if (!frame || !size.w) return;
     const top = openingPlace(root, frame, cast, !!group);
-    return frameTop(top, instant);
+    lookAt(top, instant);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame, size, root, kids, flyToBox, group, cast]);
-  function frameTop(place: MapNode, instant = false) {
-    let top = place;
-    if (top !== root && !kids(top).length && top.parent) top = top.parent;
-    if (top !== root) return flyToBox(top, { instant });
-    const shown = kids(root);
-    if (!shown.length) return;
-    const [x0, x1] = [Math.min(...shown.map((c) => c.x - c.w / 2)), Math.max(...shown.map((c) => c.x + c.w / 2))];
-    const [y0, y1] = [Math.min(...shown.map((c) => c.y - c.h / 2)), Math.max(...shown.map((c) => c.y + c.h / 2))];
-    flyToBox({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }, { instant });
+  /** Fill the screen with a place. A room is seen among its neighbours, so then it's what they are all in. */
+  function lookAt(node: MapNode, instant = false) {
+    const place = node === root || kids(node).length || !node.parent ? node : node.parent;
+    setFocusId(place.id);
+    flyToBox(place, instant);
   }
-
-  /** A place with others inside fills the screen; a single room leaves its surroundings in view. */
-  const lookAt = useCallback((node: MapNode, instant = false) => {
-    if (node === root) overview(instant);
-    else if (kids(node).length) flyToBox(node, { instant });
-    else flyToBox(node, { fill: 0.6, instant, shape: node.parent && node.parent !== root ? node.parent : node });
-  }, [root, kids, overview, flyToBox]);
 
   function showPlace(node: MapNode) {
     setSelected(node === root ? null : { type: 'place', id: node.id });
     setLocked(node === root);
-    if (node === root) frameTop(root); else lookAt(node);
+    lookAt(node);
   }
   const find = (name: string) => {
     setSelected({ type: 'character', name });
-    const at = frame?.where.get(name);
-    if (at && !locked) lookAt(at.node);
+    const now = frame?.where.get(name);
+    if (now && !locked) lookAt(now.node);
   };
 
   /** Whether someone standing at this place can be seen now, at least as a face on a bigger place around it. */
   const isInView = (node: MapNode) => {
     const c = camera.current;
-    const box = pathTo(node).find((n) => !isOpen(n, c)) ?? node;
+    const { box } = target(pathTo(node).find((n) => !isOpen(n, c)) ?? node);
     const [w, h] = [box.w * c.k, box.h * c.k * c.tall];
     const [x, y] = [(box.x - c.x) * c.k + size.w / 2, (box.y - c.y) * c.k * c.tall + size.h / 2];
     return Math.min(w, h) >= 24 && x > 16 && x < size.w - 16 && y > 16 && y < size.h - 16;
   };
 
-  useLayoutEffect(() => { if (size.w) setAspect(size.w > size.h ? 1.5 : PORTRAIT); }, [size]);
+  useLayoutEffect(() => { if (size.w) setAspect(Math.max(0.5, Math.min(2, Math.round((4 * size.w) / size.h) / 4))); }, [size]);
 
   // As chapters change, the camera only moves when what matters would be off the screen.
   const started = useRef<{ map: typeof map; w: number; h: number } | null>(null);
@@ -285,19 +315,21 @@ export default function CharacterMap({
     if (!size.w || !frame) return;
     const instant = started.current?.map !== map || started.current.w !== size.w || started.current.h !== size.h;
     started.current = { map, w: size.w, h: size.h };
-    if (instant) faces.current.clear();
-    if (locked) return instant ? frameTop(root, true) : wake();
-    const at = selected?.type === 'character' ? frame.where.get(selected.name) : undefined;
+    if (instant) { faces.current.clear(); live.current.clear(); jump.current = true; }
+    if (locked) return instant ? lookAt(root, true) : wake();
+    const them = selected?.type === 'character' ? frame.where.get(selected.name) : undefined;
     const place = selected?.type === 'place' ? nodes.get(selected.id) : undefined;
-    if (at) return !instant && isInView(at.node) ? wake() : lookAt(at.node, instant);
+    if (them) return !instant && isInView(them.node) ? wake() : lookAt(them.node, instant);
     if (place && kids(place.parent ?? root).includes(place)) return !instant ? wake() : lookAt(place, instant);
     const here = [...frame.where.values()].filter((w) => (group || w.seen === frame.index) && w.certain);
     const inView = here.filter((w) => isInView(w.node)).length;
-    if (!instant && here.length && inView >= here.length * (group ? 1 : 0.7)) wake(); else overview(instant);
+    // Most of the chapter is in a place too full to show its rooms from here.
+    const top = openingPlace(root, frame, cast, !!group), packed = pathTo(top).some((n) => target(n).shutBelow && !isOpen(n, camera.current));
+    if (!instant && !packed && here.length && inView >= here.length * (group ? 1 : 0.7)) wake(); else overview(instant);
   // Selecting someone doesn't move the camera by itself: tapping a face on the map shouldn't.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame, size, map, locked]);
-  useEffect(() => { wake(); }, [selected, wake]);
+  useEffect(() => { wake(); }, [selected, placed, wake]);
 
   // ── Drawing ────────────────────────────────────────────────────────────────
   const cam = camera.current;
@@ -305,24 +337,27 @@ export default function CharacterMap({
   const ky = cam.k * cam.tall;
   const sy = (y: number) => (y - cam.y) * ky + size.h / 2;
 
+  // Places with someone in them, here or further in. The rest are named more quietly.
+  const lived = new Set([...frame?.where ?? []].filter(([name]) => onMap(name) || (selected?.type === 'character' && selected.name === name)).flatMap(([, w]) => pathTo(w.node).map((n) => n.id)));
   const drawn: MapNode[] = [];
   const collect = (n: MapNode) => {
     for (const c of kids(n)) {
-      const w = (c.w * cam.k) / 2, h = (c.h * ky) / 2, x = sx(c.x), y = sy(c.y);
-      if (Math.min(w, h) < 2 || x + w < 0 || x - w > size.w || y + h < 0 || y - h > size.h) continue;
+      const { box } = at(c), w = (box.w * cam.k) / 2, h = (box.h * ky) / 2, x = sx(box.x), y = sy(box.y);
+      // Slivers of empty places are only noise. They are there again when zoomed in.
+      if (Math.min(w, h) < (lived.has(c.id) ? 1 : 9) || x + w < 0 || x - w > size.w || y + h < 0 || y - h > size.h) continue;
       drawn.push(c);
       if (isOpen(c, cam)) collect(c);
     }
   };
   if (size.w) collect(root);
 
-  const corner = (n: MapNode) => Math.min(CORNER[n.place.size ?? 'site'], Math.min(n.w * cam.k, n.h * ky) * 0.22);
-  // Places with someone in them, here or further in. The rest are named more quietly.
-  const lived = new Set([...frame?.where.values() ?? []].flatMap((w) => pathTo(w.node).map((n) => n.id)));
+  const corner = (n: MapNode) => Math.min(CORNER[n.place.size ?? 'site'], Math.min(at(n).box.w * cam.k, at(n).box.h * ky) * 0.22);
 
   // The smallest place that takes up most of the view: where the reader is "looking".
-  const centre = [...drawn].reverse().find((n) =>
-    Math.min((n.w * cam.k) / size.w, (n.h * ky) / size.h) > 0.7 && Math.abs(n.x - cam.x) < n.w / 2 && Math.abs(n.y - cam.y) < n.h / 2) ?? root;
+  const centre = [...drawn].reverse().find((n) => {
+    const b = at(n).box;
+    return Math.min((b.w * cam.k) / size.w, (b.h * ky) / size.h) > 0.7 && Math.abs(b.x - cam.x) < b.w / 2 && Math.abs(b.y - cam.y) < b.h / 2;
+  }) ?? root;
   const crumbs = pathTo(centre);
   const asking = checks > 0 && !!onCheck;
   const shownCrumbs = crumbs.slice(asking ? -1 : -2);
@@ -406,10 +441,10 @@ export default function CharacterMap({
         <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
           <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
             {drawn.map((n) => {
-              const chosen = place === n || whereabouts?.node === n;
+              const chosen = place === n || whereabouts?.node === n, b = at(n).box;
               return (
                 <rect
-                  key={n.id} x={sx(n.x - n.w / 2)} y={sy(n.y - n.h / 2)} width={n.w * cam.k} height={n.h * ky}
+                  key={n.id} x={sx(b.x - b.w / 2)} y={sy(b.y - b.h / 2)} width={b.w * cam.k} height={b.h * ky}
                   rx={corner(n)}
                   fill={surface(pathTo(n).length - crumbs.length)}
                   style={{ transition: 'fill .4s' }}
@@ -424,8 +459,8 @@ export default function CharacterMap({
               const from = stops[i];
               // The newest line ends at the person, who may be standing with others in a closed-up place.
               const face = i === stops.length - 2 ? faces.current.get(name) : undefined;
-              const [x0, y0] = [sx(from.seats.x), sy(from.seats.y)];
-              const [x1, y1] = face ? [sx(face.ax) + face.ox, sy(face.ay) + face.oy] : [sx(to.seats.x), sy(to.seats.y)];
+              const [x0, y0] = [sx(at(from).seats.x), sy(at(from).seats.y)];
+              const [x1, y1] = face ? [sx(face.ax) + face.ox, sy(face.ay) + face.oy] : [sx(at(to).seats.x), sy(at(to).seats.y)];
               const bend = 0.14 + (t % 5) * 0.05; // so people travelling together don't hide each other's line
               return (
                 <g key={`${name}/${i}`} opacity={0.3 + (0.6 * (i + 1)) / stops.length}>
@@ -437,21 +472,20 @@ export default function CharacterMap({
           </svg>
 
           {drawn.map((n) => {
-            const w = n.w * cam.k, h = n.h * ky;
-            const room = titleRoom(n.label, w, h);
-            if (!room) return null;
-            const open = isOpen(n, cam);
+            const { box } = at(n), w = box.w * cam.k, h = box.h * ky, open = isOpen(n, cam), isLived = lived.has(n.id);
             // Centred on the part of the box that is on screen.
-            const left = Math.max(sx(n.x) - w / 2, 0), right = Math.min(sx(n.x) + w / 2, size.w);
-            const top = sy(n.y) - h / 2;
-            if (right - left < 40 || top < -10 || top > size.h) return null;
+            const left = Math.max(sx(box.x) - w / 2, 0), right = Math.min(sx(box.x) + w / 2, size.w), top = sy(box.y) - h / 2;
+            if (right - left < 20 || top < -10 || top > size.h) return null;
+            const label = labelFor(n, right - left, h, open, isLived);
+            // An empty place only gets a name if all of it fits. Tapping the place says it too.
+            if (!label) return null;
             return (
               <div
-                key={n.id}
-                className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${open || room < 34 ? 'truncate' : 'line-clamp-2'} ${lived.has(n.id) ? 'font-medium text-ink' : 'text-ink-soft'}`}
-                style={{ width: right - left, padding: `4px 8px 3px ${Math.max(8, corner(n) * 0.6)}px`, fontSize: 13, transform: `translate(${left}px, ${top}px)`, opacity: frame.visible.has(n.id) ? 1 : 0.5 }}
+                key={n.id} data-place={n.name} data-lived={isLived || undefined}
+                className={`pointer-events-none absolute left-0 top-0 leading-[1.15] ${isLived ? 'font-medium text-ink' : 'text-ink-soft'}`}
+                style={{ width: right - left, padding: `4px ${LABEL_PAD - 1}px 2px ${LABEL_PAD}px`, fontSize: label.size, transform: `translate(${left}px, ${top}px)`, opacity: frame.visible.has(n.id) ? 1 : 0.5 }}
               >
-                {n.label}
+                {label.lines.map((l, i) => <span key={i} className="block truncate">{l}</span>)}
               </div>
             );
           })}
@@ -539,7 +573,7 @@ export default function CharacterMap({
                 <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
                   <Face name={c.name} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} away={at?.seen !== frame.index} />
                   <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{firstName(c.name)}</span>
-                  <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.name : 'Unknown'}</span>
+                  <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.label : 'Unknown'}</span>
                 </button>
               </li>
             );
