@@ -247,8 +247,9 @@ function levelsNow(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: st
     const said = Math.max(0, ...[c.name, ...(c.aliases ?? [])].flatMap(nameParts).map((w) => count.get(w) ?? 0));
     if (level && said) mentions.set(level, (mentions.get(level) ?? 0) + said);
   }
-  const most = Math.max(0, ...mentions.values());
-  return [...mentions].filter(([, n]) => n >= most / 3).sort((x, y) => y[1] - x[1]).map(([l]) => l);
+  const [top, ...others] = [...mentions].sort((x, y) => y[1] - x[1]);
+  // On a visit to an old friend, the floor they were last seen on comes up often. Stories seldom go back up.
+  return top ? [top[0], ...others.filter(([l, n]) => n >= top[1] / 3 && places.indexOf(l) > places.indexOf(top[0])).map(([l]) => l)] : [];
 }
 
 /** Whether a place is on a level the story has left, or is such a level itself. */

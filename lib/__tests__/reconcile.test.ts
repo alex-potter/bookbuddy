@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { AnalysisResult, LocationInfo } from '@/types';
+import type { Character, AnalysisResult, LocationInfo } from '@/types';
 import { findStringDuplicates, reconcileResult } from '../reconcile';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string) => ({ name, description: '', size, parentLocation }) as LocationInfo;
@@ -42,4 +42,10 @@ it('suggests similar names, but not everybody with one title', () => {
   expect(pairs(['Captain McDowell', 'Captain Shaddid', 'Thorsson'])).toEqual([]);
   expect(pairs(['Hagrid', 'Rubeus Hagrid', 'Harry'])).toEqual([['Rubeus Hagrid', 'Hagrid']]);
   expect(pairs(['Mr. Dursley', 'Mrs. Dursley'])).toEqual([]);
+});
+
+it('never joins somebody dead with somebody alive, unless they share a name', async () => {
+  const of = (name: string, status: string) => ({ ...person(name), status }) as Character;
+  const r = await tidy({ characters: [of('Elle McGibbons', 'alive'), of('Mrs. Parsons', 'dead'), of('Jack Tolan', 'dead'), of('Jack', 'alive')], summary: '' }, [[0, 1], [2, 3]], []);
+  expect(r.characters.map((c) => c.name)).toEqual(['Elle McGibbons', 'Mrs. Parsons', 'Jack Tolan']);
 });

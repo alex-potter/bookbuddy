@@ -724,7 +724,10 @@ function areRelated(a: Character, b: Character): boolean {
   return knows(a, b) || knows(b, a);
 }
 
-const canBeSamePerson = (a: Character, b: Character) => !haveOpposingTitles(a.name, b.name) && !haveOtherNumbers(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b);
+/** Mrs. Parsons, who died in the first chapter, isn't the Mrs. McGibbons whom they meet later. */
+const areDeadAndAlive = (a: Character, b: Character) => [a, b].some((c) => c.status === 'dead') && [a, b].some((c) => c.status === 'alive') && nameParts(a.name).length > 0 && nameParts(b.name).length > 0 && !shareParts(a.name, b.name);
+
+const canBeSamePerson = (a: Character, b: Character) => !areDeadAndAlive(a, b) && !haveOpposingTitles(a.name, b.name) && !haveOtherNumbers(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b);
 
 function canBeSamePlace(a: LocationInfo, b: LocationInfo, places: LocationInfo[]): boolean {
   if ((a.size && b.size && a.size !== b.size) || haveOtherNumbers(a.name, b.name)) return false;

@@ -69,6 +69,8 @@ it('keeps new rooms and old friends off the floors the story has left', () => {
   expect(parent('boss chamber', 'the chamber had doubled in size')).toBe('Floor 2');
   expect(parent('boss chamber', 'back on the first floor, the chamber')).toBe('Floor 1');
   expect(parent('old guild', 'the chamber')).toBe('Floor 1');
+  // A visit to an old friend, who comes up nearly as often.
+  expect(onThisLevel([place('chamber', { parentLocation: 'Floor 1' })], before, 'Now Carl and Mordecai ate. Then Mordecai spoke to Carl. And Carl left.')[0].parentLocation).toBe('Floor 2');
   expect(hideLeftBehind(before, text).characters.map((c) => c.currentLocation)).toEqual(['quiet camp', 'Unknown']);
   expect(hideLeftBehind({ ...before, locations: before.locations!.filter((l) => !isLevel(l.name)) }, text).characters[1].currentLocation).toBe('old guild');
 });
