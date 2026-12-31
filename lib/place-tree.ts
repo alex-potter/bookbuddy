@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
-import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, nameParts, namesLevel, numberedKey } from './names';
+import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, levelNumber, nameParts, namesLevel, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -277,15 +277,50 @@ export function onThisLevel(places: LocationInfo[], before: AnalysisResult, text
   const known = before.locations ?? [], isLeft = leftBehind(before, text), now = levelNow(before, text);
   if (!now) return places;
   // The story gets to a new level when the reply puts something there. Otherwise people may only be talking about it.
-  const next = places.find((p) => isWorldLevel(p) && !findPlace(known, p.name) && places.some((o) => o.parentLocation && findPlace(places, o.parentLocation) === p));
-  const here = (next ?? now).name;
-  return places.map((p) => {
+  const used = new Set(places.flatMap((o) => (o.parentLocation && isLevel(o.parentLocation) ? [numberedKey(o.parentLocation)!] : [])));
+  // Not far on: the second floor of an inn isn't one.
+  const isNew = (name: string) => isLevel(name) && !findPlace(known, name) && levelNumber(name) > levelNumber(now.name) && levelNumber(name) <= levelNumber(now.name) + 3;
+  const next = places.find((p) => isWorldLevel(p) && isNew(p.name) && used.has(numberedKey(p.name)!))?.name ?? places.find((p) => p.parentLocation && p.size !== 'room' && isNew(p.parentLocation))?.parentLocation
+    ?? places.find((p) => p.parentLocation && isNew(p.parentLocation))?.parentLocation;
+  const here = next ?? now.name;
+  return places.filter((p) => !(isWorldLevel(p) && isNew(p.name) && !used.has(numberedKey(p.name)!))).map((p) => {
     if (findPlace(known, p.name) || isWorldLevel(p)) return p;
     if (!p.parentLocation) return p.moves || p.size === 'cosmos' || p.size === 'world' ? p : { ...p, parentLocation: here };
     const parent = findPlace(known, p.parentLocation);
     if (!parent || !isLeft(parent)) return p;
     return namesLevel(p.parentQuote ?? '', levelOf(parent, known)!.name) ? p : { ...p, parentLocation: here };
   });
+}
+
+/**
+ * Levels go one way. If someone on the latest one steps into a place from an earlier one, it has come along: the
+ * team's own rooms and the club in Dungeon Crawler Carl have doors on every floor. Pinned to their first floor,
+ * they took everyone back there. Whoever hasn't left the earlier level moves nothing. Call before `finishStops`.
+ */
+export function comeAlong(r: AnalysisResult, before: AnalysisResult | null, present: Set<string>): AnalysisResult {
+  const places = (r.locations ?? []).map((p) => ({ ...p })), latest = places.filter(isWorldLevel).pop();
+  if (!before || !latest) return r;
+  let moved = false;
+  for (const c of r.characters) {
+    if (c.importance !== 'main' || !present.has(c.name)) continue;
+    const was = before.characters.find((k) => key(k.name) === key(c.name) || k.aliases?.some((a) => key(a) === key(c.name)));
+    let isHere = levelOf(findPlace(places, was?.currentLocation), places) === latest;
+    for (const stop of stopsOf(c)) {
+      let place = findPlace(places, stop);
+      const level = levelOf(place, places);
+      if (!place || !level || place === level) continue;
+      if (level === latest) { isHere = true; continue; }
+      if (!isHere) continue;
+      // The whole club, not only its main room, but not the restaurant that had a door to it.
+      for (let around = findPlace(places, place.parentLocation); around && around !== level && key(place.name).includes(key(around.name)); around = findPlace(places, place.parentLocation)) place = around;
+      // A town stays where it is, and so does what is named after its floor.
+      if ((rank(place) >= 0 && rank(place) < PLACE_SIZES.indexOf('site')) || startsWithLevel(place.name)) continue;
+      place.parentLocation = latest.name;
+      delete place.parentQuote;
+      moved = true;
+    }
+  }
+  return moved ? { ...r, locations: places } : r;
 }
 
 /** For the prompt, only in stories with levels: models seldom list the one they are on. */
@@ -375,7 +410,8 @@ export function addParents(places: LocationInfo[], known: LocationInfo[]): Locat
   const result = [...places];
   for (const p of places) {
     const parent = p.parentLocation;
-    if (isRealPlace(parent) && nameParts(parent).length && !findPlace(result, parent) && !findPlace(known, parent)) result.push({ name: parent, description: '' });
+    const isNamed = isRealPlace(parent) && (nameParts(parent).length > 0 || (isLevel(parent) && known.some(isWorldLevel)));
+    if (isNamed && !findPlace(result, parent) && !findPlace(known, parent)) result.push({ name: parent, description: '' });
   }
   return result;
 }

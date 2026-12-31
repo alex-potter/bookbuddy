@@ -82,6 +82,9 @@ const withDigits = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}'’]
 export const isLevel = (name: string) => /\b(floor|level|layer|tier|circle|ring|deck|sector|zone|stage)\b/i.test(name)
   && name.trim().split(/\s+/).length <= 4 && !/\s(on|of|to|in|at|near|from)\s/i.test(name) && numberedKey(name) !== undefined;
 
+/** The number of a level, or 0. */
+export const levelNumber = (name: string) => Number(withDigits(name).find((w) => /^\d+$/.test(w)) ?? 0);
+
 /** Whether a text speaks of a level: "the first floor" for "Dungeon Floor 1". */
 export function namesLevel(text: string, level: string): boolean {
   const name = withDigits(level), n = name.findIndex((w) => /^\d+$/.test(w)), kinds = [name[n - 1], name[n + 1]].filter(Boolean), words = withDigits(text);

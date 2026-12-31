@@ -4,7 +4,7 @@
  */
 
 import type { AnalysisResult } from '@/types';
-import { capitalizedWords, isLevel, nameParts, namesLevel } from './names';
+import { capitalizedWords, nameParts } from './names';
 
 export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -100,8 +100,7 @@ export function validateLocationsAgainstText(
       if (words.length > 0) {
         const longest = words.reduce((a, b) => (a.length >= b.length ? a : b));
         const pattern = new RegExp(`\\b${escapeRegex(longest.toLowerCase())}\\b`, 'i');
-        // "Floor 7" needs its number there too.
-        isGrounded = pattern.test(chapterText) && (!isLevel(loc.name) || namesLevel(chapterText, loc.name));
+        isGrounded = pattern.test(chapterText);
       }
     }
 

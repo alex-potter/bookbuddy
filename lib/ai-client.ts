@@ -19,7 +19,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, deathPrompt, newlyDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
@@ -598,7 +598,7 @@ export async function analyzeChapterClient(
       onEvent({ ...event, ...(moments.length && { moments }) });
     }
   }
-  accumulated = setSail(accumulated!, present, placed);
+  accumulated = comeAlong(setSail(accumulated!, present, placed), previousResult, present);
   const loose = peopleWithoutArc(accumulated!, present);
   if (loose.length) {
     try {

@@ -2,8 +2,7 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { calledFor, capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, renameRooms } from '../place-tree';
-import { validateLocationsAgainstText } from '../validate-entities';
+import { addParents, comeAlong, fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -92,9 +91,26 @@ it('puts new places on the level where the story is, or on the one it has just r
   const parents = (...places: LocationInfo[]) => onThisLevel(places, before, 'Carl walked. Carl slept.').map((p) => p.parentLocation);
   expect(parents(place('Over City'), place('village', { size: 'settlement', parentLocation: 'Over City' }), place('old pub'), place('the sky train', { moves: true }))).toEqual(['Floor 3', 'Over City', undefined, undefined]);
   expect(parents(place('Floor 4'), place('Red Line', { parentLocation: 'Floor 4' }), place('warehouse', { size: 'site' }))).toEqual([undefined, 'Floor 4', 'Floor 4']);
-  expect(parents(place('Floor 5'), place('warehouse', { size: 'site' }))).toEqual([undefined, 'Floor 3']); // only talked about
+  expect(parents(place('Floor 5'), place('warehouse', { size: 'site' }))).toEqual(['Floor 3']); // only talked about, so left out
+  // Named only as what is around another place.
+  expect(parents(place('warehouse', { size: 'room', parentLocation: 'floor 4' }), place('arena', { size: 'site' }))).toEqual(['floor 4', 'floor 4']);
+  expect(addParents([place('warehouse', { parentLocation: 'floor 4' })], before.locations!).map((p) => p.name)).toEqual(['warehouse', 'floor 4']);
+  expect(parents(place('bedroom', { size: 'room', parentLocation: 'second floor' }), place('arena', { size: 'site' }))).toEqual(['second floor', 'Floor 3']);
   expect(onThisLevel([place('warehouse')], { ...before, locations: [place('Seattle')] }, 'Carl walked.')[0].parentLocation).toBeUndefined();
   expect(levelNote(before, 'Carl walked.')).toMatch(/"Floor 3"/);
   expect(levelNote({ ...before, locations: [place('Seattle')] }, 'Carl walked.')).toBe('');
-  expect(validateLocationsAgainstText([place('dungeon floor 5'), place('dungeon floor 7')], 'The fifth floor of the dungeon was a desert.').validated.map((p) => p.name)).toEqual(['dungeon floor 5']);
+});
+
+it('takes along the rooms that have a door on every floor', () => {
+  const at = (name: string, currentLocation: string, stops?: string[]) => ({ name, aliases: [], importance: 'main', status: 'alive', currentLocation, ...(stops && { stops }) }) as unknown as Character;
+  const locations = [place('Floor 3'), place('pub', { size: 'site', parentLocation: 'Floor 3' }), place('Desperado Club', { size: 'room', parentLocation: 'pub' }), place('Desperado Club bar', { size: 'room', parentLocation: 'Desperado Club' }), place('Floor 4'), place('station', { size: 'site', parentLocation: 'Floor 4' })];
+  const parents = (from: string, ...stops: string[]) => {
+    const r = comeAlong({ summary: '', characters: [at('Carl', stops.at(-1)!, stops)], locations }, { summary: '', characters: [at('Carl', from)], locations }, new Set(['Carl']));
+    return ['Desperado Club', 'Desperado Club bar', 'pub'].map((n) => r.locations!.find((p) => p.name === n)!.parentLocation);
+  };
+  expect(parents('station', 'Desperado Club bar')).toEqual(['Floor 4', 'Desperado Club', 'Floor 3']);
+  const town = comeAlong({ summary: '', characters: [at('Carl', 'town')], locations: [...locations, place('town', { size: 'settlement', parentLocation: 'Floor 3' })] }, { summary: '', characters: [at('Carl', 'station')], locations }, new Set(['Carl']));
+  expect(town.locations!.find((p) => p.name === 'town')!.parentLocation).toBe('Floor 3');
+  expect(parents('pub', 'Desperado Club bar', 'pub')).toEqual(['pub', 'Desperado Club', 'Floor 3']); // still on the third
+  expect(parents('pub', 'Desperado Club bar', 'station')).toEqual(['pub', 'Desperado Club', 'Floor 3']); // before leaving it
 });

@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 03:45 Pacific)
+## START HERE (2026-12-31, 07:15 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** Android 0.1.5 and the website (`main`, `2c7ce11`) are public. **0.1.6 is ready but not published:** a second copy of each book on Android, and places inside other words ("portal hallway") no longer taken for a known one. All checks pass and the update from 0.1.5 was tried on the emulator. The app and its notes are in `~/.cache/bookbuddy-work/release-0.1.6/`; publishing needs the user's OK each time: push `main`, then `gh release create v0.1.6`, marked latest. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer the update.
+**State:** Android 0.1.5 and the website (`main`, `2c7ce11`) are public. **0.1.6 is ready but not published:** a second copy of each book on Android, and places inside other words ("portal hallway") no longer taken for a known one, and every place of a dungeon on its floor (`onThisLevel`, `levelNote`, `comeAlong`). All checks pass and the update from 0.1.5 was tried on the emulator. The app and its notes are in `~/.cache/bookbuddy-work/release-0.1.6/`; publishing needs the user's OK each time: push `main`, then `gh release create v0.1.6`, marked latest. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer the update.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -29,7 +29,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. Dungeon Crawler Carl is good up to chapter 7 of book 4 (`carl10`, `carl7`, `carl9`, `carl11-state.json`). Next: the rest of book 4 (to 177), whose floor is made of bubbles with four quadrants each: do the quadrants of two bubbles stay apart? In 119 to 121 a rescue train is taken for the yellow line's. `wheres.py <old> <new>` shows whereabouts that differ between two bench runs; `carl`, `carlb` and `carlc` are in `bench/`.
+1. Dungeon Crawler Carl is good up to chapter 19 of book 5 (index 204; `carl13-state.json`, read with rules from before `comeAlong`). `levels.py <reading>` shows the floor of the main people per chapter: with today's rules all of 98 to 203 are on the right one. `carld` in `bench/` is the fifth floor. Next: read on from 205 with the new rules, live. In 119 to 121 a rescue train is taken for another line's.
 2. Released books are only as good as the version they were read with, so read the library again (see 4).
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
