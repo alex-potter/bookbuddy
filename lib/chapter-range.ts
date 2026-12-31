@@ -52,6 +52,8 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
   const epigraph = lengths[lengths.length >> 1] > 3000 ? 250 : 0;
 
   const skip: number[] = [];
-  for (let i = start + 1; i < end; i++) if ((isShort(sections[i]) || wordsIn(sections[i]) < epigraph) && !NUMBERED.test(sections[i].title) && !OPENING.test(sections[i].title) && !CLOSING.test(sections[i].title)) skip.push(i);
+  // Between two books of one file: the copyright page, the author, and what else there is to buy.
+  const isMatter = (s: Section) => !UNTITLED.test(s.title) && (FRONT.test(s.title) || BACK.test(s.title)) && wordsIn(s) < 400;
+  for (let i = start + 1; i < end; i++) if ((isShort(sections[i]) || wordsIn(sections[i]) < epigraph || isMatter(sections[i])) && !NUMBERED.test(sections[i].title) && !OPENING.test(sections[i].title) && !CLOSING.test(sections[i].title)) skip.push(i);
   return { start, end, skip };
 }

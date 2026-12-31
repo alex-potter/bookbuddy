@@ -52,3 +52,9 @@ it('leaves out the pages Standard Ebooks and Project Gutenberg add', () => {
   expect(range('The Project Gutenberg eBook of Tides', 'The Red House', 'The Well', 'THE FULL PROJECT GUTENBERG™ LICENSE')).toEqual(['The Red House', 'The Well']);
   expect(range('Section 1', 'Section 2', 'Section 3')).toEqual(['Section 1', 'Section 2', 'Section 3']);
 });
+
+it('leaves out the pages between two books in one file', () => {
+  const long = 'word '.repeat(900), short = 'word '.repeat(200);
+  const sections = [['Chapter 1', long], ['Chapter 2', long], ['About the Author', short], ['Copyright', short], ['Contents', short], ['Chapter 1', long], ['A Note from the King', long], ['Chapter 2', long]].map(([title, text]) => ({ title, text }));
+  expect(detectChapterRange(sections)).toEqual({ start: 0, end: 7, skip: [2, 3, 4] });
+});
