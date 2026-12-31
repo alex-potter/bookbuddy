@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 08:15 Pacific)
+## START HERE (2026-12-31, 09:45 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** Android 0.1.5 and the website (`main`, `2c7ce11`) are public. **0.1.6 is ready but not published:** a second copy of each book on Android, and places inside other words ("portal hallway") no longer taken for a known one, and every place of a dungeon on its floor (`onThisLevel`, `levelNote`, `comeAlong`). All checks pass and the update from 0.1.5 was tried on the emulator. The app and its notes are in `~/.cache/bookbuddy-work/release-0.1.6/`; publishing needs the user's OK each time: push `main`, then `gh release create v0.1.6`, marked latest. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer the update.
+**State:** Android 0.1.5 and the website (`main`, `2c7ce11`) are public. **0.1.6 is ready but not published:** the dead stay dead (a bug of 0.1.5), a second copy of each book on Android, and places inside other words ("portal hallway") no longer taken for a known one, and every place of a dungeon on its floor (`onThisLevel`, `levelNote`, `comeAlong`). All checks pass and the update from 0.1.5 was tried on the emulator. The app and its notes are in `~/.cache/bookbuddy-work/release-0.1.6/`; publishing needs the user's OK each time: push `main`, then `gh release create v0.1.6`, marked latest. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer the update.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -29,7 +29,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. **Moments for the library.** Copies corrected by hand are better than a new reading, so `graft.py <library file> <reading> <first index> <out>` only adds a reading's moments to them. Dune (first index 10) and Leviathan Wakes (6) have theirs in the branch; the script refuses if the chapters don't line up. The new reading of Leviathan Wakes differs from the corrected copy in only 6% of whereabouts. **Running:** Caliban's War, `cw16`, 65 to 120; `night.sh` goes on with it at 00:05 Pacific on 2027-01-01 if today's requests run out (Google sometimes accepts more soon after saying that the daily limit is reached). Then Harry Potter, A Game of Thrones, The Eye of the World and The Lord of the Rings. Putting a book in `books/` on `main` publishes it.
+1. **Moments for the library: done** for all seven books, on `feat/character-map` (public once `main` is pushed). `libmoments.sh` asks for them directly, one request per chapter, with the people and places of the corrected copies, and goes on where it stopped. `webkit/shared.js <out> <book> <index>` tries them in the app. Next for the library: more finished books, such as The Great Hunt (`hunt-state.json`, read before the place fixes, so read it again).
 2. Dungeon Crawler Carl: books 1 to 5 are right (`carl14-state.json` to index 263). Next: book 6 from 274, whose seventh floor is broken in its first chapter. Small mistakes: a rescue train taken for another line's (119 to 121), and "dungeon floor 6 stairwell room on the seventh floor" (263).
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
