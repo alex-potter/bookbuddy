@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import type { AnalysisResult, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { capitalsFrom, haveOtherNumbers, numberedKey } from '../names';
-import { fixCapitals } from '../place-tree';
+import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
+import { fixCapitals, nameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -24,7 +24,15 @@ it('gives names the capitals of the book', () => {
   expect(fix('Great Hall')).toBe('Great Hall');
   expect(fix('The Great Hall')).toBe('The Great Hall');
   expect(capitalsFrom('He left the station on Ceres. A sign said PARK, and the park was old.')('Ceres Station')).toBe('Ceres Station');
+  expect(capitalsFrom('They found a safe room. The safe room was quiet. A sign said Safe Room. He slept in the Red Room.')('Safe room')).toBe('safe room');
   expect(fix('Winterfell')).toBe('Winterfell');
   const known = [place('Red Keep')];
   expect(fixCapitals([place('red keep'), place('Cold tower', { parentLocation: 'the red keep' })], known, 'The red keep was cold.')).toMatchObject([{ name: 'Red Keep' }, { name: 'cold tower', parentLocation: 'Red Keep' }]);
+});
+
+it('gives every floor its own rooms', () => {
+  const room = (floor: string) => nameRooms([place('safe room', { size: 'room', parentLocation: floor })]).places[0].name;
+  expect([room('third floor'), room('Dungeon Floor 2')]).toEqual(['third floor safe room', 'Dungeon Floor 2 safe room']);
+  expect(['third floor', 'Deck 4', 'the 12th Level'].every(isLevel)).toBe(true);
+  expect(['corridor on the third floor', 'the floor', 'Room 101'].some(isLevel)).toBe(false);
 });

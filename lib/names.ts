@@ -78,6 +78,10 @@ const ORDINALS = 'zeroth first second third fourth fifth sixth seventh eighth ni
 const digits = (w: string) => { const n = Math.max(COUNTING.indexOf(w), ORDINALS.indexOf(w)); return n >= 0 ? String(n) : w.replace(/^(\d+)(st|nd|rd|th)$/, '$1'); };
 const withDigits = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) ?? []).map(digits);
 
+/** A level of a dungeon, a tower or a ship goes by its number, with or without a capital: "the third floor". */
+export const isLevel = (name: string) => /\b(floor|level|layer|tier|circle|ring|deck|sector|zone|stage)\b/i.test(name)
+  && name.trim().split(/\s+/).length <= 4 && !/\s(on|of|to|in|at|near|from)\s/i.test(name) && numberedKey(name) !== undefined;
+
 /** Whether each has a number and it isn't the same one: "Floor 3" and "Floor 13", "Bob-1" and "Bob-2", "third deck" and "fourth deck". */
 export function haveOtherNumbers(a: string, b: string): boolean {
   const [x, y] = [a, b].map((n) => withDigits(n).filter((w) => /^\d+$/.test(w)));
@@ -95,22 +99,31 @@ export function numberedKey(name: string): string | undefined {
  * like a place without a name, and "Main hallway" for a main hallway, which then looks like the only one.
  */
 export function capitalsFrom(text: string): (name: string) => string {
-  const lower = new Set<string>(), proper = new Map<string, string>();
-  for (const m of text.matchAll(/[\p{L}][\p{L}'’-]*/gu)) {
-    const w = m[0].replace(/['’]s$/, '');
-    if (/^\p{Ll}/u.test(w)) lower.add(w.replace(/’/g, "'"));
-    // The first word of a sentence always has one.
-    else if (!/^\p{Lu}{4,}$/u.test(w) && /[\p{L}\p{N},]['’]?\s$/u.test(text.slice(Math.max(0, m.index - 3), m.index))) proper.set(w.toLowerCase().replace(/’/g, "'"), w);
+  const lower = new Map<string, number>(), proper = new Map<string, { as: string; n: number }>();
+  const plainText = text.replace(/’/g, "'");
+  for (const m of plainText.matchAll(/[\p{L}][\p{L}'-]*/gu)) {
+    const w = m[0].replace(/'s$/, ''), k = w.toLowerCase();
+    if (/^\p{Ll}/u.test(w)) lower.set(k, (lower.get(k) ?? 0) + 1);
+    // The first word of a sentence always has one, and a sign or a shout has nothing else.
+    else if (!/^\p{Lu}{4,}$/u.test(w) && /[\p{L}\p{N},]'?\s$/u.test(plainText.slice(Math.max(0, m.index - 3), m.index))) proper.set(k, { as: w, n: (proper.get(k)?.n ?? 0) + 1 });
   }
+  const isWord = (k: string) => (lower.get(k) ?? 0) > (proper.get(k)?.n ?? 0);
+  const count = (phrase: string) => plainText.split(phrase).length - 1;
   return (name) => {
-    // After a real name it is part of one: "Ceres Station".
-    let named = false;
+    const whole = name.replace(/^the /i, '').replace(/’/g, "'");
+    // "the Great Hall" is a name although "great" and "hall" are words, and "safe room" isn't, although a sign says "Safe Room".
+    if (/\s/.test(whole) && /^\p{Lu}/u.test(whole)) {
+      const [asName, asWords] = [count(whole), count(whole.toLowerCase())];
+      if (asName > asWords) return name;
+    }
+    // After a real name it is part of one: "Ceres Station". Otherwise all its words go together: "tutorial guild hall".
+    let named = false, lowered = false;
     return name.replace(/[\p{L}][\p{L}'’-]*/gu, (word) => {
       const [, w, end] = /^(.*?)(['’]s)?$/u.exec(word)!, k = w.toLowerCase().replace(/’/g, "'");
       if (w.length < 3 || k === 'the') return word;
       const isName = proper.has(k) && !lower.has(k);
-      if (/^\p{Ll}/u.test(w)) { named ||= isName; return isName ? proper.get(k)! + (end ?? '') : word; }
-      if (!named && lower.has(k) && !proper.has(k) && /^\p{Lu}[\p{Ll}'’-]+$/u.test(w)) return w.toLowerCase() + (end ?? '');
+      if (/^\p{Ll}/u.test(w)) { named ||= isName; return isName ? proper.get(k)!.as + (end ?? '') : word; }
+      if (!named && (isWord(k) || (lowered && lower.has(k))) && /^\p{Lu}[\p{Ll}'’-]+$/u.test(w)) { lowered = true; return w.toLowerCase() + (end ?? ''); }
       named = true;
       return word;
     });

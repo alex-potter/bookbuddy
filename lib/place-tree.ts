@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
-import { capitalizedWords, capitalsFrom, haveOtherNumbers, nameParts, numberedKey } from './names';
+import { capitalizedWords, capitalsFrom, haveOtherNumbers, isLevel, nameParts, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -19,6 +19,8 @@ export const PLACE_LINKS = ['next to', 'route to', 'visible from', 'north of', '
 const SHIP_PREFIX = /^(?:the )?(?![IVX]+ )[A-Z]{2,5} (?=\p{Lu}[\p{L}’']*\p{Ll})/u;
 const key = (name: string) => name.trim().replace(SHIP_PREFIX, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
 export { key as placeKey };
+/** Whether it is one certain place, and not just "a hall". */
+const hasName = (name: string) => nameParts(name).length > 0 || isLevel(name);
 const namesOf = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])];
 
 /** Find a place by name, then by an alias that belongs to only one of them. */
@@ -140,7 +142,7 @@ export function renameRooms(places: LocationInfo[]): LocationInfo[] {
     const owner = p.size === 'room' ? findPlace(places, p.parentLocation) : undefined;
     const used = owner && namesOf(owner).filter((n) => nameParts(n).length || n === owner.name || /\b(ship|shuttle|station)\b/i.test(n)).sort((x, y) => y.length - x.length)
       .find((n) => key(p.name).startsWith(`${key(n)} `));
-    const name = used ? `${owner!.name.replace(/^the /i, '')} ${p.name.trim().split(/\s+/).slice(-key(p.name).slice(key(used).length + 1).split(' ').length).join(' ')}` : p.name;
+    const name = used && key(used) !== key(owner!.name) ? `${owner!.name.replace(/^the /i, '')} ${p.name.trim().split(/\s+/).slice(-key(p.name).slice(key(used).length + 1).split(' ').length).join(' ')}` : p.name;
     const same = result.find((r) => r !== p && r.size === 'room' && key(r.name) === key(name) && key(r.parentLocation ?? '') === key(p.parentLocation ?? ''));
     const names = [...(p.aliases ?? []), ...(key(name) !== key(p.name) ? [p.name] : [])];
     if (same) same.aliases = placeAliases(same.name, [...(same.aliases ?? []), ...names]);
@@ -237,7 +239,7 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
   const shared = new Set<string>();
   const result = places.map((p) => {
     const owner = p.parentLocation?.replace(/^the /i, '');
-    if (!takesOwnersName(p) || !isRealPlace(owner) || nameParts(p.name).length || !nameParts(owner).length) return p;
+    if (!takesOwnersName(p) || !isRealPlace(owner) || hasName(p.name) || !hasName(owner)) return p;
     const plain = p.name.replace(/^the /i, '');
     // "Baron’s keep" says whose it is, and "village near Caemlyn inn" would only confuse.
     if (p.size === 'site' && (/['’]s\b|\s\p{Lu}/u.test(plain) || ELSEWHERE.test(owner) || / (on|in|at) /.test(owner))) return p;
@@ -395,10 +397,10 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
   return {
     ...r,
     locations: r.locations?.map((p) => {
-      const short = takesOwnersName(p) && nameParts(p.name).length ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
+      const short = takesOwnersName(p) && hasName(p.name) ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
       if (!short.length) return p;
       if (p.size === 'site') {
-        const town = placesAround(p, places).find((o) => nameParts(o.name).length);
+        const town = placesAround(p, places).find((o) => hasName(o.name));
         // A story set on Arrakis names it in every chapter, which says nothing about one house there.
         if (!town || occupied.has(p) || (isNamed(namesOf(town)) && rank(town) >= PLACE_SIZES.indexOf('settlement'))) return p;
         return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
