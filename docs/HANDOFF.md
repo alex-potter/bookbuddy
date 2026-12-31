@@ -2,25 +2,37 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 01:00 Pacific)
+## START HERE (2026-12-31, 01:45 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is committed, pushed and public. `main` (the website) = `feat/character-map`, and Android 0.1.4 is the latest release, tried on the emulator as an update from 0.1.3. The user's phone (Galaxy S22, `adb install -r`, ask first) still has a build from 19:34 on 12-30 that calls itself 0.1.3, so it should offer the update.
+**State:** Android 0.1.4 and the website are public, at `b095d93`. Since then there is accuracy work for complex stories on `feat/character-map` (not on `main` yet, so nobody has it). The user is away and asked to go on as far as possible. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer 0.1.4.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
 **Done in the night of 12-31:**
-- Read with Gemini 3.5: Bobiverse chapters 5 to 35, The Great Hunt (all), Gardens of the Moon 10 to 40 (**held out: measure on it, never write rules from its mistakes**). All three are in `bench/`, so `bench.sh` replays nine books. `TREE=<folder> bench.sh <label>` tries the rules of another copy; `names.py <old> <new>` lists places that changed; `generic.py` finds unnamed places used again.
+- Read with Gemini 3.5: Bobiverse chapters 5 to 35, The Great Hunt (all), Gardens of the Moon 10 to 40 (**held out: measure on it, never write rules from its mistakes**). All three are in `bench/`, so `bench.sh` replays nine books. `TREE=<folder> bench.sh <label>` tries the rules of another copy; `names.py <old> <new>` lists places that changed; `generic.py` finds unnamed places used again, `view.py <reading> [from to]` prints the place tree and who was where, `one.sh` replays one book, `deaths.py` lists deaths with weak support, `try-deaths.mts` asks about them, `parseany.mts` turns a book file into chapters. `readany.mts` leaves out the request for moments.
 - Fixed: doubled words in room names, remarks as nicknames, and an unnamed house or camp taken for the one in an earlier town.
 - Tried and dropped: keeping a known room out of a new ship unless the quote names one of them. It took Bobiverse's training room off Heaven-1, but then Bob seemed to be on Earth in chapters 17 to 21.
 - Moments ("Do you remember this?") are a request of their own. In the chapter request, 40 people were missing in 40 chapters instead of 21, and 48% instead of 54% had the same place as recorded. That is not proven (7 chapters worse, 6 better), but it wasn't worth the risk. **The cost: a chapter takes two requests, so a free day is good for about 200 chapters, and a few seconds longer.**
 
 Two requests per chapter: the user said yes on 12-31, because people read chapter by chapter. More requests are fine if they make it more accurate.
 
+Two requests per chapter: the user said yes on 12-31, because people read chapter by chapter. More requests are fine if they make it more accurate. **The app is for complex stories; simple ones don't matter.**
+
+**Dungeon Crawler Carl** (`test_books/`, chapters in `txt/carlall.json`, readings `carl*-state.json`): all chapters of the seven books are found. Every floor is a new world with its own safe rooms and boss rooms, and at first Carl was back on Floor 1 from chapter 30 on. Fixed since:
+- Place names take the book's capitals, so "Main hallway" isn't a certain place and "fal dara keep" is one. That also fixed Bobiverse's training room and Fal Dara's hall.
+- Numbered levels: "Floor 3" is the "third floor", never "Floor 13". Rooms of a level that the main characters have left aren't offered or matched.
+- A second look at deaths (`lib/confirm-deaths.ts`), one small request when someone known dies.
+- Copyright pages between the books of one file aren't chapters.
+
+Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
+
 **Next, in this order:**
-1. Still wrong in The Great Hunt: unnamed places with no named place around them ("hollow") or of region size ("hills", "forest"), a bare "hall" that is always Fal Dara's, and Fal Dara inside the Blight.
-2. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model. Shared books only have moments once they are read again.
+1. Check `carl5-state.json` (`view.py carl5-state.json 29 60`): after chapter 27 everything should be on Floor 2. Then books 2 and 3, whose floors are cities and railways.
+2. Release 0.1.5 with this, after the checks at phone size and the emulator.
+3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
+4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
 The Gemini key belongs to the user's Nuvio project, so its daily limit is shared. Don't suggest cycling keys.
 
