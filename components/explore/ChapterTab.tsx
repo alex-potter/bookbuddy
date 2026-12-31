@@ -15,16 +15,19 @@ interface Props {
   chapterTitles: string[];
   onOpen: OnOpen;
   onAllChapters: () => void;
+  /** The reader is in the middle of this chapter. */
+  isPartway?: boolean;
 }
 
 /** What just happened: the chapter in short, where, who did what, and what it meant for the story. */
-export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onOpen, onAllChapters }: Props) {
+export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onOpen, onAllChapters, isPartway }: Props) {
   const focus = useMemo(() => chapterFocus(snapshots, chapterIndex), [snapshots, chapterIndex]);
   if (!focus) return <p className="p-8 text-center text-ink-soft">When you have read a chapter, what happened in it is here.</p>;
   const { summary, people, places, arcs } = focus;
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-2 px-1 text-lg font-semibold leading-snug text-ink">{normalizeTitle(chapterTitles[focus.index] ?? '')}</h1>
+      {isPartway && <p className="mb-3 px-1 text-[15px] leading-relaxed text-ink-soft">You are partway through. What happened appears here when you finish the chapter.</p>}
       {summary.map((s) => <p key={s} className="mb-3 px-1 text-[15px] leading-relaxed text-ink">{s}</p>)}
       {places.here.length > 0 && (
         <ul aria-label="Places in this chapter" className="mb-7 mt-4 flex flex-wrap gap-2">
@@ -34,7 +37,7 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
         </ul>
       )}
       {people.here.length > 0 && (
-        <Section title="Who did what">
+        <Section title={isPartway ? 'Who you have met' : 'Who did what'}>
           <Rows items={people.here} few={10}>
             {({ character: c, path, events, isNew, died }) => (
               <li key={c.name}>
@@ -54,7 +57,7 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
           </Rows>
         </Section>
       )}
-      {arcs.here.length > 0 && (
+      {!isPartway && arcs.here.length > 0 && (
         <Section title="Storylines that moved on">
           <Rows items={arcs.here}>
             {({ arc: a }) => (

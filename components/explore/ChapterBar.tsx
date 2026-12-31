@@ -25,6 +25,8 @@ interface Props extends ChapterMoment {
   onList: () => void;
   next: NextChapter | null;
   onNext: () => void;
+  /** In the middle of the chapter, which goes on before the next one. */
+  isPartway?: boolean;
   progress: Progress | null;
   onStop: () => void;
   /** The AI is busy, and will be asked again. */
@@ -37,7 +39,7 @@ interface Props extends ChapterMoment {
 const Arrow = ({ back }: { back?: boolean }) => <svg aria-hidden viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={back ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5'} /></svg>;
 
 /** The same on every tab, in the same place: which chapter this is, and the way to the next one. */
-export default function ChapterBar({ title, note, onList, onBack, backLabel = 'Previous chapter', onForward, forwardLabel = 'Next chapter', next, onNext, progress, onStop, waiting, stopping, onUndo }: Props) {
+export default function ChapterBar({ title, note, onList, onBack, backLabel = 'Previous chapter', onForward, forwardLabel = 'Next chapter', next, onNext, isPartway, progress, onStop, waiting, stopping, onUndo }: Props) {
   const side = 'flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl text-ink-soft disabled:opacity-25';
   return (
     <div className="relative flex-shrink-0 border-t border-border bg-paper-raised lg:pl-16">
@@ -67,8 +69,8 @@ export default function ChapterBar({ title, note, onList, onBack, backLabel = 'P
             {onForward ? (
               <button onClick={onForward} aria-label={forwardLabel} className={`${side} border border-border text-ink`}><Arrow /></button>
             ) : next ? (
-              <button onClick={onNext} aria-label={next.needsText ? 'Add the book’s file to go on' : `I’ve read ${normalizeTitle(next.title)}`} className="flex min-h-12 flex-shrink-0 items-center gap-1.5 rounded-xl bg-rust pl-4 pr-3 text-sm font-semibold text-white">
-                {next.needsText ? 'Add file' : 'Next chapter'}<Arrow />
+              <button onClick={onNext} aria-label={next.needsText ? 'Add the book’s file to go on' : isPartway ? `I read on in ${normalizeTitle(next.title)}` : `I’ve read ${normalizeTitle(next.title)}`} className="flex min-h-12 flex-shrink-0 items-center gap-1.5 rounded-xl bg-rust pl-4 pr-3 text-sm font-semibold text-white">
+                {next.needsText ? 'Add file' : isPartway ? 'I read on' : 'Next chapter'}<Arrow />
               </button>
             ) : null}
           </>

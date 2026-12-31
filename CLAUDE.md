@@ -119,6 +119,10 @@ The Library tab also offers public-domain books (`lib/public-books.ts`). They co
 
 `components/explore/ChapterBar.tsx` sits above the tabs on every screen, always in the same place: which chapter this is (tap for the Chapters screen), back, and forward. At the bookmark, forward is "Next chapter", which moves the bookmark and can be undone for a few seconds. It also shows how far the AI is. On the map its arrows go stop by stop, so the map renders it (`bar`). Don't float buttons over it.
 
+### In the middle of a chapter
+
+"Next chapter" asks "Do you remember this?" for one moment after another (`MomentSheet.tsx`) until the reader says no. They are then partway: `StoredBookState.partway` is the chapter after the bookmark and the last moment remembered. `lib/partway.ts` makes a snapshot of just that much (`partialChapter`), and `readSnapshots` in `app/page.tsx` ends with it, so every tab is safe without knowing about it. Only who is where is known in order, so the summary, events, deaths, new names and descriptions wait until the chapter is finished. The moments follow whoever travels the furthest, and others are seen once that person gets to them: anything else says whom they will meet. Half a chapter can't be edited, since that would replace the whole one. Use `finishedSnapshots` for anything that is saved or sent to a model.
+
 ### The three tabs
 
 Each answers one question, and nothing is shown twice. **Map**: where is everyone? **Chapter** (`ChapterTab.tsx`): what just happened? The summary, the places, who did what, the storylines that moved on; "Recap" leads here. **Look up** (`LookUpTab.tsx`): who or what was that? Everyone, every place and storyline so far, the latest first, with the only search there is. All in `components/explore/`. `lib/chapter-focus.ts` works out what belongs to a chapter, on top of `lib/recap.ts`, from stored snapshots, so it costs no requests.

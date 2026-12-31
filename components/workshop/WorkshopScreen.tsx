@@ -15,6 +15,8 @@ interface Props extends ChapterActions {
   onClose: () => void;
   books: Array<{ index: number; title: string; chapters: number[] }>;
   here: number | null;
+  /** The chapter the reader is in the middle of. */
+  partway?: number;
   next: { title: string; count: number; needsText?: boolean } | null;
   onNext: () => void;
   progress: Progress | null;
@@ -68,7 +70,7 @@ export default function WorkshopScreen(props: Props) {
         ) : view === 'chapters' ? (
           <>
             <ChapterList
-              chapters={book.chapters} books={props.books} here={props.here} lastAnalyzed={stored.lastAnalyzedIndex}
+              chapters={book.chapters} books={props.books} here={props.here} partway={props.partway} lastAnalyzed={stored.lastAnalyzedIndex}
               analyzed={new Set(stored.snapshots.map((s) => s.index))} progress={props.progress}
               onReadUpTo={props.onReadUpTo} onShow={props.onShow} onRecap={props.onRecap} onAnalyzeAgain={props.onAnalyzeAgain} onDeleteFrom={props.onDeleteFrom}
             />

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
-import { NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
+import MomentSheet from '@/components/explore/MomentSheet';
+import { momentsOf, partialChapter } from '@/lib/partway';
+import { currentPlace, NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
@@ -323,11 +325,12 @@ export default function Home() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   // Which chapter index the currently displayed result corresponds to (null = latest)
   const [viewingSnapshotIndex, setViewingSnapshotIndex] = useState<number | null>(null);
-  const [spoilerDismissedIndex, setSpoilerDismissedIndex] = useState<number | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   /** Where the bookmark was, while "Undo" is offered. */
   const [undoTo, setUndoTo] = useState<number | null>(null);
+  /** The chapter being asked about, moment by moment. */
+  const [asking, setAsking] = useState<number | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [showMore, setShowMore] = useState(false);
   const bookTypes = useAccept(BOOK_TYPES);
@@ -480,7 +483,6 @@ export default function Home() {
     const stored = storedRef.current;
     if (!stored || stored.lastAnalyzedIndex < 0) return;
     const place = placeAt(stored, index);
-    setSpoilerDismissedIndex(null);
     setCurrentIndex(Math.max(0, place.index));
     setResult(place.result);
     setViewingSnapshotIndex(place.viewing);
@@ -492,6 +494,7 @@ export default function Home() {
     const updated: StoredBookState = { ...stored, readingBookmark: index ?? undefined };
     // Clean up: if readingBookmark is undefined, delete the key entirely
     if (index == null) delete (updated as any).readingBookmark;
+    delete updated.partway;
     storedRef.current = updated;
     persistState(book.title, book.author, updated);
 
@@ -841,7 +844,7 @@ export default function Home() {
         const updated = await loadBookState(msg.title, msg.author);
         if (!updated) return;
         storedRef.current = updated;
-        if (!playing) goTo(updated.readingBookmark ?? updated.lastAnalyzedIndex);
+        if (!playing) goTo(currentPlace(updated));
       }
     });
   }, [book, playing]);
@@ -1146,21 +1149,18 @@ export default function Home() {
     if (initialStored && initialStored.lastAnalyzedIndex >= 0) {
       const bookmark = initialStored.readingBookmark;
       if (bookmark != null && bookmark < initialStored.lastAnalyzedIndex) {
-        const place = placeAt(initialStored, bookmark);
+        const place = placeAt(initialStored, currentPlace(initialStored));
         setResult(place.result);
         setViewingSnapshotIndex(place.viewing);
-        setSpoilerDismissedIndex(null);
         setCurrentIndex(Math.max(0, place.index));
       } else {
         setResult(initialStored.result);
         setViewingSnapshotIndex(null);
-        setSpoilerDismissedIndex(null);
         const nextIdx = Math.min(initialStored.lastAnalyzedIndex + 1, parsed.chapters.length - 1);
         setCurrentIndex(nextIdx);
       }
     } else {
       setViewingSnapshotIndex(null);
-      setSpoilerDismissedIndex(null);
       setCurrentIndex(0);
     }
 
@@ -1212,52 +1212,8 @@ export default function Home() {
     activateBook(parsed, stored);
   }
 
-  /** Called whenever the user selects a chapter in the sidebar */
   function handleChapterChange(i: number) {
-    setCurrentIndex(i);
-    const stored = storedRef.current;
-    if (!stored || stored.lastAnalyzedIndex < 0) return;
-
-    const bookmark = Math.min(
-      stored.readingBookmark ?? stored.lastAnalyzedIndex,
-      stored.lastAnalyzedIndex,
-    );
-
-    if (i > bookmark) {
-      // Beyond bookmark — don't load snapshot yet, show spoiler warning
-      setSpoilerDismissedIndex(null);
-      return;
-    }
-
-    // Within bookmark — clear spoiler state and load snapshot
-    setSpoilerDismissedIndex(null);
-
-    if (i >= stored.lastAnalyzedIndex) {
-      setResult(stored.result);
-      setViewingSnapshotIndex(null);
-    } else {
-      const snap = bestSnapshot(stored.snapshots, i);
-      if (snap) {
-        setResult(snap.result);
-        setViewingSnapshotIndex(snap.index);
-      }
-    }
-  }
-
-  function handleDismissSpoiler() {
-    const stored = storedRef.current;
-    if (!stored) return;
-    setSpoilerDismissedIndex(currentIndex);
-    if (currentIndex >= stored.lastAnalyzedIndex) {
-      setResult(stored.result);
-      setViewingSnapshotIndex(null);
-    } else {
-      const snap = bestSnapshot(stored.snapshots, currentIndex);
-      if (snap) {
-        setResult(snap.result);
-        setViewingSnapshotIndex(snap.index);
-      }
-    }
+    if ((storedRef.current?.lastAnalyzedIndex ?? -1) >= 0) goTo(i); else setCurrentIndex(i);
   }
 
   const handleFile = useCallback(async (file: File) => {
@@ -1503,7 +1459,7 @@ export default function Home() {
       setRebuilding(false);
       setRebuildProgress(null);
       rebuildCancelRef.current = false;
-      if (storedRef.current) goTo(storedRef.current.readingBookmark ?? storedRef.current.lastAnalyzedIndex);
+      if (storedRef.current) goTo(currentPlace(storedRef.current));
     }
   }, [book, visibleChapterOrders, chapterRange]);
 
@@ -1522,9 +1478,17 @@ export default function Home() {
   // The bookmark is the spoiler ceiling. Looking back at an earlier chapter doesn't lower it,
   // and choosing "Show anyway" on a later one raises it.
   const lastAnalyzed = storedRef.current?.lastAnalyzedIndex ?? 0;
-  const currentChapterIndex = spoilerDismissedIndex ?? (storedRef.current ? spoilerCeiling(storedRef.current) : 0);
+  const finishedIndex = storedRef.current ? spoilerCeiling(storedRef.current) : 0;
+  const partway = storedRef.current?.partway;
+  /** In the middle of a chapter, only this much of it may be shown. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const partial = useMemo(() => (storedRef.current ? partialChapter(storedRef.current) : null), [visibleSnapshots, partway, finishedIndex]);
+  const currentChapterIndex = partial?.index ?? finishedIndex;
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
-  const readSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= currentChapterIndex), [visibleSnapshots, currentChapterIndex]);
+  const finishedSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= finishedIndex), [visibleSnapshots, finishedIndex]);
+  const readSnapshots = useMemo(() => (partial ? [...finishedSnapshots, partial] : finishedSnapshots), [finishedSnapshots, partial]);
+  /** Half a chapter can't be corrected: saving it would replace the whole one. */
+  const editResult = partial ? undefined : applyResultEdit;
   const derived = useDerivedEntities(readSnapshots, result ?? null);
   /** Asked first: the question whose answer was just taken back. */
   const askFirst = useRef<string | null>(null);
@@ -1539,11 +1503,11 @@ export default function Home() {
   useEffect(() => {
     if (!book || analyzing || rebuilding) return;
     const t = setTimeout(() => {
-      setDoubtful(openQuestions(readSnapshots));
+      setDoubtful(openQuestions(finishedSnapshots));
     }, 400);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book, readSnapshots, analyzing, rebuilding]);
+  }, [book, finishedSnapshots, analyzing, rebuilding]);
   /** Save what an answer, or taking one back, made of the book. */
   function keepAnswer(updated: StoredBookState, changed: boolean) {
     if (!book) return;
@@ -1565,7 +1529,7 @@ export default function Home() {
     const recorded = cur?.answers ?? [];
     const older = new Set((cur?.answered ?? []).filter((id) => !recorded.some((a) => a.id === id)));
     if (!older.size) return recorded;
-    const asked = findDoubtful(readSnapshots, (i) => book?.chapters[i]?.text).filter((d) => older.has(d.id));
+    const asked = findDoubtful(finishedSnapshots, (i) => book?.chapters[i]?.text).filter((d) => older.has(d.id));
     return [...asked.map((d) => ({ id: d.id, question: questionFor(d, (book?.chapters ?? []).map((ch) => ch.title)), answer: 'You said this was right', changes: [] })), ...recorded];
   }
   function takeBack(id: string) {
@@ -1573,7 +1537,7 @@ export default function Home() {
     const updated = undoAnswer(storedRef.current, id);
     keepAnswer(updated, true);
     askFirst.current = id;
-    setDoubtful(openQuestions(updated.snapshots.filter((s) => s.index <= currentChapterIndex)));
+    setDoubtful(openQuestions(updated.snapshots.filter((s) => s.index <= finishedIndex)));
   }
 
 
@@ -1751,10 +1715,8 @@ export default function Home() {
     stored?.readingBookmark != null ? { chapterIndex: stored.readingBookmark } : undefined
   );
 
-  const isBeyondBookmark = stored?.readingBookmark != null && currentIndex > stored.readingBookmark;
   /** A shared book that the reader hasn't begun. There is nothing to show yet. */
   const notStarted = hasStoredState && currentChapterIndex < 0;
-  const showSpoilerBanner = isBeyondBookmark && !notStarted && spoilerDismissedIndex !== currentIndex;
 
   // The map fills the screen and has its own chapter control.
   const showMap = tab === 'map' && !!result && hasStoredState;
@@ -1783,18 +1745,49 @@ export default function Home() {
     else handleChapterChange(next.target);
     if (next.toAnalyze) setCurrentIndex(next.target);
   }
+  /** The next chapter: analyze it if need be, then find out how far into it the reader is. */
+  async function readNext() {
+    if (!next || !stored) return;
+    // Catching up over several chapters, or the file is missing: nothing to ask about yet.
+    if (next.needsText || next.toAnalyze > 1) return addNext();
+    // From here on the bookmark says what may be shown, so it has to be there before the chapter is.
+    if (stored.readingBookmark == null) { storedRef.current = { ...stored, readingBookmark: finishedIndex }; persistState(book!.title, book!.author, storedRef.current); }
+    const { target } = next;
+    if (next.toAnalyze) await analyzeTo(target);
+    const read = storedRef.current?.snapshots.find((x) => x.index === target);
+    // Stopped, failed, or another book was opened meanwhile.
+    if (!read || bookRef.current !== book) return;
+    // A chapter that stays in one place has nothing to ask about.
+    if (momentsOf(read).length > 1) setAsking(target); else finishChapter(target);
+  }
+  const asked = asking === null ? undefined : stored?.snapshots.find((x) => x.index === asking);
+  const moments = asked ? momentsOf(asked) : [];
+  function finishChapter(index: number) {
+    setAsking(null);
+    offerUndo(finishedIndex);
+    handleSetBookmark(index);
+  }
+  function stopAt(index: number, moment: number) {
+    setAsking(null);
+    if (!storedRef.current || !book) return;
+    const { partway: _, ...rest } = storedRef.current;
+    storedRef.current = moment < 0 ? rest : { ...rest, partway: { index, moment } };
+    persistState(book.title, book.author, storedRef.current);
+    goTo(currentPlace(storedRef.current));
+    setContainerRev((r) => r + 1); // stored state lives in a ref, so ask for a redraw
+  }
   const openEntity = (type: 'character' | 'location' | 'arc', name: string) => setSearchEntity({ type, name });
   /** What happened in a chapter. */
   function showChapter(index: number) { goTo(index); setTab('chapter'); }
   // The chapter bar, the same on every tab.
   const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
   const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
-  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
+  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (partial ? `Up to ${momentsOf(stored!.snapshots.find((x) => x.index === partial.index)!)[partway!.moment]?.place ?? ''}` : next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
   const chapterBar = (at: ChapterMoment) => (
     <ChapterBar
       {...at} {...(notStarted && { title: 'Not started yet', note: barNote, onBack: undefined, onForward: undefined })} onList={() => setShowWorkshop(true)}
       next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
-      onNext={() => { if (next && !next.needsText) offerUndo(currentChapterIndex); addNext(); }}
+      onNext={() => void readNext()} isPartway={!!partial}
       progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null} onStop={stopReading}
       waiting={waiting} stopping={stopping}
       onUndo={undoTo === null ? undefined : () => { handleSetBookmark(undoTo); setUndoTo(null); }}
@@ -1820,6 +1813,12 @@ export default function Home() {
           doubts={doubtful} chapterTitles={book.chapters.map((ch) => ch.title)} placesFor={(d) => otherPlaces(stored, d)}
           onAnswer={settleDoubt} onClose={() => setShowDoubts(false)}
           answers={knownAnswers()} onUndo={takeBack} startWithAnswers={showDoubts === 'answers'}
+        />
+      )}
+      {asking !== null && asked && moments.length > 1 && (
+        <MomentSheet
+          title={normalizeTitle(book.chapters[asking].title)} moments={moments} from={partway?.index === asking ? Math.min(partway.moment + 1, moments.length - 1) : 0}
+          onFinish={() => finishChapter(asking)} onStop={(m) => stopAt(asking, m)} onClose={() => setAsking(null)}
         />
       )}
       {showReport && <ReportSheet book={book} onClose={() => setShowReport(false)} />}
@@ -1858,7 +1857,7 @@ export default function Home() {
           chapterTitles={book.chapters.map((ch) => ch.title)}
           currentIndex={viewingSnapshotIndex ?? currentChapterIndex}
           currentResult={result ?? undefined}
-          onResultEdit={applyResultEdit}
+          onResultEdit={editResult}
           readingPosition={readingPosition}
           onSetReadingPosition={handleSetReadingPosition}
           onClose={() => setShowTimeline(false)}
@@ -1876,7 +1875,7 @@ export default function Home() {
           books={pickable.map((b) => ({ ...b, chapters: b.chapters.filter((i) => storyChapters.includes(i)) })).filter((b) => b.chapters.length)}
           here={hasStoredState && !notStarted ? stored.readingBookmark ?? stored.lastAnalyzedIndex : null}
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
-          onNext={addNext}
+          onNext={() => void readNext()}
           progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null}
           onStop={stopReading}
           onReadUpTo={readUpTo}
@@ -1891,7 +1890,8 @@ export default function Home() {
           onSaveContainer={handleSaveContainer}
           onReextractTitles={handleReextractTitles}
           readSnapshots={readSnapshots}
-          readResult={hasStoredState ? placeAt(stored, currentChapterIndex).result : null}
+          readResult={hasStoredState && !notStarted && !partial ? placeAt(stored, currentChapterIndex).result : null}
+          partway={partial?.index}
           onResultEdit={(edited, propagate) => applyResultEdit(edited, propagate, placeAt(stored, currentChapterIndex).viewing)}
         />
       )}
@@ -1923,28 +1923,12 @@ export default function Home() {
         onChangeBook={() => { rememberOpenBook(null); setUploadTab('mybooks'); setBook(null); setResult(null); storedRef.current = null; seriesBaseRef.current = null; }}
         onToggleTheme={toggleTheme}
         isDark={isDark}
-        hasStoredState={hasStoredState && !notStarted}
+        hasStoredState={hasStoredState && finishedIndex >= 0}
       />
 
       {/* Main scrollable content area */}
       {/* Another tab or chapter starts at the top. */}
       <div key={`${tab}-${currentIndex}`} className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-8 lg:pl-20'}>
-{/* Spoiler banner */}
-        {showSpoilerBanner && (
-          <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-rust/10 border border-rust/30 rounded-xl flex-shrink-0">
-            <span className="text-rust text-sm flex-shrink-0">&#9888;</span>
-            <p className="flex-1 text-sm text-ink-soft">
-              “{shortTitle(book.chapters[currentIndex]?.title ?? '')}” is past your bookmark, “{shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”.
-            </p>
-            <button
-              onClick={handleDismissSpoiler}
-              className="flex-shrink-0 px-3 py-1 text-xs font-medium bg-rust/20 hover:bg-rust/30 text-rust rounded-lg transition-colors"
-            >
-              Show anyway
-            </button>
-          </div>
-        )}
-
         {/* Empty state */}
         {(!result || !hasStoredState) && !busy && !rebuildProgress && (
           <div className="flex min-h-[55vh] flex-col items-center justify-center gap-3 px-4 text-center">
@@ -2034,7 +2018,7 @@ export default function Home() {
             {tab === 'chapter' && (
               <ChapterTab
                 snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
-                onOpen={openEntity} onAllChapters={() => setShowTimeline(true)}
+                onOpen={openEntity} onAllChapters={() => setShowTimeline(true)} isPartway={!!partial && currentIndex === partial.index}
               />
             )}
             {tab === 'lookup' && (
@@ -2061,7 +2045,7 @@ export default function Home() {
           chapterTitles={book.chapters.map((ch) => ch.title)}
           onChapterChange={handleChapterChange}
           currentResult={result}
-          onResultEdit={applyResultEdit}
+          onResultEdit={editResult}
           onSearch={() => { setSearching(true); setTab('lookup'); }}
           onRecap={showChapter}
           bar={({ title, stop, ...step }) => chapterBar({ title, note: [stop, barNote].filter(Boolean).join(' · '), ...step })}
@@ -2090,15 +2074,15 @@ export default function Home() {
       <BottomNav activeTab={tab} onChange={(t) => { setSearching(false); setTab(t); }} />
 
       {/* ChatPanel, SearchFAB, SearchSheet, search entity modals — unchanged */}
-      {showChat && result && stored && currentChapterIndex >= 0 && stored.lastAnalyzedIndex >= 0 && (
+      {showChat && result && stored && finishedIndex >= 0 && stored.lastAnalyzedIndex >= 0 && (
         <ChatPanel
           bookTitle={book.title}
           bookAuthor={book.author}
-          lastAnalyzedIndex={currentChapterIndex}
-          currentChapterTitle={book.chapters[currentChapterIndex]?.title ?? `Chapter ${currentChapterIndex + 1}`}
+          lastAnalyzedIndex={finishedIndex}
+          currentChapterTitle={book.chapters[finishedIndex]?.title ?? ''}
           totalChapters={visibleChapterOrders?.size ?? book.chapters.length}
-          result={readSnapshots[readSnapshots.length - 1]?.result ?? result}
-          snapshots={readSnapshots}
+          result={finishedSnapshots[finishedSnapshots.length - 1]?.result ?? result}
+          snapshots={finishedSnapshots}
           chapterTitles={book.chapters.map((ch) => ch.title)}
           onClose={() => setShowChat(false)}
         />
@@ -2116,7 +2100,7 @@ export default function Home() {
             snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
-            onResultEdit={inCurrent ? applyResultEdit : undefined}
+            onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
             onClose={() => setSearchEntity(null)}
             onChapterJump={(i) => { setSearchEntity(null); handleChapterChange(i); }}
@@ -2134,7 +2118,7 @@ export default function Home() {
             snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
-            onResultEdit={inCurrent ? applyResultEdit : undefined}
+            onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
             onClose={() => setSearchEntity(null)}
             onEntityClick={(type, name) => {
@@ -2151,7 +2135,7 @@ export default function Home() {
             snapshots={readSnapshots}
             chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
             currentResult={inCurrent ? result ?? undefined : undefined}
-            onResultEdit={inCurrent ? applyResultEdit : undefined}
+            onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
             onClose={() => setSearchEntity(null)}
             onEntityClick={(type, name) => {

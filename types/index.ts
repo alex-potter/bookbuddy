@@ -171,6 +171,7 @@ export interface StoredBookState {
   readingBookmark?: number;
   followed?: string[];        // characters the map is limited to; absent = everyone
   readingPosition?: ReadingPosition;
+  partway?: { index: number; moment: number }; // in the middle of the chapter after the bookmark (lib/partway.ts)
   answered?: string[];        // questions from lib/doubtful.ts the reader has settled
   answers?: AnswerRecord[];   // what those answers changed, to take them back (lib/answer-doubt.ts)
   chapterRange?: { start: number; end: number };

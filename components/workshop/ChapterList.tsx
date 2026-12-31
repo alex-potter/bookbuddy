@@ -23,6 +23,7 @@ interface Props extends ChapterActions {
   books: Array<{ index: number; title: string; chapters: number[] }>;
   /** The last chapter read, or null before the first. */
   here: number | null;
+  partway?: number;
   lastAnalyzed: number;
   analyzed: Set<number>;
   progress: Progress | null;
@@ -62,7 +63,7 @@ export function NextBar({ next, onNext, progress, onStop }: { next: { title: str
 }
 
 /** The book, chapter by chapter. Tapping one shows what can be done there. */
-export default function ChapterList({ chapters, books, here, lastAnalyzed, analyzed, progress, ...actions }: Props) {
+export default function ChapterList({ chapters, books, here, partway, lastAnalyzed, analyzed, progress, ...actions }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
   const [open, setOpen] = useState<Set<number>>(() => new Set([books.find((b) => here !== null && b.chapters.includes(here))?.index ?? books[0]?.index]));
   const current = useRef<HTMLLIElement>(null);
@@ -71,7 +72,7 @@ export default function ChapterList({ chapters, books, here, lastAnalyzed, analy
 
   const row = (i: number) => {
     const isHere = i === here, isRead = here !== null && i < here, isBusy = progress?.chapterIndex === i;
-    const note = isBusy ? 'Reading it now…' : isHere ? 'You are here' : !isRead && analyzed.has(i) ? 'Ready when you are' : '';
+    const note = isBusy ? 'Reading it now…' : i === partway ? 'You are partway through' : isHere ? (partway === undefined ? 'You are here' : 'Read') : !isRead && analyzed.has(i) ? 'Ready when you are' : '';
     return (
       <li key={i} ref={isHere ? current : undefined}>
         <button onClick={() => setPicked(i)} className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${isHere ? 'bg-rust/10' : ''}`}>
