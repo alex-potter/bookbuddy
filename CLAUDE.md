@@ -164,7 +164,7 @@ Keep it simple and reliable (the user's words): one place for each thing. Before
 
 - Use only the theme colors in `tailwind.config.js` (`paper`, `ink`, `rust`, `teal`, `ok`, `amber`, `danger`, `border`). They come from CSS variables that switch with dark mode, so never add `dark:` colors or Tailwind's own palette.
 - Color means something: `rust` for the current choice and main actions, `ok`/`amber`/`danger` for status, and character colors. Places and surfaces stay neutral.
-- Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen.
+- Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen, and `lib/face-colors.ts` never changes them as the book goes on.
 - Every sheet and dialog calls `useBackToClose`, or the phone's Back button leaves the app.
 - Never show our own chapter count ("Ch. 14"): it disagrees with the book. Use `normalizeTitle` or `shortTitle`.
 - The app is for touch, in portrait. Never hide something behind hover or a tooltip, and give buttons at least 44px to tap.

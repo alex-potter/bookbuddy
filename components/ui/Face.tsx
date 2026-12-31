@@ -1,17 +1,8 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import type { Character } from '@/types';
+import { MINOR } from '@/lib/face-colors';
 
-/** Dark enough for white letters. */
-const COLORS = ['#2f6f9f', '#a8482f', '#3d7a4e', '#7a4f9a', '#96650f', '#1f7a7a', '#a63d6b', '#4f5bab', '#6b6f1e', '#8a5a44'];
-const MINOR = '#75695a';
-
-/** `cast` is in order of importance, so the most prominent people get the most distinct colors. Minor ones are gray. */
-export function faceColors(cast: Character[]): Map<string, string> {
-  let next = 0;
-  return new Map(cast.map((c) => [c.name, c.importance === 'minor' ? MINOR : COLORS[next++ % COLORS.length]]));
-}
 
 /** Set once per book, so a person has the same color on every screen. */
 export const FaceColors = createContext<Map<string, string>>(new Map());
