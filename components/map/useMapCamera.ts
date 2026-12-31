@@ -38,13 +38,14 @@ function flight(from: Camera, to: Camera, view: number): (t: number) => Camera {
  */
 export function useMapCamera(
   ref: RefObject<HTMLDivElement | null>,
-  { onTap, onFrame, range }: {
+  { onTap, onFrame, range, size, setSize }: {
     onTap: (x: number, y: number) => void;
     onFrame: (dt: number, camera: Camera) => boolean;
     range: { min: number; max: number };
+    size: { w: number; h: number };
+    setSize: (size: { w: number; h: number }) => void;
   },
 ) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
   const [, redraw] = useState(0);
   const camera = useRef<Camera>({ x: 0, y: 0, k: 1, tall: 1 });
   const fly = useRef<{ at: (t: number) => Camera; start: number } | null>(null);
@@ -81,13 +82,13 @@ export function useMapCamera(
     wake();
   }, [wake]);
 
-  /** Fill the screen with a box. `fill` is the share to use, and `shape` a box whose stretch to copy. */
-  const flyToBox = useCallback((b: Box, { fill = 1, instant = false, shape = b }: { fill?: number; instant?: boolean; shape?: Box } = {}) => {
+  /** Fill the screen with a box. */
+  const flyToBox = useCallback((b: Box, instant = false) => {
     const { w, h } = live.current.size;
     if (!w) return;
     const across = w - 12, down = h - 12;
-    const tall = Math.max(0.4, Math.min(2.5, (down / shape.h) / (across / shape.w)));
-    const k = fill * Math.min(across / b.w, down / (b.h * tall));
+    const tall = Math.max(0.4, Math.min(2.5, (down / b.h) / (across / b.w)));
+    const k = Math.min(across / b.w, down / (b.h * tall));
     flyTo({ x: b.x, y: b.y, k, tall }, instant);
   }, [flyTo]);
 
@@ -99,7 +100,7 @@ export function useMapCamera(
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, setSize]);
 
   useEffect(() => {
     const el = ref.current;
@@ -167,5 +168,5 @@ export function useMapCamera(
     };
   }, [ref, wake]);
 
-  return { camera, size, wake, flyTo, flyToBox };
+  return { camera, wake, flyTo, flyToBox };
 }

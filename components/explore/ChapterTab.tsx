@@ -5,6 +5,7 @@ import Face from '@/components/ui/Face';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { chapterFocus } from '@/lib/chapter-focus';
 import { normalizeTitle } from '@/lib/normalize-title';
+import { placeLabel } from '@/lib/place-tree';
 import type { Snapshot } from '@/types';
 import { row, Rows, Section, type OnOpen } from './lists';
 
@@ -32,7 +33,7 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
       {places.here.length > 0 && (
         <ul aria-label="Places in this chapter" className="mb-7 mt-4 flex flex-wrap gap-2">
           {places.here.map(({ place }) => (
-            <li key={place.name} className="max-w-full"><button onClick={() => onOpen('location', place.name)} className="min-h-11 max-w-full truncate rounded-full border border-border px-4 text-[13px] text-ink">{place.name}</button></li>
+            <li key={place.name} className="max-w-full"><button onClick={() => onOpen('location', place.name)} className="min-h-11 max-w-full truncate rounded-full border border-border px-4 text-[13px] text-ink">{placeLabel(place.name)}</button></li>
           ))}
         </ul>
       )}
@@ -48,7 +49,7 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
                       {c.name}
                       {died ? <span className="ml-2 text-xs font-medium text-danger">Dies</span> : isNew && <span className="ml-2 text-xs font-medium text-rust">New</span>}
                     </span>
-                    {path.length > 0 && <span className="block text-[13px] leading-snug text-ink-soft">{path.join(' → ')}</span>}
+                    {path.length > 0 && <span className="block text-[13px] leading-snug text-ink-soft">{path.map((p) => placeLabel(p)).join(' → ')}</span>}
                     {events && <span className="mt-0.5 block text-sm leading-relaxed text-ink">{events}</span>}
                   </span>
                 </button>

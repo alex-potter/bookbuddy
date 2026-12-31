@@ -5,7 +5,7 @@ import Face, { FaceRow } from '@/components/ui/Face';
 import { chapterFocus, surroundings, type ArcNow, type Elsewhere, type PlaceNow } from '@/lib/chapter-focus';
 import { otherNames, plainLetters, shareParts } from '@/lib/names';
 import { shortTitle } from '@/lib/normalize-title';
-import { isRealPlace, nameInside, placesAround } from '@/lib/place-tree';
+import { isRealPlace, placeLabel, placesAround } from '@/lib/place-tree';
 import type { Character, Snapshot } from '@/types';
 import { row, Rows, Section, type OnOpen } from './lists';
 
@@ -56,7 +56,7 @@ export default function LookUpTab({ snapshots, chapterIndex, chapterTitles, onOp
     <li key={p.name}>
       <button onClick={() => onOpen('location', p.name)} className={row}>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-snug text-ink">{nameInside(p.name, placesAround(p, locations).map((o) => o.name))}</span>
+          <span className="block text-[15px] leading-snug text-ink">{placeLabel(p.name, placesAround(p, locations).map((o) => o.name))}</span>
           <span className="block truncate text-[13px] text-ink-soft">{[surroundings(p, locations) ? `in ${surroundings(p, locations)}` : p.kind, lastIn(last)].filter(Boolean).join(' · ')}</span>
         </span>
         <FaceRow names={here.map((c) => c.name)} max={4} />

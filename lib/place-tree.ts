@@ -48,6 +48,17 @@ export function nameInside(name: string, around: string[]): string {
   return words.slice(cut).join(' ');
 }
 
+/** That name as a label: "Hogwarts grounds" is "Grounds" in Hogwarts, and "Great Hall of Winterfell" the "Great Hall" in Winterfell. */
+export function placeLabel(name: string, around: string[] = []): string {
+  let label = nameInside(name, around);
+  for (const outer of around) {
+    const [, rest, end] = /^(.+?),? (?:of|in|at|on|aboard) (?:the )?(.+)$/i.exec(label) ?? [];
+    // "Bay of Eldamar" isn't just a "Bay".
+    if (end && key(end) === key(outer) && rest.includes(' ')) label = rest;
+  }
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /** Everything a place is inside, smallest first. */
 export function placesAround(place: LocationInfo, places: LocationInfo[]): LocationInfo[] {
   const around: LocationInfo[] = [];
