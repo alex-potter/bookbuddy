@@ -61,7 +61,7 @@ On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.k
 
 System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text; any distinctive part of a name counts (`lib/names.ts`), since a chapter may only say "Frodo". `lib/unproven-names.ts` rejects a secret identity or a borrowed nickname that the chapter doesn't support, and `areNamesakes` in `lib/ai-shared.ts` keeps King Robert and Robert Arryn apart.
 
-The reader's bookmark is the spoiler ceiling. Go to a chapter only with `goTo` in `app/page.tsx`, which uses `placeAt` (`lib/reading-place.ts`) and never passes it. Setting `stored.result` directly once showed the end of every library book. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
+The reader's bookmark is the spoiler ceiling. Go to a chapter only with `goTo` in `app/page.tsx`, which uses `placeAt` (`lib/reading-place.ts`) and never passes it. `NOT_STARTED` (-1) is the bookmark of someone who hasn't read anything; 0 means the first chapter is read. Setting `stored.result` directly once showed the end of every library book. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
 
 ### Checks on each reply
 
@@ -156,10 +156,12 @@ Ollama is called through its native `/api/chat` so `num_ctx` is really applied; 
 
 ## Look and feel
 
+Keep it simple and reliable (the user's words): one place for each thing. Before adding a screen, button or label, look for the one that already says it.
+
 - Use only the theme colors in `tailwind.config.js` (`paper`, `ink`, `rust`, `teal`, `ok`, `amber`, `danger`, `border`). They come from CSS variables that switch with dark mode, so never add `dark:` colors or Tailwind's own palette.
 - Color means something: `rust` for the current choice and main actions, `ok`/`amber`/`danger` for status, and character colors. Places and surfaces stay neutral.
 - Show people with `components/ui/Face.tsx`. Colors come from the `FaceColors` context, so someone looks the same on every screen.
 - Every sheet and dialog calls `useBackToClose`, or the phone's Back button leaves the app.
 - Never show our own chapter count ("Ch. 14"): it disagrees with the book. Use `normalizeTitle` or `shortTitle`.
 - The app is for touch, in portrait. Never hide something behind hover or a tooltip, and give buttons at least 44px to tap.
-- Serif is for book titles only. No text under 11px, no all-caps labels.
+- One typeface everywhere, book titles too: no serif, no italics for titles. No text under 11px, no all-caps labels.

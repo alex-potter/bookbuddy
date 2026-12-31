@@ -20,7 +20,7 @@ interface Props {
 /** What just happened: the chapter in short, where, who did what, and what it meant for the story. */
 export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onOpen, onAllChapters }: Props) {
   const focus = useMemo(() => chapterFocus(snapshots, chapterIndex), [snapshots, chapterIndex]);
-  if (!focus) return <p className="p-8 text-center text-ink-soft">Read a chapter to see what happened.</p>;
+  if (!focus) return <p className="p-8 text-center text-ink-soft">When you have read a chapter, what happened in it is here.</p>;
   const { summary, people, places, arcs } = focus;
   return (
     <div className="mx-auto max-w-2xl">

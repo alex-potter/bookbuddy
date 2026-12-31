@@ -36,7 +36,7 @@ export default function BookCoverGradient({ title, className = '' }: BookCoverGr
       }}
     >
       <span
-        className="text-[10px] font-serif font-semibold leading-tight line-clamp-2"
+        className="text-[10px] font-semibold leading-tight line-clamp-2"
         style={{ color: palette[2] }}
       >
         {title}

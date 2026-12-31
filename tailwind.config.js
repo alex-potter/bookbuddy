@@ -40,7 +40,6 @@ module.exports = {
         border: tint('border'),
       },
       fontFamily: {
-        serif: ['var(--font-newsreader)', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
         mono: ['var(--font-jetbrains)', 'JetBrains Mono', 'monospace'],
       },
     },

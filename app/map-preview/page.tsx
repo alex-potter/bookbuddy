@@ -13,7 +13,7 @@ export default function MapPreview() {
   const { result } = sampleSnapshots[chapter];
   return (
     <main className="flex h-full flex-col overflow-hidden bg-paper">
-      <header className="flex-shrink-0 border-b border-border bg-paper-raised px-4 py-2.5 font-serif text-sm italic text-ink lg:pl-20">Sample story</header>
+      <header className="flex-shrink-0 border-b border-border bg-paper-raised px-4 py-2.5 text-[15px] font-semibold text-ink lg:pl-20">Sample story</header>
       <CharacterMap
         characters={result.characters} snapshots={sampleSnapshots} lastChapter={sampleSnapshots.length - 1}
         chapterIndex={chapter} chapterTitles={sampleTitles} onChapterChange={setChapter} currentResult={result}

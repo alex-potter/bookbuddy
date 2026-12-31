@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
-import { placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
+import { NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
@@ -371,7 +371,6 @@ export default function Home() {
     try {
       const { title, author } = await importBookFile(file);
       loadBookFromMeta(title, author);
-      setBookmarkModalMode('import');
       setShowBookmarkModal(true);
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Import failed.');
@@ -482,7 +481,7 @@ export default function Home() {
     if (!stored || stored.lastAnalyzedIndex < 0) return;
     const place = placeAt(stored, index);
     setSpoilerDismissedIndex(null);
-    setCurrentIndex(place.index);
+    setCurrentIndex(Math.max(0, place.index));
     setResult(place.result);
     setViewingSnapshotIndex(place.viewing);
   }
@@ -498,7 +497,7 @@ export default function Home() {
 
     goTo(index ?? stored.lastAnalyzedIndex);
     // Beyond the analysis: nothing to show yet, but that is where the reader is.
-    if (index != null) setCurrentIndex(index);
+    if (index != null) setCurrentIndex(Math.max(0, index));
   }
 
   function handleSetReadingPosition(position: ReadingPosition) {
@@ -800,7 +799,6 @@ export default function Home() {
   const [playing, setPlaying] = useState(false);
   const [playSpeed, setPlaySpeed] = useState(2000); // ms per step
   const [showBookmarkModal, setShowBookmarkModal] = useState(false);
-  const [bookmarkModalMode, setBookmarkModalMode] = useState<'import' | 'update'>('update');
   const [showBookStructureEditor, setShowBookStructureEditor] = useState(false);
   const [bookStructureMode, setBookStructureMode] = useState<'setup' | 'manage'>('setup');
   const [lockedBookIndices, setLockedBookIndices] = useState<Set<number> | undefined>(undefined);
@@ -1148,12 +1146,11 @@ export default function Home() {
     if (initialStored && initialStored.lastAnalyzedIndex >= 0) {
       const bookmark = initialStored.readingBookmark;
       if (bookmark != null && bookmark < initialStored.lastAnalyzedIndex) {
-        // Load the bookmark's snapshot as the default view
-        const snap = bestSnapshot(initialStored.snapshots, bookmark);
-        setResult(snap?.result ?? initialStored.result);
-        setViewingSnapshotIndex(snap?.index ?? null);
+        const place = placeAt(initialStored, bookmark);
+        setResult(place.result);
+        setViewingSnapshotIndex(place.viewing);
         setSpoilerDismissedIndex(null);
-        setCurrentIndex(bookmark);
+        setCurrentIndex(Math.max(0, place.index));
       } else {
         setResult(initialStored.result);
         setViewingSnapshotIndex(null);
@@ -1691,7 +1688,7 @@ export default function Home() {
                       return (
                         <li key={`${entry.title}::${entry.author}`} className="overflow-hidden rounded-xl border border-border bg-paper-raised">
                           <button onClick={() => loadBookFromMeta(entry.title, entry.author)} className="block w-full px-4 pb-1 pt-3 text-left">
-                            <span className="block font-serif text-base leading-snug text-ink">{entry.title}</span>
+                            <span className="block text-base font-medium leading-snug text-ink">{entry.title}</span>
                             <span className="mt-0.5 block text-[13px] text-ink-soft">
                               {entry.author} · {!analyzed ? 'Not started' : entry.chapterCount ? `${Math.min(100, Math.round(((entry.lastAnalyzedIndex + 1) / entry.chapterCount) * 100))}% read` : 'Started'}
                             </span>
@@ -1755,7 +1752,9 @@ export default function Home() {
   );
 
   const isBeyondBookmark = stored?.readingBookmark != null && currentIndex > stored.readingBookmark;
-  const showSpoilerBanner = isBeyondBookmark && spoilerDismissedIndex !== currentIndex;
+  /** A shared book that the reader hasn't begun. There is nothing to show yet. */
+  const notStarted = hasStoredState && currentChapterIndex < 0;
+  const showSpoilerBanner = isBeyondBookmark && !notStarted && spoilerDismissedIndex !== currentIndex;
 
   // The map fills the screen and has its own chapter control.
   const showMap = tab === 'map' && !!result && hasStoredState;
@@ -1790,10 +1789,10 @@ export default function Home() {
   // The chapter bar, the same on every tab.
   const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
   const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
-  const barNote = later === undefined ? (next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
+  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
   const chapterBar = (at: ChapterMoment) => (
     <ChapterBar
-      {...at} onList={() => setShowWorkshop(true)}
+      {...at} {...(notStarted && { title: 'Not started yet', note: barNote, onBack: undefined, onForward: undefined })} onList={() => setShowWorkshop(true)}
       next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
       onNext={() => { if (next && !next.needsText) offerUndo(currentChapterIndex); addNext(); }}
       progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null} onStop={stopReading}
@@ -1837,15 +1836,13 @@ export default function Home() {
       {showBookmarkModal && book && (
         <BookmarkModal
           chapters={book.chapters}
-          currentBookmark={storedRef.current?.readingBookmark ?? null}
-          mode={bookmarkModalMode}
           onSelect={(index) => {
             handleSetBookmark(index);
             setShowBookmarkModal(false);
           }}
           onClose={() => {
             // Closing without an answer must not reveal the whole book.
-            if (bookmarkModalMode === 'import' && storedRef.current?.readingBookmark == null) handleSetBookmark(0);
+            if (storedRef.current?.readingBookmark == null) handleSetBookmark(NOT_STARTED);
             setShowBookmarkModal(false);
           }}
           onShowAll={() => {
@@ -1877,7 +1874,7 @@ export default function Home() {
           stored={stored}
           onClose={() => setShowWorkshop(false)}
           books={pickable.map((b) => ({ ...b, chapters: b.chapters.filter((i) => storyChapters.includes(i)) })).filter((b) => b.chapters.length)}
-          here={hasStoredState ? stored.readingBookmark ?? stored.lastAnalyzedIndex : null}
+          here={hasStoredState && !notStarted ? stored.readingBookmark ?? stored.lastAnalyzedIndex : null}
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
           progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null}
@@ -1918,11 +1915,6 @@ export default function Home() {
       {/* ExploreHeader */}
       <ExploreHeader
         bookTitle={book.title}
-        chapter={hasStoredState ? shortTitle(book.chapters[stored?.readingBookmark ?? lastAnalyzed]?.title ?? '') || null : null}
-        onChapterPillTap={() => {
-          setBookmarkModalMode('update');
-          setShowBookmarkModal(true);
-        }}
         onOpenWorkshop={() => setShowWorkshop(true)}
         onAnswers={stored?.answered?.length ? () => setShowDoubts('answers') : undefined}
         onReport={() => setShowReport(true)}
@@ -1931,7 +1923,7 @@ export default function Home() {
         onChangeBook={() => { rememberOpenBook(null); setUploadTab('mybooks'); setBook(null); setResult(null); storedRef.current = null; seriesBaseRef.current = null; }}
         onToggleTheme={toggleTheme}
         isDark={isDark}
-        hasStoredState={hasStoredState}
+        hasStoredState={hasStoredState && !notStarted}
       />
 
       {/* Main scrollable content area */}
@@ -2098,7 +2090,7 @@ export default function Home() {
       <BottomNav activeTab={tab} onChange={(t) => { setSearching(false); setTab(t); }} />
 
       {/* ChatPanel, SearchFAB, SearchSheet, search entity modals — unchanged */}
-      {showChat && result && stored && stored.lastAnalyzedIndex >= 0 && (
+      {showChat && result && stored && currentChapterIndex >= 0 && stored.lastAnalyzedIndex >= 0 && (
         <ChatPanel
           bookTitle={book.title}
           bookAuthor={book.author}

@@ -4,9 +4,6 @@ import { useRef, useState, useEffect } from 'react';
 
 interface ExploreHeaderProps {
   bookTitle: string;
-  /** The bookmark, by the chapter's own name. */
-  chapter: string | null;
-  onChapterPillTap: () => void;
   onOpenWorkshop: () => void;
   onOpenChat: () => void;
   onOpenSettings: () => void;
@@ -20,8 +17,6 @@ interface ExploreHeaderProps {
 
 export default function ExploreHeader({
   bookTitle,
-  chapter,
-  onChapterPillTap,
   onOpenWorkshop,
   onOpenChat,
   onOpenSettings,
@@ -47,18 +42,9 @@ export default function ExploreHeader({
 
   return (
     <header className="bg-paper-raised border-b border-border pl-4 pr-1 py-1 flex items-center justify-between gap-2 flex-shrink-0 lg:pl-20">
-      <h1 className="font-serif italic text-ink text-sm truncate min-w-0 flex-1">
+      <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">
         {bookTitle}
       </h1>
-
-      <button
-        onClick={onChapterPillTap}
-        aria-label={chapter ? `You have read up to ${chapter}. Change it` : 'Say how far you have read'}
-        className="flex min-h-11 max-w-[45%] flex-shrink-0 items-center gap-1.5 rounded-full bg-paper-dark px-3.5 text-[13px] text-ink-soft"
-      >
-        <svg aria-hidden viewBox="0 0 12 16" width="9" height="12" fill="currentColor" className="flex-shrink-0 text-rust"><path d="M1 0h10a1 1 0 0 1 1 1v15l-6-4-6 4V1a1 1 0 0 1 1-1Z" /></svg>
-        <span className="truncate">{chapter ?? 'Not started'}</span>
-      </button>
 
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button

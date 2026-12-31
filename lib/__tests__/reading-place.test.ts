@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { AnalysisResult, StoredBookState } from '@/types';
-import { placeAt, spoilerCeiling, withoutAnalysisFrom } from '../reading-place';
+import { NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '../reading-place';
 
 const result = (summary: string): AnalysisResult => ({ characters: [], summary });
 const book = (more: Partial<StoredBookState> = {}): StoredBookState => ({
@@ -15,6 +15,13 @@ it('never shows anything past the bookmark, whatever is asked for', () => {
   // The bookmark is on a chapter that wasn't analyzed.
   expect(placeAt(book({ readingBookmark: 4 }), 5)).toEqual({ index: 4, result: result('3'), viewing: 3 });
   expect(placeAt(book({ readingBookmark: 0 }), 5).result.summary).toBe('');
+});
+
+it('shows nothing at all to someone who has not started', () => {
+  const s = book({ readingBookmark: NOT_STARTED, snapshots: [0, 1].map((index) => ({ index, result: result(String(index)) })), lastAnalyzedIndex: 1 });
+  expect(spoilerCeiling(s)).toBe(-1);
+  for (const wanted of [-1, 0, 1]) expect(placeAt(s, wanted).result).toEqual({ characters: [], summary: '' });
+  expect(placeAt({ ...s, readingBookmark: 0 }, 0).result.summary).toBe('0');
 });
 
 it('shows the latest without a bookmark, or when it is ahead of the analysis', () => {

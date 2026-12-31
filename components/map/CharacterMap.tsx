@@ -356,7 +356,7 @@ export default function CharacterMap({
   if (!frame || cast.length === 0) {
     return (
       <>
-        <div className="flex flex-1 items-center justify-center p-8 text-center text-ink-soft lg:pl-20"><p>Read a chapter to see where everyone is.</p></div>
+        <div className="flex flex-1 items-center justify-center p-8 text-center text-ink-soft lg:pl-20"><p>When you have read a chapter, everyone in it appears here.</p></div>
         {bar({ title: chapterName(lastChapter), stop: '' })}
       </>
     );
@@ -548,12 +548,12 @@ export default function CharacterMap({
           })}
         </ul>
 
-        <input
-          type="range" min={0} max={Math.max(0, ends.length - 1)} value={chapterPosition} disabled={ends.length < 2}
+        {ends.length > 1 && <input
+          type="range" min={0} max={ends.length - 1} value={chapterPosition}
           onChange={(e) => goTo(ends[Number(e.target.value)])} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
           className="chapter-slider mx-4 block h-8 w-[calc(100%-2rem)]"
-          style={{ '--done': `${ends.length > 1 ? (chapterPosition / (ends.length - 1)) * 100 : 100}%` } as CSSProperties}
-        />
+          style={{ '--done': `${(chapterPosition / (ends.length - 1)) * 100}%` } as CSSProperties}
+        />}
       </div>
       {bar({
         title: chapterName(frame.index),

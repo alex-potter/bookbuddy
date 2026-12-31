@@ -96,7 +96,7 @@ export default function ChapterList({ chapters, books, here, lastAnalyzed, analy
         <section key={b.index}>
           {books.length > 1 && (
             <button onClick={() => toggle(b.index)} aria-expanded={open.has(b.index)} className="flex min-h-12 w-full items-center gap-2 px-1 text-left">
-              <span className="min-w-0 flex-1 truncate font-serif text-base text-ink">{b.title}</span>
+              <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{b.title}</span>
               <span className="flex-shrink-0 text-xs text-ink-soft">{howMany(b.chapters.length)}</span>
               <span aria-hidden className={`text-ink-dim transition-transform ${open.has(b.index) ? 'rotate-90' : ''}`}>›</span>
             </button>

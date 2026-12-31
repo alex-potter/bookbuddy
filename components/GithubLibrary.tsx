@@ -15,7 +15,7 @@ function BookRow({ title, author, note, disabled, onClick }: { title: string; au
   return (
     <li>
       <button onClick={onClick} disabled={disabled} className="block min-h-14 w-full rounded-xl border border-border bg-paper-raised px-4 py-2.5 text-left disabled:opacity-50">
-        <span className="block font-serif text-base leading-snug text-ink">{title}</span>
+        <span className="block text-base font-medium leading-snug text-ink">{title}</span>
         <span className="block text-[13px] text-ink-soft" aria-live="polite">{note ?? author}</span>
       </button>
     </li>

@@ -1,13 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import { Newsreader, JetBrains_Mono } from 'next/font/google';
+import { JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import PwaProviders from './PwaProviders';
-
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  variable: '--font-newsreader',
-  display: 'swap',
-});
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
@@ -43,7 +37,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const isCapacitor = IS_CAPACITOR;
   return (
-    <html lang="en" suppressHydrationWarning className={`${newsreader.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${jetbrainsMono.variable}`}>
       <head>
         {/* Inline script prevents flash-of-wrong-theme before React hydrates */}
         <script

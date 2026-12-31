@@ -58,7 +58,7 @@ export default function WorkshopScreen(props: Props) {
         </button>
         <div className="min-w-0">
           <h1 className="text-base font-semibold leading-tight text-ink">{view === 'people' ? 'Fix people and places' : view === 'range' ? 'First and last chapter' : 'Chapters'}</h1>
-          <p className="truncate font-serif text-[13px] italic text-ink-soft">{book.title}</p>
+          <p className="truncate text-[13px] text-ink-soft">{book.title}</p>
         </div>
       </header>
 

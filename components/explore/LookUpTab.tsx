@@ -30,7 +30,7 @@ export default function LookUpTab({ snapshots, chapterIndex, chapterTitles, onOp
   const focus = useMemo(() => chapterFocus(snapshots, chapterIndex), [snapshots, chapterIndex]);
   const [shown, setShown] = useState<Shown>('people');
   const [query, setQuery] = useState('');
-  if (!focus) return <p className="p-8 text-center text-ink-soft">Read a chapter, and everyone in it is listed here.</p>;
+  if (!focus) return <p className="p-8 text-center text-ink-soft">When you have read a chapter, everyone in it is listed here.</p>;
 
   const locations = snapshots.find((s) => s.index === focus.index)?.result.locations ?? [];
   const lastIn = (index: number) => (index < 0 ? '' : index === focus.index ? 'in this chapter' : `last in “${shortTitle(chapterTitles[index] ?? '')}”`);
