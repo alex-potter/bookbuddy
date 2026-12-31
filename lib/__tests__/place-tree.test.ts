@@ -324,3 +324,30 @@ describe('ships that leave', () => {
     expect(ports(at('Ganymede tunnels'))).toEqual(['Ganymede', 'Tycho Station']);
   });
 });
+
+describe('names of rooms', () => {
+  it('does not say a word twice when a room takes its building’s name', () => {
+    const named = (room: string, owner: string) => nameRooms([place(room, 'room', owner)]).places[0].name;
+    expect(named('hotel lobby', 'Las Vegas hotel')).toBe('Las Vegas hotel lobby');
+    expect(named('convention center seminar room', 'The Vortex SF convention')).toBe('Vortex SF convention center seminar room');
+    expect(named('hotel', 'Las Vegas hotel')).toBe('hotel');
+    expect(named('lobby', 'Las Vegas hotel')).toBe('Las Vegas hotel lobby');
+  });
+
+  it('names a nameless house after its village, and forgets the short name once the story leaves', () => {
+    const { places } = nameRooms([place('house', 'site', 'Tifan’s Well'), place('wagon', 'site', 'Tifan’s Well', { moves: true }), place('hills', 'region', 'Cairhien')]);
+    expect(places.map((p) => p.name)).toEqual(['Tifan’s Well house', 'wagon', 'hills']);
+    const all = [place('Tifan’s Well', 'settlement'), places[0]];
+    const known = (text: string) => forgetShortNames({ characters: [person('Moiraine', 'Tifan’s Well house')], locations: all, summary: '' }, text).locations![1].aliases;
+    expect(known('Moiraine sat down.')).toEqual(['house']);
+    expect(known('They rode back to Tifan’s Well.')).toEqual(['house']);
+    expect(known('Rand saw a house in Falme.')).toEqual([]);
+  });
+
+  it('keeps what is inside a renamed house in it, and the gardens of two towns apart', () => {
+    const { places } = nameRooms([place('house', 'site', 'Falme'), place('room under the eaves', 'room', 'house'), place('Baron’s keep', 'site', 'Giedi Prime')]);
+    expect(places.map((p) => `${p.name} < ${p.parentLocation}`)).toEqual(['Falme house < Falme', 'room under the eaves < Falme house', 'Baron’s keep < Giedi Prime']);
+    expect(chapters([place('Arafel', 'region'), place('garden', 'site', 'Arafel')], [place('White Tower', 'site'), place('White Tower garden', 'site', 'White Tower', { aliases: ['garden'] })]))
+      .toEqual(['Arafel', 'garden < Arafel', 'White Tower', 'White Tower garden < White Tower']);
+  });
+});

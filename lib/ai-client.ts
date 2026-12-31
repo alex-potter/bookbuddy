@@ -21,7 +21,7 @@ import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
-import { separateListed, separateUnproven, useCommonNames } from './unproven-names';
+import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
 import { validateCharactersAgainstText, validateLocationsAgainstText } from './validate-entities';
 import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
@@ -432,7 +432,7 @@ function groundInText(delta: ChapterDelta, title: string, text: string, before: 
   const known = before.locations ?? [];
   const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
   const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
-  const listedPeople = sanitizeEntityNames(delta.updatedCharacters);
+  const listedPeople = dropRemarks(sanitizeEntityNames(delta.updatedCharacters), before.characters, text);
   const teller = isFirstPerson(text) ? narratorOf(listedPeople, text) : undefined;
   const named = separateListed(validateCharactersAgainstText(listedPeople.filter((c) => c !== teller), text).validated);
   // The narrator needn't be named in the chapter, but a name nobody has given yet is the model's own knowledge.

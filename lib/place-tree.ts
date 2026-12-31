@@ -90,6 +90,8 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   // "A village near Caemlyn" isn't Caemlyn.
   if (ELSEWHERE.test(a.name) !== ELSEWHERE.test(b.name)) return false;
   if ((a.size === 'room' || b.size === 'room') && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
+  // The "garden" of a house in Arafel isn't the "White Tower garden".
+  if (a.size === 'site' && b.size === 'site' && !ownA.length !== !ownB.length && a.parentLocation && b.parentLocation && key(a.parentLocation) !== key(b.parentLocation)) return false;
   // Ships go by the end of their name: "the King" is the "Agatha King". Just "the ship" could be any.
   const isNamed = [a, b].every((l) => /\p{Lu}/u.test(l.name.replace(/^the /i, '')));
   if ((a.moves || b.moves) && isNamed && a.size !== 'room' && b.size !== 'room' && [[a, b], [b, a]].some(([x, y]) => key(x.name).endsWith(` ${key(y.name)}`))) return true;
@@ -203,9 +205,20 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   }));
 }
 
+/** "Las Vegas hotel" and "hotel lobby" make "Las Vegas hotel lobby", without saying "hotel" twice. */
+function joinNames(owner: string, room: string): string {
+  const theirs = owner.split(/\s+/), words = room.split(/\s+/);
+  let n = Math.min(theirs.length, words.length - 1);
+  while (n > 0 && key(theirs.slice(-n).join(' ')) !== key(words.slice(0, n).join(' '))) n--;
+  return [...theirs, ...words.slice(n)].join(' ');
+}
+
+/** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */
+const takesOwnersName = (p: LocationInfo) => p.size === 'room' || (p.size === 'site' && !p.moves);
+
 /**
- * Many ships have a bridge, and many castles a great hall. A room without a name of
- * its own takes its building's: "Donnager bridge". Returns the new name for each old
+ * Many ships have a bridge, and many castles a great hall. A place without a name of
+ * its own takes that of what it is in: "Donnager bridge", "Tifan’s Well house". Returns the new name for each old
  * one, unless two rooms in this chapter shared it.
  */
 export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; renamed: Map<string, string> } {
@@ -213,16 +226,19 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
   const shared = new Set<string>();
   const result = places.map((p) => {
     const owner = p.parentLocation?.replace(/^the /i, '');
-    if (p.size !== 'room' || !isRealPlace(owner) || nameParts(p.name).length || !nameParts(owner).length) return p;
+    if (!takesOwnersName(p) || !isRealPlace(owner) || nameParts(p.name).length || !nameParts(owner).length) return p;
     const plain = p.name.replace(/^the /i, '');
-    if (key(plain).includes(key(owner))) return p;
-    const name = `${owner} ${plain}`;
+    // "Baron’s keep" says whose it is, and "village near Caemlyn inn" would only confuse.
+    if (p.size === 'site' && (/['’]s\b|\s\p{Lu}/u.test(plain) || ELSEWHERE.test(owner) || / (on|in|at) /.test(owner))) return p;
+    if (key(plain).includes(key(owner)) || key(owner).endsWith(` ${key(plain)}`)) return p;
+    const name = joinNames(owner, plain);
     if (renamed.has(key(p.name)) && renamed.get(key(p.name)) !== name) shared.add(key(p.name));
     renamed.set(key(p.name), name);
     return { ...p, name, aliases: [...new Set([...(p.aliases ?? []), plain])] };
   });
   shared.forEach((k) => renamed.delete(k));
-  return { places: result, renamed };
+  // What is inside a renamed place follows it.
+  return { places: result.map((p) => { const parent = p.parentLocation && renamed.get(key(p.parentLocation)); return parent && key(parent) !== key(p.name) ? { ...p, parentLocation: parent } : p; }), renamed };
 }
 
 /**
@@ -355,6 +371,7 @@ export function stopsOf(c: Character): string[] {
 /**
  * "Hotel room" means the one on Eros only while the story is there. Before a chapter that neither names
  * the building nor has someone who was in it, its rooms lose such short names, or the next hotel would be it.
+ * The same goes for "house" once the story leaves its village.
  */
 export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResult {
   const places = r.locations ?? [];
@@ -367,8 +384,14 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
   return {
     ...r,
     locations: r.locations?.map((p) => {
-      const short = p.size === 'room' && nameParts(p.name).length ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
+      const short = takesOwnersName(p) && nameParts(p.name).length ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
       if (!short.length) return p;
+      if (p.size === 'site') {
+        const town = placesAround(p, places).find((o) => nameParts(o.name).length);
+        // A story set on Arrakis names it in every chapter, which says nothing about one house there.
+        if (!town || occupied.has(p) || (isNamed(namesOf(town)) && rank(town) >= PLACE_SIZES.indexOf('settlement'))) return p;
+        return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
+      }
       const building = placesAround(p, places).find((o) => o.size !== 'room');
       if (!building || occupied.has(building) || isNamed(namesOf(building))) return p;
       return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Character } from '@/types';
 import { otherNames } from '../names';
-import { separateListed, separateUnproven, useCommonNames } from '../unproven-names';
+import { dropRemarks, separateListed, separateUnproven, useCommonNames } from '../unproven-names';
 
 const person = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'main', status: 'alive' }) as unknown as Character;
 const known = [person('Elan Morin', ['Betrayer of Hope']), person('Ned', ['Eddard Stark']), person('Strider')];
@@ -54,4 +54,11 @@ it('shows only other names that tell the reader something', () => {
   expect(otherNames('Canterbury bridge', ['bridge'])).toEqual([]);
   expect(otherNames('Jim Holden', ['Holden', 'XO', 'xo', 'Captain Holden'])).toEqual(['XO', 'Captain Holden']);
   expect(otherNames('Rocinante', ['Tachi', 'the Rocinante'])).toEqual(['Tachi']);
+});
+
+it('does not list a remark as a nickname', () => {
+  const aliases = (given: string[], text: string, known: Character[] = []) => dropRemarks([person('Bob', given)], known, text)[0].aliases;
+  expect(aliases(['Robert', 'rich guy', 'the stranger'], '“Hey, rich guy!” Robert saw the stranger. The stranger ate. “Stranger,” he said.')).toEqual(['Robert', 'the stranger']);
+  expect(aliases(['the stranger'], 'The stranger was Bob.', [person('The Stranger')])).toEqual(['the stranger']);
+  expect(aliases(['鲍勃'], '他来了。')).toEqual(['鲍勃']);
 });

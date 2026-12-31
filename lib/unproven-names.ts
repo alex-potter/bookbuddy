@@ -60,6 +60,29 @@ export function separateListed(people: Character[]): Character[] {
   });
 }
 
+/** How often a chapter has to use a name without a capital for it to be more than a remark. */
+const REPEATED = 3;
+
+/**
+ * "The stranger" can be what a chapter calls someone, but "rich guy" and "little brother" are remarks made once.
+ * A name that the reader already knows someone by stays, since it is what joins the two.
+ */
+export function dropRemarks(people: Character[], known: Character[], text: string): Character[] {
+  const plain = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/^(the|an?|my|our|his|her|their) /, '').trim();
+  const words = ` ${plain(text).split(/[^\p{L}\p{N}'-]+/u).join(' ')} `;
+  const names = new Set(known.flatMap((k) => [k.name, ...(k.aliases ?? [])]).map(plain));
+  const isRemark = (alias: string) => {
+    const own = alias.trim().replace(/^(the|an?|my|our|his|her|their) /i, '');
+    // Scripts without capitals have no lowercase letters either.
+    if (!/\p{Ll}/u.test(own) || /\p{Lu}/u.test(own) || names.has(plain(alias))) return false;
+    return words.split(` ${plain(alias).split(/[^\p{L}\p{N}'-]+/u).join(' ')} `).length <= REPEATED;
+  };
+  return people.map((c) => {
+    const aliases = c.aliases?.filter((a) => !isRemark(a));
+    return aliases && aliases.length < c.aliases!.length ? { ...c, aliases } : c;
+  });
+}
+
 /** How many times more often a new name must come up to replace the one given. */
 const CLEARLY = 5;
 
