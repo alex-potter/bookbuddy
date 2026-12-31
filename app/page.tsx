@@ -1184,8 +1184,15 @@ export default function Home() {
   }
 
   async function loadBookFromMeta(title: string, author: string) {
-    let stored = await loadBookState(title, author);
-    if (!stored) return;
+    let stored = await loadBookState(title, author).catch(() => null);
+    if (!stored) {
+      // The browser can lose what it stored. Say so, or the app would seem to have forgotten everything.
+      rememberOpenBook(null);
+      setImportError(`“${title}” can’t be read from this device’s storage any more. If you have an export of it, import that. Otherwise open the book’s file again.`);
+      setUploadTab('mybooks');
+      return;
+    }
+    setImportError(null);
 
     // Try to restore chapter texts from IndexedDB
     let textMap: Map<string, string> | null = null;
@@ -1559,7 +1566,8 @@ export default function Home() {
 
   if (!book) {
     void myBooksRev; void migrationDone; // trigger re-render after deletion or migration
-    const savedBooks = listSavedBooks();
+    // Not in the first render: the page was built without any, and its text would stay.
+    const savedBooks = migrationDone ? listSavedBooks() : [];
     return (
       <main className="min-h-full flex flex-col bg-paper">
         <UpdateNotice />

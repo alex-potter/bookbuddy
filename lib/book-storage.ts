@@ -106,7 +106,8 @@ export async function restoreIndex(): Promise<number> {
     if (typeof key !== 'string' || listed.has(key)) continue;
     const at = key.lastIndexOf('::');
     const [title, author] = [key.slice(0, at), key.slice(at + 2)];
-    const state = at > 0 ? await loadBookState(title, author) : null;
+    // One that can't be read mustn't keep the others off the list.
+    const state = at > 0 ? await loadBookState(title, author).catch(() => null) : null;
     if (!state) continue;
     updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
     found++;
@@ -157,7 +158,8 @@ function keepBooks() {
 export async function saveBookState(title: string, author: string, state: StoredBookState): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STATE_STORE, 'readwrite');
+    // Strict: written to the disk before it counts as saved, or a phone that dies takes the book with it.
+    const tx = db.transaction(STATE_STORE, 'readwrite', { durability: 'strict' });
     tx.objectStore(STATE_STORE).put({ ...state, snapshots: shareUnchanged(state.snapshots ?? []) }, dbKey(title, author));
     tx.oncomplete = () => {
       updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);

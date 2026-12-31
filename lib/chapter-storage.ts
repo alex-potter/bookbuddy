@@ -35,7 +35,7 @@ export async function saveChapters(
 ): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
+    const tx = db.transaction(STORE, 'readwrite', { durability: 'strict' });
     tx.objectStore(STORE).put(chapters, dbKey(title, author));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
