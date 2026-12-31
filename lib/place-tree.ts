@@ -232,31 +232,30 @@ export function fixCapitals(places: LocationInfo[], known: LocationInfo[], text:
 const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p, ...placesAround(p, places)].find((o) => isLevel(o.name) && rank(o) < PLACE_SIZES.indexOf('site'));
 
 /**
- * Whether a place is on a level the story has left. Every floor of a dungeon has a boss room, and with the last
- * one in sight a model takes the next for the same. Someone who stayed behind may still be mentioned, so a level
- * counts only with a fair share of what the chapter says about the main characters. Someone in a place that isn't
- * known to be on any level is on the one the story got to last.
+ * The level where the story is now, if it has levels. Every floor of a dungeon has a boss room, and with the last
+ * one in sight a model takes the next for the same. Main characters with a fair share of the chapter's mentions
+ * count. Someone in a place that isn't known to be on any level is on the one the story got to last.
  */
-function levelsNow(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): LocationInfo[] {
+function levelNow(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): LocationInfo | undefined {
   const places = r.locations ?? [], mentions = new Map<LocationInfo, number>();
   const latest = places.filter((p) => levelOf(p, places) === p).pop();
-  if (!latest) return [];
+  if (!latest) return undefined;
   const count = countCapitalized(text);
   for (const c of r.characters) {
     const level = c.importance !== 'main' ? undefined : levelOf(findPlace(places, c.currentLocation), places) ?? latest;
     const said = Math.max(0, ...[c.name, ...(c.aliases ?? [])].flatMap(nameParts).map((w) => count.get(w) ?? 0));
     if (level && said) mentions.set(level, (mentions.get(level) ?? 0) + said);
   }
-  const [top, ...others] = [...mentions].sort((x, y) => y[1] - x[1]);
-  // On a visit to an old friend, the floor they were last seen on comes up often. Stories seldom go back up.
-  return top ? [top[0], ...others.filter(([l, n]) => n >= top[1] / 3 && places.indexOf(l) > places.indexOf(top[0])).map(([l]) => l)] : [];
+  // On a visit to an old friend, the floor they were last seen on comes up the most. Stories seldom go back up.
+  const most = Math.max(0, ...mentions.values()), fair = [...mentions].filter(([, n]) => n >= most / 3).map(([l]) => l);
+  return fair.sort((x, y) => places.indexOf(y) - places.indexOf(x))[0];
 }
 
 /** Whether a place is on a level the story has left, or is such a level itself. */
 function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): (p: LocationInfo) => boolean {
-  const places = r.locations ?? [], levels = levelsNow(r, text);
-  if (!levels.length) return () => false;
-  return (p) => { const level = levelOf(p, places); return !!level && !levels.some((l) => l === level || placesAround(l, places).includes(level)); };
+  const places = r.locations ?? [], now = levelNow(r, text);
+  if (!now) return () => false;
+  return (p) => { const level = levelOf(p, places); return !!level && level !== now && !placesAround(now, places).includes(level); };
 }
 
 /** What the model is told: whoever stayed on another level is met on this one, if at all. Told where they were, it would take everyone back there. */
@@ -267,7 +266,7 @@ export function hideLeftBehind(r: AnalysisResult, text: string): AnalysisResult 
 
 /** A new place goes on the level where the story is, and not on one it has left, unless the quote is about that one. */
 export function onThisLevel(places: LocationInfo[], before: AnalysisResult, text: string): LocationInfo[] {
-  const known = before.locations ?? [], isLeft = leftBehind(before, text), [now] = levelsNow(before, text);
+  const known = before.locations ?? [], isLeft = leftBehind(before, text), now = levelNow(before, text);
   if (!now) return places;
   return places.map((p) => {
     const parent = findPlace(known, p.parentLocation);
