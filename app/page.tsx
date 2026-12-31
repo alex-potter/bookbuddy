@@ -48,14 +48,13 @@ import BookStructureEditor from '@/components/BookStructureEditor';
 import { useDerivedEntities } from '@/lib/use-derived-entities';
 import { buildContainer, getActiveParentArcs, getStaleBooks, computeArcGroupingHash, getExcludedOrders, findBookForChapter } from '@/lib/series';
 import { generateParentArcs, generateSeriesArcs } from '@/lib/generate-arcs';
-import SearchFAB from '@/components/SearchFAB';
 import SearchSheet from '@/components/SearchSheet';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import ExploreHeader from '@/components/explore/ExploreHeader';
 import BottomNav from '@/components/explore/BottomNav';
-import PullUpSheet from '@/components/explore/PullUpSheet';
+import ChapterBar, { type ChapterMoment } from '@/components/explore/ChapterBar';
 import RecapStrip from '@/components/explore/RecapStrip';
 import ChapterTabs from '@/components/explore/ChapterTabs';
 import WorkshopScreen from '@/components/workshop/WorkshopScreen';
@@ -330,6 +329,9 @@ export default function Home() {
   const [spoilerDismissedIndex, setSpoilerDismissedIndex] = useState<number | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  /** Where the bookmark was, while "Undo" is offered. */
+  const [undoTo, setUndoTo] = useState<number | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [showMore, setShowMore] = useState(false);
   const bookTypes = useAccept(BOOK_TYPES);
   const sharedTypes = useAccept(BOOK_FILES);
@@ -467,6 +469,15 @@ export default function Home() {
       storedRef.current = updated;
       persistState(book.title, book.author, updated);
     }
+  }
+
+  function stopReading() { analyzeCancelRef.current = true; rebuildCancelRef.current = true; setStopping(true); }
+
+  /** Tapping "Next chapter" by accident shows a chapter that wasn't read, so it can be taken back for a while. */
+  function offerUndo(from: number) {
+    clearTimeout(undoTimer.current);
+    setUndoTo(from);
+    undoTimer.current = setTimeout(() => setUndoTo(null), 8000);
   }
 
   /** Show a chapter, but never past the bookmark. */
@@ -1781,6 +1792,20 @@ export default function Home() {
     else handleChapterChange(next.target);
     if (next.toAnalyze) setCurrentIndex(next.target);
   }
+  // The chapter bar, the same on every tab.
+  const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
+  const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
+  const barNote = later === undefined ? (next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
+  const chapterBar = (at: ChapterMoment) => (
+    <ChapterBar
+      {...at} onList={() => setShowWorkshop(true)}
+      next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
+      onNext={() => { if (next && !next.needsText) offerUndo(currentChapterIndex); addNext(); }}
+      progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null} onStop={stopReading}
+      waiting={waiting} stopping={stopping}
+      onUndo={undoTo === null ? undefined : () => { handleSetBookmark(undoTo); setUndoTo(null); }}
+    />
+  );
   /** Put the bookmark on a chapter, and analyze what is missing up to there. */
   function readUpTo(index: number) {
     if (!stored || !book) return;
@@ -1872,7 +1897,7 @@ export default function Home() {
           next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
           onNext={addNext}
           progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null}
-          onStop={() => { analyzeCancelRef.current = true; rebuildCancelRef.current = true; }}
+          onStop={stopReading}
           onReadUpTo={readUpTo}
           onShow={(i) => { goTo(i); setTab('map'); setShowWorkshop(false); }}
           onRecap={setRecapChapter}
@@ -1914,6 +1939,7 @@ export default function Home() {
           setBookmarkModalMode('update');
           setShowBookmarkModal(true);
         }}
+        onSearch={result && hasStoredState && !showMap ? () => setShowSearch(true) : undefined}
         onOpenWorkshop={() => setShowWorkshop(true)}
         onAnswers={stored?.answered?.length ? () => setShowDoubts('answers') : undefined}
         onReport={() => setShowReport(true)}
@@ -1932,7 +1958,7 @@ export default function Home() {
 
       {/* Main scrollable content area */}
       {/* Another tab or chapter starts at the top. */}
-      <div key={`${tab}-${currentIndex}`} className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-32 lg:pl-20'}>
+      <div key={`${tab}-${currentIndex}`} className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-8 lg:pl-20'}>
 {/* Spoiler banner */}
         {showSpoilerBanner && (
           <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-rust/10 border border-rust/30 rounded-xl flex-shrink-0">
@@ -2007,7 +2033,8 @@ export default function Home() {
         {incomingUrl && (analyzing || rebuilding) && (
           <p className="mb-3 text-[13px] text-ink-soft">Your new book will open when this finishes.</p>
         )}
-        {(analyzing || rebuilding) && rebuildProgress && (
+        {/* Later the chapter bar shows this. */}
+        {(analyzing || rebuilding) && rebuildProgress && !hasStoredState && (
           <div role="status" className="mb-3 rounded-xl border border-border bg-paper-raised pl-4 pr-1 pt-1">
             <div className="flex items-center gap-3">
               <span className="h-3.5 w-3.5 flex-shrink-0 animate-spin rounded-full border-2 border-rust border-t-transparent" />
@@ -2018,7 +2045,7 @@ export default function Home() {
                 </p>
               </div>
               <button
-                onClick={() => { if (rebuilding) rebuildCancelRef.current = true; else analyzeCancelRef.current = true; setStopping(true); }}
+                onClick={stopReading}
                 disabled={stopping}
                 className="min-h-11 flex-shrink-0 px-3 text-[13px] text-ink-soft disabled:opacity-60"
               >
@@ -2061,8 +2088,7 @@ export default function Home() {
           onResultEdit={applyResultEdit}
           onSearch={() => setShowSearch(true)}
           onRecap={setRecapChapter}
-          next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
-          onNext={addNext}
+          bar={({ title, stop, ...step }) => chapterBar({ title, note: [stop, barNote].filter(Boolean).join(' · '), ...step })}
           onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
           bookTitle={book.title}
           checks={doubtful.length}
@@ -2074,18 +2100,15 @@ export default function Home() {
             persistState(book.title, book.author, storedRef.current);
             setContainerRev((r) => r + 1); // stored state lives in a ref, so ask for a redraw
           }}
-          busy={busy}
         />
       )}
 
-      {/* PullUpSheet — bottom chapter navigation */}
-      {!showMap && <PullUpSheet
-        chapters={book.chapters}
-        currentIndex={currentIndex}
-        snapshots={readSnapshots}
-        onChapterSelect={(i) => handleChapterChange(i)}
-        visibleChapterOrders={visibleChapterOrders}
-      />}
+      {/* On the map this is part of the map, which goes through a chapter stop by stop. */}
+      {!showMap && hasStoredState && chapterBar({
+        title: normalizeTitle(book.chapters[currentIndex]?.title ?? ''), note: barNote,
+        onBack: earlier === undefined ? undefined : () => handleChapterChange(earlier),
+        onForward: later === undefined ? undefined : () => handleChapterChange(later),
+      })}
 
       {/* BottomNav — 4-tab bar */}
       <BottomNav activeTab={tab} onChange={setTab} />
@@ -2103,9 +2126,6 @@ export default function Home() {
           chapterTitles={book.chapters.map((ch) => ch.title)}
           onClose={() => setShowChat(false)}
         />
-      )}
-      {result && stored && hasStoredState && !showSearch && !searchEntity && !showMap && (
-        <SearchFAB onClick={() => setShowSearch(true)} />
       )}
       {result && stored && (
         <SearchSheet

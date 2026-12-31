@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import CharacterMap from '@/components/map/CharacterMap';
+import ChapterBar from '@/components/explore/ChapterBar';
 import BottomNav from '@/components/explore/BottomNav';
 import { sampleSnapshots, sampleTitles } from '@/lib/sample-story';
 
@@ -17,6 +18,7 @@ export default function MapPreview() {
         characters={result.characters} snapshots={sampleSnapshots} lastChapter={sampleSnapshots.length - 1}
         chapterIndex={chapter} chapterTitles={sampleTitles} onChapterChange={setChapter} currentResult={result}
         followed={followed} onFollow={setFollowed}
+        bar={({ title, stop, ...step }) => <ChapterBar {...step} title={title} note={stop} onList={() => {}} next={null} onNext={() => {}} progress={null} onStop={() => {}} />}
       />
       <BottomNav activeTab="map" onChange={() => {}} />
     </main>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit';
@@ -15,6 +15,8 @@ import Face, { FaceColors, faceColors } from '@/components/ui/Face';
 import { useShareInvite } from './useShareInvite';
 import { TOP_BAR, useMapCamera, type Camera } from './useMapCamera';
 
+export interface MapMoment { title: string; stop: string; onBack?: () => void; backLabel?: string; onForward?: () => void; forwardLabel?: string }
+
 interface Props {
   characters: Character[];
   snapshots: Snapshot[];
@@ -28,16 +30,14 @@ interface Props {
   onSearch?: () => void;
   /** Show what happened in a chapter. */
   onRecap?: (chapter: number) => void;
-  /** What the reader can add after the last chapter shown. `count` chapters need analyzing; 0 = none do. */
-  next?: { title: string; count: number; needsText?: boolean } | null;
-  onNext?: () => void;
+  /** The chapter bar below the map. The map says where in the story it is, stop by stop. */
+  bar: (at: MapMoment) => ReactNode;
   /** Set when the whole book is read, so it can go in the shared library. */
   onShare?: () => void;
   /** How many things the reader could check, and what opens them. */
   checks?: number;
   onCheck?: () => void;
   bookTitle?: string;
-  busy?: boolean;
   /** Names of the people to limit the map to. Empty = everyone. */
   followed?: string[];
   onFollow?: (names: string[]) => void;
@@ -85,7 +85,7 @@ function titleRoom(name: string, w: number, h: number): number {
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
 export default function CharacterMap({
-  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, next, onNext, onShare, checks = 0, onCheck, bookTitle, busy, followed, onFollow,
+  characters, snapshots, lastChapter, chapterIndex, chapterTitles, onChapterChange, currentResult, onResultEdit, onSearch, onRecap, bar, onShare, checks = 0, onCheck, bookTitle, followed, onFollow,
 }: Props) {
   const { invited, answer } = useShareInvite(bookTitle, !!onShare, snapshots);
   const allowed = useMemo(() => snapshots.filter((s) => s.index <= lastChapter), [snapshots, lastChapter]);
@@ -355,10 +355,10 @@ export default function CharacterMap({
 
   if (!frame || cast.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-ink-soft lg:pl-20">
-        <p>Read a chapter to see where everyone is.</p>
-        {next && onNext && <button onClick={onNext} disabled={busy} className="rounded-full bg-rust px-5 text-sm font-semibold text-white disabled:opacity-50">{next.needsText ? 'Add the book’s file to keep going' : `I’ve read “${shortTitle(next.title)}”`}</button>}
-      </div>
+      <>
+        <div className="flex flex-1 items-center justify-center p-8 text-center text-ink-soft lg:pl-20"><p>Read a chapter to see where everyone is.</p></div>
+        {bar({ title: chapterName(lastChapter), stop: '' })}
+      </>
     );
   }
 
@@ -504,16 +504,6 @@ export default function CharacterMap({
                 </span>
               )}
             </>
-          ) : next && onNext && atEnd ? (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-ink-soft">{next.needsText ? 'To keep going, add the book’s file. Next:' : next.count > 1 ? `${next.count} chapters to catch up, to` : 'Finished the next chapter?'}</p>
-                <p className="truncate text-[15px] font-semibold text-ink">{normalizeTitle(next.title)}</p>
-              </div>
-              <button onClick={onNext} disabled={busy} className="flex-shrink-0 rounded-full bg-rust px-4 text-[13px] font-semibold text-white disabled:opacity-50">
-                {busy ? 'Reading…' : next.needsText ? 'Add file' : next.count ? 'I’ve read it' : 'Show it'}
-              </button>
-            </>
           ) : onShare && invited && atEnd ? (
             <>
               <div className="min-w-0 flex-1">
@@ -558,27 +548,21 @@ export default function CharacterMap({
           })}
         </ul>
 
-        <div className="flex items-center gap-1 border-t border-border px-1">
-          <button onClick={() => goTo(frameIndex - 1)} disabled={frameIndex === 0} aria-label={frame.step > 0 ? 'Previous stop' : 'Previous chapter'} className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">‹</button>
-          <div className="min-w-0 flex-1 py-1">
-            <p className="flex justify-center gap-1.5 text-xs font-medium text-ink">
-              <span className="truncate">{chapterName(frame.index)}</span>
-              {frame.steps > 1 && <span className="flex-shrink-0 font-normal text-ink-soft" aria-live="polite">stop {frame.step + 1} of {frame.steps}</span>}
-            </p>
-            <input
-              type="range" min={0} max={Math.max(0, ends.length - 1)} value={chapterPosition} disabled={ends.length < 2}
-              onChange={(e) => goTo(ends[Number(e.target.value)])} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
-              className="chapter-slider block h-9 w-full"
-              style={{ '--done': `${ends.length > 1 ? (chapterPosition / (ends.length - 1)) * 100 : 100}%` } as CSSProperties}
-            />
-          </div>
-          {atEnd && next && onNext && selected ? (
-            <button onClick={() => setSelected(null)} aria-label="Add the next chapter" className="h-11 w-11 flex-shrink-0 text-xl font-semibold text-rust">+</button>
-          ) : (
-            <button onClick={() => goTo(frameIndex + 1)} disabled={atEnd} aria-label={frame.step < frame.steps - 1 ? 'Next stop' : 'Next chapter'} className="h-11 w-11 flex-shrink-0 text-xl text-ink-soft disabled:opacity-30">›</button>
-          )}
-        </div>
+        <input
+          type="range" min={0} max={Math.max(0, ends.length - 1)} value={chapterPosition} disabled={ends.length < 2}
+          onChange={(e) => goTo(ends[Number(e.target.value)])} aria-label="Chapter" aria-valuetext={chapterName(frame.index)}
+          className="chapter-slider mx-4 block h-8 w-[calc(100%-2rem)]"
+          style={{ '--done': `${ends.length > 1 ? (chapterPosition / (ends.length - 1)) * 100 : 100}%` } as CSSProperties}
+        />
       </div>
+      {bar({
+        title: chapterName(frame.index),
+        stop: frame.steps > 1 ? `Stop ${frame.step + 1} of ${frame.steps}` : '',
+        onBack: frameIndex > 0 ? () => goTo(frameIndex - 1) : undefined,
+        backLabel: frame.step > 0 ? 'Previous stop' : 'Previous chapter',
+        onForward: atEnd ? undefined : () => goTo(frameIndex + 1),
+        forwardLabel: frame.step < frame.steps - 1 ? 'Next stop' : 'Next chapter',
+      })}
 
       {choosing && onFollow && (
         <GroupPicker

@@ -119,6 +119,10 @@ The Library tab also offers public-domain books (`lib/public-books.ts`). They co
 
 `components/RecapSheet.tsx` tells what happened in a chapter, person by person, for someone who dozed off or has been away. `lib/recap.ts` builds it from stored snapshots, so it costs no requests.
 
+### The chapter bar
+
+`components/explore/ChapterBar.tsx` sits above the tabs on every screen, always in the same place: which chapter this is (tap for the Chapters screen), back, and forward. At the bookmark, forward is "Next chapter", which moves the bookmark and can be undone for a few seconds. It also shows how far the AI is. On the map its arrows go stop by stop, so the map renders it (`bar`). Don't float buttons over it.
+
 ### Characters, Locations and Arcs
 
 `components/explore/ChapterTabs.tsx` shows them from the chapter the reader is on: what it was about first, then the rest by when the reader last met it, folded. `lib/chapter-focus.ts` works that out from the stored chapters, on top of the recap. Finding one name is what search is for.

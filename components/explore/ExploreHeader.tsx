@@ -8,6 +8,8 @@ interface ExploreHeaderProps {
   chapter: string | null;
   onChapterPillTap: () => void;
   onOpenWorkshop: () => void;
+  /** The map has its own search button. */
+  onSearch?: () => void;
   onOpenChat: () => void;
   onOpenSettings: () => void;
   onReport?: () => void;
@@ -23,6 +25,7 @@ export default function ExploreHeader({
   chapter,
   onChapterPillTap,
   onOpenWorkshop,
+  onSearch,
   onOpenChat,
   onOpenSettings,
   onReport,
@@ -60,6 +63,11 @@ export default function ExploreHeader({
         <span className="truncate">{chapter ?? 'Not started'}</span>
       </button>
 
+      {onSearch && (
+        <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-ink-soft">
+          <svg aria-hidden viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
+        </button>
+      )}
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button
           onClick={() => setMenuOpen(!menuOpen)}
