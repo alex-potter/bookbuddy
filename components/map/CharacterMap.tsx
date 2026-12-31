@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
-import { setParentLocation, type SnapshotTransform } from '@/lib/propagate-edit';
-import { placesAround } from '@/lib/place-tree';
-import EntityPicker from '@/components/EntityPicker';
+import type { SnapshotTransform } from '@/lib/propagate-edit';
 import GroupPicker from './GroupPicker';
 import { buildCharacterMap, castOf, openingPlace, pathTo, PORTRAIT, type Box, type MapFrame, type MapNode } from '@/lib/place-layout';
 import CharacterModal from '@/components/CharacterModal';
@@ -13,7 +11,7 @@ import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import Face, { FaceColors, faceColors } from '@/components/ui/Face';
 import { useShareInvite } from './useShareInvite';
-import { TOP_BAR, useMapCamera, type Camera } from './useMapCamera';
+import { useMapCamera, type Camera } from './useMapCamera';
 
 export interface MapMoment { title: string; stop: string; onBack?: () => void; backLabel?: string; onForward?: () => void; forwardLabel?: string }
 
@@ -50,7 +48,6 @@ type Details = { type: 'character' | 'location' | 'arc'; name: string } | null;
 const OPEN_W = 120;
 const OPEN_H = 150;
 const FACE = 36;
-const NOWHERE = 'Not inside anything';
 /** Corners in pixels: soft for whole worlds, square for rooms. */
 const CORNER: Record<PlaceSize, number> = { cosmos: 22, world: 20, region: 16, settlement: 12, district: 9, site: 6, room: 3 };
 /** Older moves are left out of the trail, which would otherwise become a tangle. */
@@ -81,6 +78,9 @@ function titleRoom(name: string, w: number, h: number): number {
   if (w < 46 || h < 30) return 0;
   return name.length * 6.4 > w - 14 && h > 74 ? 34 : 20;
 }
+
+/** Says that a line opens something. */
+const More = () => <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="ml-1 flex-shrink-0 text-ink-dim" aria-hidden><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>;
 
 interface Spot { ax: number; ay: number; ox: number; oy: number; size: number; alpha: number }
 
@@ -129,7 +129,6 @@ export default function CharacterMap({
   const [selected, setSelected] = useState<Selection>(null);
   const [details, setDetails] = useState<Details>(null);
   const [choosing, setChoosing] = useState(false);
-  const [moving, setMoving] = useState<MapNode | null>(null);
   const atEnd = frameIndex >= frames.length - 1;
 
   // ── What to draw ───────────────────────────────────────────────────────────
@@ -274,7 +273,7 @@ export default function CharacterMap({
     const box = pathTo(node).find((n) => !isOpen(n, c)) ?? node;
     const [w, h] = [box.w * c.k, box.h * c.k * c.tall];
     const [x, y] = [(box.x - c.x) * c.k + size.w / 2, (box.y - c.y) * c.k * c.tall + size.h / 2];
-    return Math.min(w, h) >= 24 && x > 16 && x < size.w - 16 && y > TOP_BAR && y < size.h - 16;
+    return Math.min(w, h) >= 24 && x > 16 && x < size.w - 16 && y > 16 && y < size.h - 16;
   };
 
   useLayoutEffect(() => { if (size.w) setAspect(size.w > size.h ? 1.5 : PORTRAIT); }, [size]);
@@ -324,6 +323,8 @@ export default function CharacterMap({
   const centre = [...drawn].reverse().find((n) =>
     Math.min((n.w * cam.k) / size.w, (n.h * ky) / size.h) > 0.7 && Math.abs(n.x - cam.x) < n.w / 2 && Math.abs(n.y - cam.y) < n.h / 2) ?? root;
   const crumbs = pathTo(centre);
+  const asking = checks > 0 && !!onCheck;
+  const shownCrumbs = crumbs.slice(asking ? -1 : -2);
 
   const person = selected?.type === 'character' ? cast.find((c) => c.name === selected.name) : undefined;
   const whereabouts = person && frame?.where.get(person.name);
@@ -348,6 +349,8 @@ export default function CharacterMap({
   const summary = now?.summary;
   const personNow = person && now?.characters.find((c) => c.name === person.name || person.aliases?.includes(c.name));
   const latest = personNow?.recentEvents;
+  const placeNow = place && now?.locations?.find((l) => l.name === place.name);
+  const placeHasDetails = !!place && !!currentResult?.locations?.some((l) => l.name === place.name);
   const company = cast.filter((c) => c !== person && whereabouts && onMap(c.name) && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
   const spots = arrange(cam);
   const chapterName = (i: number) => normalizeTitle(chapterTitles[i] ?? `Chapter ${i + 1}`);
@@ -370,6 +373,34 @@ export default function CharacterMap({
   return (
     <FaceColors.Provider value={colors}>
     <div className="flex min-h-0 flex-1 flex-col lg:pl-16">
+      {/* Above the map, never over it: whatever is behind a button can't be read. */}
+      <div className="flex h-12 flex-shrink-0 items-center border-b border-border bg-paper-raised px-1 text-[13px]">
+        <nav aria-label="Where you are looking" className="flex min-w-0 flex-1 items-center">
+          <button onClick={() => (locked ? (setLocked(false), overview()) : showPlace(root))} aria-pressed={locked} aria-label={locked ? 'The whole map is locked in place. Tap to follow the story again' : 'Show the whole map and keep it in place'} className={`flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 px-2.5 ${locked ? 'font-medium text-rust' : 'text-ink-soft'}`}>
+            {locked && <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg>}
+            All
+          </button>
+          {shownCrumbs.map((n, i) => (
+            <span key={n.id} className={`flex min-w-0 items-center ${n === centre ? '' : 'flex-shrink-[3]'}`}>
+              <span aria-hidden className="flex-shrink-0 text-ink-dim">{i === 0 && crumbs.length > shownCrumbs.length ? '… ›' : '›'}</span>
+              <button onClick={() => showPlace(n)} className={`h-11 min-w-11 truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.label}</button>
+            </span>
+          ))}
+        </nav>
+        {asking && (
+          <button onClick={onCheck} className="flex h-11 flex-shrink-0 items-center gap-1.5 px-2.5 font-medium text-ink">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-amber" />
+            {`${checks} to check`}
+          </button>
+        )}
+        {onRecap && <button onClick={() => onRecap(frame.index)} className="h-11 flex-shrink-0 px-2.5 font-medium text-ink">Recap</button>}
+        {onSearch && (
+          <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-ink-soft">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
+          </button>
+        )}
+      </div>
+
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
           <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
@@ -412,7 +443,7 @@ export default function CharacterMap({
             // Centred on the part of the box that is on screen.
             const left = Math.max(sx(n.x) - w / 2, 0), right = Math.min(sx(n.x) + w / 2, size.w);
             const top = sy(n.y) - h / 2;
-            if (right - left < 40 || top < (open ? TOP_BAR - 14 : -10) || top > size.h) return null;
+            if (right - left < 40 || top < -10 || top > size.h) return null;
             return (
               <div
                 key={n.id}
@@ -437,73 +468,39 @@ export default function CharacterMap({
             );
           })}
         </div>
-
-        {checks > 0 && onCheck && (
-          <button data-map-control onClick={onCheck} className="absolute right-2 top-[3.75rem] z-10 flex h-11 items-center gap-2 rounded-full border border-amber bg-paper-raised px-4 text-[13px] font-medium text-ink shadow-sm">
-            <span aria-hidden className="h-2 w-2 rounded-full bg-amber" />
-            {checks === 1 ? '1 to check' : `${checks} to check`}
-          </button>
-        )}
-
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
-          <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
-            <button onClick={() => (locked ? (setLocked(false), overview()) : showPlace(root))} aria-pressed={locked} aria-label={locked ? 'The whole map is locked in place. Tap to follow the story again' : 'Show the whole map and keep it in place'} className={`flex min-w-11 flex-shrink-0 items-center justify-center gap-1.5 px-2.5 ${locked ? 'font-medium text-rust' : 'text-ink-soft'}`}>
-              {locked && <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg>}
-              All
-            </button>
-            {crumbs.slice(-2).map((n, i) => (
-              <span key={n.id} className="flex min-w-0 items-center">
-                <span className="text-ink-dim">{i === 0 && crumbs.length > 2 ? '… ›' : '›'}</span>
-                <button onClick={() => showPlace(n)} className={`max-w-[7.5rem] truncate px-2 ${n === centre ? 'font-medium text-ink' : 'text-ink-soft'}`}>{n.label}</button>
-              </span>
-            ))}
-          </nav>
-          <span className="flex flex-shrink-0 gap-2">
-          {onRecap && (
-            <button data-map-control onClick={() => onRecap(frame.index)} className="pointer-events-auto h-11 rounded-full border border-border bg-paper-raised px-4 text-[13px] font-medium text-ink shadow-sm">Recap</button>
-          )}
-          {onSearch && (
-            <button data-map-control onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center pointer-events-auto flex-shrink-0 rounded-full border border-border bg-paper-raised text-ink-soft shadow-sm">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3.5 3.5" /></svg>
-            </button>
-          )}
-          </span>
-        </div>
       </div>
 
       <div className="flex-shrink-0 border-t border-border bg-paper-raised">
         {/* Always the same height, so the map doesn't jump when someone is selected. */}
         <div className="flex h-[88px] items-center gap-3 px-4" aria-live="polite">
           {person ? (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] text-ink">
+            <button onClick={() => setDetails({ type: 'character', name: person.name })} className="min-h-11 w-full min-w-0 text-left">
+              <span className="flex items-center text-[15px] text-ink">
+                <span className="truncate">
                   <span className="font-semibold">{person.name}</span>
                   <span className="text-ink-soft">{whereabouts ? (personNow?.status === 'dead' ? ' died in ' : whereabouts.certain && whereabouts.seen === frame.index ? ' is in ' : ' was last in ') : ''}</span>
                   {whereabouts ? <span className="font-semibold">{whereabouts.node.name}</span> : <span className="text-ink-soft"> · whereabouts unknown</span>}
-                </p>
-                <p className="truncate text-xs text-ink-soft">{whereabouts && [
-                  whereabouts.seen === frame.index ? `since ${inChapter(whereabouts.since)}` : `last seen in ${inChapter(whereabouts.seen)}`,
-                  company.length ? `with ${company.join(', ')}` : '',
-                ].filter(Boolean).join(' · ')}</p>
-                {latest && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink">{latest}</p>}
-              </div>
-              <button onClick={() => setDetails({ type: 'character', name: person.name })} className="min-h-10 flex-shrink-0 rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
-            </>
-          ) : place ? (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold text-ink">{place.name}</p>
-                <p className="truncate text-xs text-ink-soft">{[place.place.kind, place.parent?.parent ? `in ${place.parent.name}` : ''].filter(Boolean).join(' · ')}</p>
-                <p className="truncate text-xs text-ink-soft">{peopleIn(place).map((c) => firstName(c.name)).join(', ') || (frame.visible.has(place.id) ? 'Nobody here now' : 'The story gets here later')}</p>
-              </div>
-              {currentResult?.locations?.some((l) => l.name === place.name) && (
-                <span className="flex flex-shrink-0 gap-1.5">
-                  {onResultEdit && <button onClick={() => setMoving(place)} className="rounded-full border border-border px-3.5 text-xs text-ink-soft">Move</button>}
-                  <button onClick={() => setDetails({ type: 'location', name: place.name })} className="rounded-full border border-border px-3.5 text-xs text-ink-soft">Details</button>
                 </span>
-              )}
-            </>
+                <More />
+              </span>
+              <span className="block truncate text-xs text-ink-soft">{whereabouts && [
+                whereabouts.seen === frame.index ? `since ${inChapter(whereabouts.since)}` : `last seen in ${inChapter(whereabouts.seen)}`,
+                company.length ? `with ${company.join(', ')}` : '',
+              ].filter(Boolean).join(' · ')}</span>
+              {latest && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink">{latest}</span>}
+            </button>
+          ) : place ? (
+            <button onClick={() => setDetails({ type: 'location', name: place.name })} disabled={!placeHasDetails} className="min-h-11 w-full min-w-0 text-left">
+              <span className="flex items-center text-[15px] font-semibold text-ink">
+                <span className="truncate">{place.name}</span>
+                {placeHasDetails && <More />}
+              </span>
+              <span className="block truncate text-xs text-ink-soft">{[
+                place.place.kind, place.parent?.parent ? `in ${place.parent.name}` : '',
+                peopleIn(place).map((c) => firstName(c.name)).join(', ') || (frame.visible.has(place.id) ? 'nobody here now' : 'the story gets here later'),
+              ].filter(Boolean).join(' · ')}</span>
+              {placeNow?.description && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink">{placeNow.description}</span>}
+            </button>
           ) : onShare && invited && atEnd ? (
             <>
               <div className="min-w-0 flex-1">
@@ -569,24 +566,6 @@ export default function CharacterMap({
           cast={everyone} arcs={currentResult?.arcs ?? []} chosen={group?.map((c) => c.name) ?? []}
           onClose={() => setChoosing(false)}
           onDone={(names) => { onFollow(names); setChoosing(false); setSelected(null); }}
-        />
-      )}
-      {moving && currentResult && onResultEdit && (
-        <EntityPicker
-          label={`Where is ${moving.name}?`}
-          items={[
-            { name: NOWHERE, description: 'It stands on its own, or the book hasn’t said' },
-            ...(currentResult.locations ?? [])
-              .filter((l) => l.name !== moving.name && !placesAround(l, currentResult.locations ?? []).some((p) => p.name === moving.name))
-              .map((l) => ({ name: l.name, aliases: l.aliases, description: l.parentLocation ? `in ${l.parentLocation}` : l.kind })),
-          ]}
-          onSelect={(name) => {
-            const move = setParentLocation(moving.name, name === NOWHERE ? undefined : name);
-            onResultEdit(move(currentResult), move);
-            setMoving(null);
-            setSelected(null);
-          }}
-          onClose={() => setMoving(null)}
         />
       )}
       {details?.type === 'character' && (() => {

@@ -9,8 +9,6 @@ import type { Box } from '@/lib/place-layout';
 export interface Camera { x: number; y: number; k: number; tall: number }
 
 const FLY_MS = 650;
-/** Height of the buttons over the top of the map. */
-export const TOP_BAR = 58;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -83,14 +81,14 @@ export function useMapCamera(
     wake();
   }, [wake]);
 
-  /** Fill the space under the top buttons with a box. `fill` is the share to use, and `shape` a box whose stretch to copy. */
+  /** Fill the screen with a box. `fill` is the share to use, and `shape` a box whose stretch to copy. */
   const flyToBox = useCallback((b: Box, { fill = 1, instant = false, shape = b }: { fill?: number; instant?: boolean; shape?: Box } = {}) => {
     const { w, h } = live.current.size;
     if (!w) return;
-    const across = w - 12, down = h - TOP_BAR - 8;
+    const across = w - 12, down = h - 12;
     const tall = Math.max(0.4, Math.min(2.5, (down / shape.h) / (across / shape.w)));
     const k = fill * Math.min(across / b.w, down / (b.h * tall));
-    flyTo({ x: b.x, y: b.y - (TOP_BAR - 6) / 2 / (k * tall), k, tall }, instant);
+    flyTo({ x: b.x, y: b.y, k, tall }, instant);
   }, [flyTo]);
 
   useLayoutEffect(() => {
@@ -121,7 +119,6 @@ export function useMapCamera(
       camera.current = { ...c, x: c.x + ox / c.k - ox / k, y: c.y + (oy / c.k - oy / k) / c.tall, k };
     };
     const down = (e: PointerEvent) => {
-      if ((e.target as HTMLElement).closest('[data-map-control]')) return;
       el.setPointerCapture(e.pointerId);
       fingers.set(e.pointerId, local(e));
       if (fingers.size === 1) travelled = 0; else travelled = Infinity;

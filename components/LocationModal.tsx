@@ -3,7 +3,7 @@
 import { otherNames } from '@/lib/names';
 import { normalizeTitle } from '@/lib/normalize-title';
 import { useBackToClose } from '@/lib/use-back-to-close';
-import { renameWhereabouts } from '@/lib/place-tree';
+import { placesAround, renameWhereabouts } from '@/lib/place-tree';
 import { useEffect, useState } from 'react';
 import type { AnalysisResult, LocationInfo, LocationRelationship, Snapshot } from '@/types';
 import { applyLocationReconciliation } from '@/lib/reconcile';
@@ -209,7 +209,9 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
       ? (r: AnalysisResult) => transforms.reduce((acc, fn) => fn(acc), r)
       : undefined;
 
-    onResultEdit({ ...currentResult, locations, characters }, propagate);
+    // `setParentLocation` also marks the place as put there by the reader, so later chapters leave it alone.
+    const edited = { ...currentResult, locations, characters };
+    onResultEdit(parentChanged ? setParentLocation(newName, newParent)(edited) : edited, propagate);
     onClose();
   }
 
@@ -297,15 +299,16 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
           <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none border-border text-ink focus:border-rust" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-ink-dim">Parent Location</label>
+          <label className="text-xs font-semibold text-ink-dim">Inside</label>
           <select
             value={draft.parentLocation}
             onChange={(e) => setDraft({ ...draft, parentLocation: e.target.value })}
             className="mt-1 w-full text-sm px-3 py-1.5 rounded-lg border bg-paper-raised outline-none border-border text-ink focus:border-rust"
           >
-            <option value="">None</option>
+            <option value="">Not inside anything</option>
             {(currentResult?.locations ?? [])
-              .filter((l) => l.name.toLowerCase().trim() !== locationName.toLowerCase().trim())
+              // Not itself, nor anything inside it.
+              .filter((l) => l.name.toLowerCase().trim() !== locationName.toLowerCase().trim() && !placesAround(l, currentResult?.locations ?? []).some((p) => p.name.toLowerCase().trim() === locationName.toLowerCase().trim()))
               .map((l) => (
                 <option key={l.name} value={l.name}>{l.name}</option>
               ))}
@@ -442,7 +445,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                       <button
                         onClick={() => { setDraft(locToDraft({ name: locationName, aliases, parentLocation: currentLoc?.parentLocation, description, recentEvents, relationships })); setMode('edit'); setTab('overview'); }}
                         className="-mt-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
-                        title="Edit location"
+                        aria-label="Edit place"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                       </button>
