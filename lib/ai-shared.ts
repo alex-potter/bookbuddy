@@ -450,6 +450,8 @@ export function mergeDelta(
         name: canonicalName, aliases: allAliases,
         relationships: [...relsSeen.values()], description: mergedDesc,
         importance: mergedImportance, recentEvents: mergedRecent,
+        // The dead are remembered and wondered about, which isn't news. Only being alive is.
+        status: existing.status === 'dead' && updated.status !== 'alive' ? 'dead' : updated.status ?? existing.status,
         stops: [...(existing.stops ?? []), ...stopsOf(updated)],
       };
     } else {

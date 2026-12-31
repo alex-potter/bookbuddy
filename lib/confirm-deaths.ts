@@ -9,10 +9,21 @@ import { findQuote } from './find-quote';
 
 export type Fate = 'dead' | 'alive' | 'unclear';
 
+/**
+ * The same person before this chapter. By name: father and son are both "my Lord", and through that a duke
+ * long dead was taken for his living son, and asked about until an answer brought him back.
+ */
+function asKnown(c: Character, known: Character[]): Character | undefined {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  return known.find((k) => same(k.name, c.name)) ?? known.find((k) => c.aliases?.some((a) => same(a, k.name)) || k.aliases?.some((a) => same(a, c.name)));
+}
+
 /** People the reader knew alive, who are dead after this chapter. Minor ones aren't worth asking about. */
 export function newlyDead(before: AnalysisResult | null, after: AnalysisResult): Character[] {
-  const alive = new Set((before?.characters ?? []).filter((c) => c.status !== 'dead').flatMap((c) => [c.name, ...(c.aliases ?? [])]).map((n) => n.toLowerCase()));
-  return after.characters.filter((c) => c.status === 'dead' && c.importance !== 'minor' && [c.name, ...(c.aliases ?? [])].some((n) => alive.has(n.toLowerCase())));
+  return after.characters.filter((c) => {
+    const was = c.status === 'dead' && c.importance !== 'minor' ? asKnown(c, before?.characters ?? []) : undefined;
+    return !!was && was.status !== 'dead';
+  });
 }
 
 export const deathPrompt = (people: Character[], text: string) => `${text}
@@ -46,7 +57,7 @@ export function applyFates(result: AnalysisResult, asked: Character[], fates: Ar
   const wrong = new Map(asked.flatMap((c) => {
     const answer = fateOf(c), fate = answer?.fate === 'dead' && answer.quote && isCliffhanger(answer.quote, text) ? 'unclear' : answer?.fate;
     if (fate !== 'alive' && fate !== 'unclear') return [];
-    const was = before?.characters.find((k) => names(k).some((n) => names(c).includes(n)))?.status;
+    const was = asKnown(c, before?.characters ?? [])?.status;
     return [[c.name, fate === 'alive' ? 'alive' : was === 'unknown' ? 'unknown' : 'uncertain'] as const];
   }));
   return wrong.size ? { ...result, characters: result.characters.map((c) => (wrong.has(c.name) ? { ...c, status: wrong.get(c.name)! } : c)) } : result;

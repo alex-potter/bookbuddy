@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
+import { mergeDelta } from '../ai-shared';
 import { applyFates, newlyDead } from '../confirm-deaths';
 
 const person = (name: string, status: string, more: Partial<Character> = {}) => ({ name, aliases: [], importance: 'main', status, currentLocation: '', ...more }) as unknown as Character;
@@ -25,4 +26,15 @@ it('takes a blow at the very end of a chapter for a cliffhanger', () => {
   expect(status(`Amos ran. ${later} ${blow} Then it was dark.`)).toBe('uncertain');
   expect(status(`Amos ran. ${blow} ${later}`)).toBe('dead');
   expect(status(`${later} Amos was dead before he fell.`, 'Amos was dead before he fell.')).toBe('dead');
+});
+
+it('leaves the dead alone, even if a living relative is called the same', () => {
+  const duke = person('Leto', 'dead', { aliases: ['my Lord', 'Sire'] }), son = person('Paul', 'alive', { aliases: ['Sire', 'my Lord'] });
+  expect(newlyDead(result(duke, son), result(duke, son))).toEqual([]);
+  expect(newlyDead(result(son, { ...duke, status: 'alive' }), result(duke, son)).map((c) => c.name)).toEqual(['Leto']);
+});
+
+it('keeps the dead dead when others wonder about them, but lets them return', () => {
+  const status = (now: string) => mergeDelta(result(person('Leto', 'dead')), { updatedCharacters: [person('Leto', now)] }).characters[0].status;
+  expect(['uncertain', 'unknown', 'dead', 'alive'].map(status)).toEqual(['dead', 'dead', 'dead', 'alive']);
 });
