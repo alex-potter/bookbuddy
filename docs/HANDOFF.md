@@ -17,7 +17,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 - Moments ("Do you remember this?") are a request of their own. In the chapter request, 40 people were missing in 40 chapters instead of 21, and 48% instead of 54% had the same place as recorded. That is not proven (7 chapters worse, 6 better), but it wasn't worth the risk. **The cost: a chapter takes two requests, so a free day is good for about 200 chapters, and a few seconds longer.**
 
 **Next, in this order:**
-1. **Ask the user** whether twice the requests per chapter is fine. If not: ask for moments only for chapters after the bookmark, which leaves them out of books read in one go and shared.
+1. Two requests per chapter: the user said yes on 12-31, because people read chapter by chapter. More requests are fine if they make it more accurate.
 2. **Release 0.1.4:** push `main`, version in `package.json` and the lock file, `scripts/sync-android-version.js`, build as described under Android, `scripts/sign-release.sh`, try it on the emulator, then `gh release create`.
 3. Still wrong in The Great Hunt: unnamed places with no named place around them ("hollow") or of region size ("hills", "forest"), a bare "hall" that is always Fal Dara's, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model.
