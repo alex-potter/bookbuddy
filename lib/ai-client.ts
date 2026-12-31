@@ -15,6 +15,7 @@ import { askForMissing,
   sanitizeEntityNames,
 } from './ai-shared';
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
+import { groundMoments, type RawMoment } from './moments';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, renameWhereabouts } from './place-tree';
@@ -406,6 +407,7 @@ interface ChapterDelta {
   updatedLocations?: AnalysisResult['locations'];
   updatedArcs?: AnalysisResult['arcs'];
   summary?: string;
+  moments?: RawMoment[];
 }
 
 /** Parse a reply, salvaging the complete entries if it was cut off. Throws if nothing is usable. */
@@ -416,7 +418,7 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
     return JSON.parse(cleaned);
   } catch {
     const salvaged: Record<string, unknown> = {};
-    for (const field of ['characters', 'locations', 'arcs', 'updatedCharacters', 'updatedLocations', 'updatedArcs']) {
+    for (const field of ['characters', 'locations', 'arcs', 'updatedCharacters', 'updatedLocations', 'updatedArcs', 'moments']) {
       const items = extractObjectsFromArray(raw, field);
       if (items.length > 0) salvaged[field] = items;
     }
@@ -498,6 +500,8 @@ export async function analyzeChapterClient(
     for (const c of characters) present.add(c.name);
     const locations = grounded.updatedLocations ?? [];
     for (const l of locations) if (l.parentLocation) placed.add(placeKey(l.name));
+    const after = mergeDelta(base, grounded);
+    const moments = groundMoments(delta.moments, chunk.text, before, after, narrator?.name);
     onEvent?.({
       summary: grounded.summary ?? '',
       characters: characters.map((c) => c.name),
@@ -507,8 +511,9 @@ export async function analyzeChapterClient(
       arcSnapshots: grounded.updatedArcs?.length ? grounded.updatedArcs : undefined,
       chapterProgress: (chunk.index + 0.5) / chunk.total,
       textAnchor: extractTextAnchor(chunk.text),
+      ...(moments.length && { moments }),
     });
-    return mergeDelta(base, grounded);
+    return after;
   };
   const present = new Set<string>(), placed = new Set<string>();
   const updatePrompt = (known: AnalysisResult, chunkText: string, text: string) => {
@@ -533,8 +538,8 @@ export async function analyzeChapterClient(
       delta = await askForDelta(updatePrompt(known, chunk.text, text));
     } else {
       const prompt = buildFullPrompt(bookTitle, bookAuthor, chapter.title, text);
-      const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult>;
-      delta = { updatedCharacters: full.characters, updatedLocations: full.locations, updatedArcs: full.arcs, summary: full.summary };
+      const full = parseAnalysisReply(await callAi(settings, prompt, SYSTEM_PROMPT, { maxTokens, json: FULL_JSON })) as Partial<AnalysisResult> & { moments?: RawMoment[] };
+      delta = { updatedCharacters: full.characters, updatedLocations: full.locations, updatedArcs: full.arcs, summary: full.summary, moments: full.moments };
     }
 
     // Now and then a model lists one or two people and stops. Ask once more, just for the rest.

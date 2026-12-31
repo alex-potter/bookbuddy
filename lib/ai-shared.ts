@@ -50,6 +50,20 @@ const PLACE_RULES = `PLACE RULES:
 - A character's "stops": for anyone who changes place, each listed place they are in, in order, at most 6. Leave out places only remembered, planned or talked about.
 - A character's "currentLocation": the smallest listed place they are in when the text ends. Add the place if missing. No extra words like "on the way to". Being talked about doesn't move anyone.`;
 
+const MOMENT_RULES = `MOMENT RULES:
+- "moments": 3–6 things that happen in this text, in order, from its beginning to its end, so that a reader can tell how far they got.
+- Choose what a reader would remember: an arrival, a fight, a discovery, a decision. Nothing only remembered, planned or talked about.
+- "what" is for someone who has read up to that moment and no further. Use only names the text has given by then, and don't hint at what comes later.`;
+
+const MOMENT_SCHEMA = `"moments": [
+    {
+      "quote": "5–12 words copied exactly from where it happens in the text",
+      "what": "What happens, in one sentence of at most 20 words",
+      "place": "Listed or known place where it happens",
+      "people": ["characters who are there"]
+    }
+  ]`;
+
 export const SCHEMA = `{
   "characters": [
     {
@@ -89,7 +103,8 @@ export const SCHEMA = `{
       "summary": "1–2 sentences on where this arc stands right now"
     }
   ],
-  "summary": "2–3 sentence summary of where the story stands as of the current chapter, from the reader's perspective"
+  "summary": "2–3 sentence summary of where the story stands as of the current chapter, from the reader's perspective",
+  ${MOMENT_SCHEMA}
 }`;
 
 export const DELTA_SCHEMA = `{
@@ -131,7 +146,8 @@ export const DELTA_SCHEMA = `{
       "summary": "1–2 sentences on where this arc stands after this chapter"
     }
   ],
-  "summary": "2–3 sentence summary of where the story stands as of the current chapter"
+  "summary": "2–3 sentence summary of where the story stands as of the current chapter",
+  ${MOMENT_SCHEMA}
 }`;
 
 // ---------------------------------------------------------------------------
@@ -155,6 +171,8 @@ ARC RULES:
 - "status": "active" = ongoing, "resolved" = the goal is met or lost, "dormant" = paused.
 
 ${PLACE_RULES}
+
+${MOMENT_RULES}
 
 Return ONLY a JSON object matching this exact schema (no markdown fences, no explanation):
 ${SCHEMA}`;
@@ -200,7 +218,7 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 7. Update the summary to reflect the story as of the current chapter.
 8. Do NOT use any knowledge of this book beyond what is listed above and the new chapter text.
 
-Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
+Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", "summary" and "moments" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
 }
 
@@ -246,7 +264,9 @@ INSTRUCTIONS — RETURN ONLY CHANGES, NOT THE FULL LIST:
 
 ${PLACE_RULES}
 
-Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", and "summary" (no markdown fences, no explanation):
+${MOMENT_RULES}
+
+Return ONLY a JSON object with "updatedCharacters", "updatedLocations", "updatedArcs", "summary" and "moments" (no markdown fences, no explanation):
 ${DELTA_SCHEMA}`;
 }
 
@@ -257,7 +277,7 @@ ONLY RETURN WHAT IS MISSING. A first pass over this chapter left out these names
 - Return an entry in "updatedCharacters" for each of them who is a person, with every field filled in, including where they are.
 - If a name belongs to someone in KNOWN CHARACTERS, return that person under their known name, with the other name in "aliases".
 - Skip names that aren't people. Return nobody else.
-- "updatedLocations": only places these people are in that aren't known yet. "updatedArcs": []. "summary": "".`;
+- "updatedLocations": only places these people are in that aren't known yet. "updatedArcs": []. "summary": "". "moments": [].`;
 
 // ---------------------------------------------------------------------------
 // Name sanitization

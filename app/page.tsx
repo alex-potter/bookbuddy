@@ -1782,7 +1782,8 @@ export default function Home() {
   // The chapter bar, the same on every tab.
   const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
   const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
-  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (partial ? `Up to ${momentsOf(stored!.snapshots.find((x) => x.index === partial.index)!)[partway!.moment]?.place ?? ''}` : next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
+  const partwayNote = (place?: string) => (place ? `Up to ${place}` : 'You are partway through');
+  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (partial ? partwayNote(momentsOf(stored!.snapshots.find((x) => x.index === partial.index)!)[partway!.moment]?.place) : next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
   const chapterBar = (at: ChapterMoment) => (
     <ChapterBar
       {...at} {...(notStarted && { title: 'Not started yet', note: barNote, onBack: undefined, onForward: undefined })} onList={() => setShowWorkshop(true)}

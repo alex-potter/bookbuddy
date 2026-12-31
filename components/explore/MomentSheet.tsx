@@ -23,7 +23,7 @@ const list = (names: string[]) => (names.length > 3 ? `${names.slice(0, 2).join(
 export default function MomentSheet({ title, moments, from, onFinish, onStop, onClose }: Props) {
   useBackToClose(onClose);
   const [at, setAt] = useState(from);
-  const { place, people } = moments[at];
+  const { place, people, what } = moments[at];
   const yes = () => (at === moments.length - 1 ? onFinish() : setAt(at + 1));
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center">
@@ -36,13 +36,14 @@ export default function MomentSheet({ title, moments, from, onFinish, onStop, on
           <button onClick={onClose} aria-label="Close" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto py-3">
-          {moments.slice(0, at).map((m, i) => <p key={i} className="truncate py-0.5 text-[13px] text-ink-soft">✓ {m.place}</p>)}
+          {moments.slice(0, at).map((m, i) => <p key={i} className="truncate py-0.5 text-[13px] text-ink-soft">✓ {m.what ?? m.place}</p>)}
           <div aria-live="polite" className="mt-2 rounded-2xl border border-border bg-paper p-4">
             <p className="text-[17px] leading-snug text-ink">
-              {at === 0 ? <>The chapter begins with {list(people)} at <strong className="font-semibold">{place}</strong>.</>
-                : <>{list(people)} {people.length > 1 ? 'get' : 'gets'} to <strong className="font-semibold">{place}</strong>.</>}
+              {what ?? (at === 0 ? <>The chapter begins with {list(people)} at <strong className="font-semibold">{place}</strong>.</>
+                : <>{list(people)} {people.length > 1 ? 'get' : 'gets'} to <strong className="font-semibold">{place}</strong>.</>)}
             </p>
-            <div className="mt-3"><FaceRow names={people} /></div>
+            {what && place && <p className="mt-1 text-[13px] text-ink-soft">{place}</p>}
+            {people.length > 0 && <div className="mt-3"><FaceRow names={people} /></div>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">

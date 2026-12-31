@@ -104,6 +104,9 @@ export interface AnalysisResult {
   summary: string;
 }
 
+/** Something that happens in a chapter, in the model's words, never the book's (lib/moments.ts). */
+export interface ChapterMoment { what: string; people: string[]; place?: string }
+
 export interface ChapterEvent {
   summary: string;
   characters: string[];
@@ -113,6 +116,7 @@ export interface ChapterEvent {
   arcSnapshots?: NarrativeArc[];
   chapterProgress: number;
   textAnchor?: string;
+  moments?: ChapterMoment[]; // in order
 }
 
 export interface ReadingPosition {

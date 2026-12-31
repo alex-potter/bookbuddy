@@ -27,7 +27,7 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-2 px-1 text-lg font-semibold leading-snug text-ink">{normalizeTitle(chapterTitles[focus.index] ?? '')}</h1>
-      {isPartway && <p className="mb-3 px-1 text-[15px] leading-relaxed text-ink-soft">You are partway through. What happened appears here when you finish the chapter.</p>}
+      {isPartway && <p className="mb-3 px-1 text-[15px] leading-relaxed text-ink-soft">{summary.length ? 'You are partway through. This is what you remember so far.' : 'You are partway through. What happened appears here when you finish the chapter.'}</p>}
       {summary.map((s) => <p key={s} className="mb-3 px-1 text-[15px] leading-relaxed text-ink">{s}</p>)}
       {places.here.length > 0 && (
         <ul aria-label="Places in this chapter" className="mb-7 mt-4 flex flex-wrap gap-2">
