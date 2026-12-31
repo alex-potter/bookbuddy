@@ -2,7 +2,7 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 07:25 Pacific)
+## START HERE (2026-12-31, 07:55 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
@@ -29,7 +29,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. **Analyze the library again**, now with moments. `dune16` has 24 of 48 chapters (to index 33): as good as the reading before on the same chapters (19% of whereabouts differ from the corrected copy, 20% before), and its moments give nothing away. The day's 500 requests are used up. **Running:** `night.sh dune16 10 57 lw16 7 63` waits for 00:05 Pacific on 2027-01-01, with `MOMENTS=1` and the code in `moments-tree`; don't change that tree. It belongs to the Claude Code window it was started in: if that was closed, run it by hand: `MOMENTS=1 TREE=~/.cache/bookbuddy-work/moments-tree ~/.cache/bookbuddy-work/night.sh dune16 10 57 lw16 7 63`. About 220 requests; the limit is shared with Nuvio. Then: compare with `books/` by `eval/books/run.ts`, read the moments for spoilers, export with `publish1.mts`, and go on with Caliban's War. Putting a book in `books/` on `main` publishes it.
+1. **Moments for the library.** Copies corrected by hand are better than a new reading, so `graft.py <library file> <reading> <first index> <out>` only adds a reading's moments to them. Dune has its 199 in the branch. **Running:** Leviathan Wakes, `lw16`, 7 to 63; `night.sh` goes on with it at 00:05 Pacific on 2027-01-01 if today's requests run out (Google sometimes accepts more soon after saying that the daily limit is reached). Then Caliban's War and the others. Putting a book in `books/` on `main` publishes it.
 2. Dungeon Crawler Carl: books 1 to 5 are right (`carl14-state.json` to index 263). Next: book 6 from 274, whose seventh floor is broken in its first chapter. Small mistakes: a rescue train taken for another line's (119 to 121), and "dungeon floor 6 stairwell room on the seventh floor" (263).
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
