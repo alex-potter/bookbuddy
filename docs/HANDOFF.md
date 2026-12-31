@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 01:45 Pacific)
+## START HERE (2026-12-31, 03:00 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** Android 0.1.4 and the website are public, at `b095d93`. Since then there is accuracy work for complex stories on `feat/character-map` (not on `main` yet, so nobody has it). The user is away and asked to go on as far as possible. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer 0.1.4.
+**State:** Android 0.1.4 and the website (`main`, `b095d93`) are public. **0.1.5 is ready but not published:** everything is on `feat/character-map`, all tests and the ten checks at phone size pass, and the signed app was tried on the emulator as an update from 0.1.4. It is in `~/.cache/bookbuddy-work/release-0.1.5/`. Publishing it needs the user's OK. The user is away since about 01:00 and asked to go on as far as possible with accuracy on complex stories. The user's phone still has a build of 12-30 that calls itself 0.1.3.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -29,8 +29,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. Check `carl5-state.json` (`view.py carl5-state.json 29 60`): after chapter 27 everything should be on Floor 2. Then books 2 and 3, whose floors are cities and railways.
-2. Release 0.1.5 with this, after the checks at phone size and the emulator.
+1. More of Dungeon Crawler Carl. Good so far: Floor 2 (`carl10-state.json`, `carl7-state.json`) and the start of Floor 3 (`carl9-state.json`, up to index 66). Next: the rest of book 2, then the railways of book 3. Mordecai's guild is taken for a safe room. Small things seen there: a chapter titled only "3" could say "Chapter 3", and the map calls Princess Donut "Princess".
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
