@@ -14,6 +14,8 @@ it('keeps the numbered levels of a dungeon or a ship apart', () => {
   expect(merged('third floor', 'Floor 3', 'the 3rd floor')).toHaveLength(1);
   expect(haveOtherNumbers('Bob-1', 'Bob-2')).toBe(true);
   expect(haveOtherNumbers('Heaven-1', 'Heaven')).toBe(false);
+  expect(haveOtherNumbers('floor 4 station 60', 'floor 4 station 75')).toBe(true);
+  expect(haveOtherNumbers('floor 4 station 60', 'station 60')).toBe(false);
   expect(numberedKey('Someone')).toBeUndefined();
 });
 

@@ -91,7 +91,8 @@ export function namesLevel(text: string, level: string): boolean {
 /** Whether each has a number and it isn't the same one: "Floor 3" and "Floor 13", "Bob-1" and "Bob-2", "third deck" and "fourth deck". */
 export function haveOtherNumbers(a: string, b: string): boolean {
   const [x, y] = [a, b].map((n) => withDigits(n).filter((w) => /^\d+$/.test(w)));
-  return x.length > 0 && y.length > 0 && !x.some((n) => y.includes(n));
+  // "Floor 4 station 60" may be just "station 60", but isn't "floor 4 station 75".
+  return x.length > 0 && y.length > 0 && !x.every((n) => y.includes(n)) && !y.every((n) => x.includes(n));
 }
 
 /** "third floor", "Third Floor" and "Floor 3" come out the same. Names without a number stay as they are. */
