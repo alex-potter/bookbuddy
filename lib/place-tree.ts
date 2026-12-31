@@ -187,8 +187,10 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   const isSupported = (name: string, parent: string, size?: PlaceSize) => {
     const at = mentions(parent);
     if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
-    return at.length > 0 || size === 'room';
+    return at.length > 0 || size === 'room' || (size === 'site' && isListed(parent));
   };
+  /** "Side hallway" is what the model calls it. The text may only say "this hall" and "to the side". */
+  const isListed = (parent: string) => places.some((p) => key(p.name) === key(parent)) && key(parent).split(' ').some((w) => w.length > 3 && mentions(w).length > 0);
   /**
    * Proof that the text puts a place there. A quote that isn't in the text still counts for a room or a
    * building when the chapter names what it is in: those were nearly always right, and refusing them left
@@ -197,7 +199,7 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   const isProven = (parent: string, quote: string | undefined, size?: PlaceSize) => {
     if (!quote) return false;
     if (findQuote(paragraphs, quote) >= 0 || hasPassageLike(text, quote)) return true;
-    return (size === 'room' || size === 'site') && nameParts(parent).length > 0 && mentions(parent).length > 0;
+    return (size === 'room' || size === 'site') && (nameParts(parent).length > 0 ? mentions(parent).length > 0 : isListed(parent));
   };
   return places.map(({ parentLocation, parentQuote, size, moves, aliases, ...place }) => ({
     ...place,
