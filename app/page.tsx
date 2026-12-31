@@ -6,7 +6,7 @@ import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
 import { placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
-import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
@@ -57,22 +57,13 @@ import ExploreHeader from '@/components/explore/ExploreHeader';
 import BottomNav from '@/components/explore/BottomNav';
 import PullUpSheet from '@/components/explore/PullUpSheet';
 import RecapStrip from '@/components/explore/RecapStrip';
-import NewCharacterCard from '@/components/cards/CharacterCard';
-import NewLocationCard from '@/components/cards/LocationCard';
-import ArcCard from '@/components/cards/ArcCard';
+import ChapterTabs from '@/components/explore/ChapterTabs';
 import WorkshopScreen from '@/components/workshop/WorkshopScreen';
 
 /** Chapters between checks for duplicate people and places while reading along. Each check takes two requests. */
 const TIDY_EVERY = 5;
 
-type SortKey = 'importance' | 'name' | 'status';
 type MainTab = 'characters' | 'locations' | 'arcs' | 'map';
-
-const IMPORTANCE_ORDER: Record<Character['importance'], number> = {
-  main: 0,
-  secondary: 1,
-  minor: 2,
-};
 
 async function importBookFile(file: File): Promise<{ title: string; author: string }> {
   const text = await file.text();
@@ -798,7 +789,6 @@ export default function Home() {
   }
 
   const [tab, setTab] = useState<MainTab>('map');
-  const [sortKey, setSortKey] = useState<SortKey>('importance');
 
   const [playing, setPlaying] = useState(false);
   const [playSpeed, setPlaySpeed] = useState(2000); // ms per step
@@ -1529,7 +1519,6 @@ export default function Home() {
     if (updated.lastAnalyzedIndex < 0) { setResult(null); setViewingSnapshotIndex(null); } else goTo(updated.readingBookmark ?? updated.lastAnalyzedIndex);
   }, [book]);
 
-  const characters = result?.characters ?? [];
   // The bookmark is the spoiler ceiling. Looking back at an earlier chapter doesn't lower it,
   // and choosing "Show anyway" on a later one raises it.
   const lastAnalyzed = storedRef.current?.lastAnalyzedIndex ?? 0;
@@ -1587,76 +1576,6 @@ export default function Home() {
     setDoubtful(openQuestions(updated.snapshots.filter((s) => s.index <= currentChapterIndex)));
   }
 
-  // Build last-mentioned-chapter maps from snapshot events (names actually mentioned per chapter),
-  // bounded to snapshots at or before the selected chapter.
-  const { charLastMentioned, locLastMentioned } = useMemo(() => {
-    const charMap = new Map<string, number>();
-    const locMap = new Map<string, number>();
-    if (!result) return { charLastMentioned: charMap, locLastMentioned: locMap };
-
-    const charAlias = new Map<string, string>();
-    for (const c of result.characters) {
-      const canonical = c.name.toLowerCase();
-      charAlias.set(canonical, canonical);
-      for (const a of c.aliases ?? []) charAlias.set(a.toLowerCase(), canonical);
-    }
-    const locAlias = new Map<string, string>();
-    for (const l of result.locations ?? []) {
-      const canonical = l.name.toLowerCase();
-      locAlias.set(canonical, canonical);
-      for (const a of l.aliases ?? []) locAlias.set(a.toLowerCase(), canonical);
-    }
-
-    for (const snap of readSnapshots) {
-      if (!snap.events?.length) continue;
-      for (const ev of snap.events) {
-        for (const n of ev.characters ?? []) {
-          const k = charAlias.get(n.toLowerCase());
-          if (!k) continue;
-          const prev = charMap.get(k) ?? -1;
-          if (snap.index > prev) charMap.set(k, snap.index);
-        }
-        for (const n of ev.locations ?? []) {
-          const k = locAlias.get(n.toLowerCase());
-          if (!k) continue;
-          const prev = locMap.get(k) ?? -1;
-          if (snap.index > prev) locMap.set(k, snap.index);
-        }
-      }
-    }
-    return { charLastMentioned: charMap, locLastMentioned: locMap };
-  }, [result, readSnapshots]);
-
-  // Fallback for characters when no events recorded that name: parse Character.lastSeen (chapter title).
-  const chapterTitleToIndex = useMemo(() => {
-    const map = new Map<string, number>();
-    if (!book) return map;
-    for (let i = 0; i < book.chapters.length; i++) {
-      const t = book.chapters[i].title;
-      if (!map.has(t)) map.set(t, i);
-    }
-    return map;
-  }, [book]);
-  const charRecency = (c: Character): number => {
-    const fromEvents = charLastMentioned.get(c.name.toLowerCase());
-    if (fromEvents !== undefined) return fromEvents;
-    return chapterTitleToIndex.get(c.lastSeen) ?? -1;
-  };
-
-  const displayed = [...characters].sort((a, b) => {
-    const la = charRecency(a);
-    const lb = charRecency(b);
-    if (la !== lb) return lb - la;
-    if (sortKey === 'name') return a.name.localeCompare(b.name);
-    if (sortKey === 'status') return a.status.localeCompare(b.status);
-    return IMPORTANCE_ORDER[a.importance] - IMPORTANCE_ORDER[b.importance];
-  });
-  const displayedLocations = [...(result?.locations ?? [])].sort((a, b) => {
-    const la = locLastMentioned.get(a.name.toLowerCase()) ?? -1;
-    const lb = locLastMentioned.get(b.name.toLowerCase()) ?? -1;
-    if (la !== lb) return lb - la;
-    return a.name.localeCompare(b.name);
-  });
 
   if (pendingBook) {
     return (
@@ -1826,7 +1745,6 @@ export default function Home() {
   const isSeriesContinuation = stored?.lastAnalyzedIndex === -1;
   const isMetaOnly = book.chapters.every((ch) => !ch.text);
   const busy = analyzing || rebuilding;
-  const snapshotIndices = new Set(visibleSnapshots.map((s) => s.index));
   // Whether the displayed result is from a historical snapshot rather than the latest
   const isViewingHistory = viewingSnapshotIndex !== null;
   const readingPosition: ReadingPosition | undefined = stored?.readingPosition ?? (
@@ -2013,7 +1931,8 @@ export default function Home() {
       )}
 
       {/* Main scrollable content area */}
-      <div className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-32 lg:pl-20'}>
+      {/* Another tab or chapter starts at the top. */}
+      <div key={`${tab}-${currentIndex}`} className={showMap ? 'flex-shrink-0 px-3 pt-3 empty:hidden lg:pl-20' : 'flex-1 overflow-y-auto p-4 pb-32 lg:pl-20'}>
 {/* Spoiler banner */}
         {showSpoilerBanner && (
           <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-rust/10 border border-rust/30 rounded-xl flex-shrink-0">
@@ -2115,56 +2034,11 @@ export default function Home() {
         {/* Tab content */}
         {result && !showMap && (
           <div>
-            {tab === 'characters' && (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {displayed.map((character) => (
-                    <NewCharacterCard
-                      key={character.name}
-                      character={character}
-                      snapshots={readSnapshots}
-                      chapterTitles={book.chapters.map((ch) => ch.title)}
-                      currentResult={result}
-                      onResultEdit={applyResultEdit}
-                      currentChapterIndex={currentChapterIndex}
-                      onChapterJump={handleChapterChange}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-
-            {tab === 'locations' && result?.locations && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {displayedLocations.map((location) => (
-                  <NewLocationCard
-                    key={location.name}
-                    location={location}
-                    characters={characters}
-                    snapshots={readSnapshots}
-                    chapterTitles={book.chapters.map((ch) => ch.title)}
-                    currentResult={result}
-                    onResultEdit={applyResultEdit}
-                    currentChapterIndex={currentChapterIndex}
-                  />
-                ))}
-              </div>
-            )}
-
-            {tab === 'arcs' && result?.arcs && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {result.arcs.map((arc) => (
-                  <ArcCard
-                    key={arc.name}
-                    arc={arc}
-                    snapshots={readSnapshots}
-                    chapterTitles={book.chapters.map((ch) => ch.title)}
-                    currentResult={result}
-                    onResultEdit={applyResultEdit}
-                    currentChapterIndex={currentChapterIndex}
-                  />
-                ))}
-              </div>
+            {tab !== 'map' && (
+              <ChapterTabs
+                tab={tab} snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
+                onOpen={(type, name) => setSearchEntity({ type, name })}
+              />
             )}
           </div>
         )}
@@ -2259,6 +2133,7 @@ export default function Home() {
             onResultEdit={inCurrent ? applyResultEdit : undefined}
             currentChapterIndex={currentChapterIndex}
             onClose={() => setSearchEntity(null)}
+            onChapterJump={(i) => { setSearchEntity(null); handleChapterChange(i); }}
             onEntityClick={(type, name) => {
               setSearchEntity({ type, name });
             }}

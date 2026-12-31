@@ -16,7 +16,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 **Being read:** `night.sh bob 5 35 hunt 94 144 gardens 10 40`, with Gemini 3.5 only; it stops when the day's requests are used up, and the same command goes on from there. The Great Hunt tests fantasy with travelling groups. **Gardens of the Moon is held out: measure on it, never write rules from its mistakes.** The user lets readings use the Gemini key of their Nuvio project, so its daily limit is shared.
 
-**Checks in a phone-sized browser** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931): `spoil.js` opens Caliban's War at chapter 9 and looks for later names on every screen, `flow.js` tries every action of the Chapters screen, `read.js` reads a made-up book with faked replies. Run them after any change to `app/page.tsx`.
+**Checks in a phone-sized browser** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931): `spoil.js` opens Caliban's War at chapter 9 and looks for later names on every screen, `flow.js` tries every action of the Chapters screen, `read.js` reads a made-up book with faked replies, `lists.js` tries the Characters, Locations and Arcs tabs. Run them after any change to `app/page.tsx`.
 
 **Then:** sample the new books, fix what is general, run `bench.sh`, release (website and Android), and only after that redo the library books.
 

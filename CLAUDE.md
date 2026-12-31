@@ -119,6 +119,10 @@ The Library tab also offers public-domain books (`lib/public-books.ts`). They co
 
 `components/RecapSheet.tsx` tells what happened in a chapter, person by person, for someone who dozed off or has been away. `lib/recap.ts` builds it from stored snapshots, so it costs no requests.
 
+### Characters, Locations and Arcs
+
+`components/explore/ChapterTabs.tsx` shows them from the chapter the reader is on: what it was about first, then the rest by when the reader last met it, folded. `lib/chapter-focus.ts` works that out from the stored chapters, on top of the recap. Finding one name is what search is for.
+
 ### Reading along
 
 Normal use is one new chapter at a time. `lib/next-chapter.ts` works out what the map offers next, `lib/chapter-range.ts` finds the story and leaves out forewords and appendices, and `analyzeTo` in `app/page.tsx` checks for duplicate people every 5 chapters. Everyone carries over from chapter to chapter, so use `Whereabouts.seen`, not presence in a snapshot, to tell who is in a chapter. Save edits through `lib/apply-edit.ts`: the reader may be looking at an earlier chapter.
