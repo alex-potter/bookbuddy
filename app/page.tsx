@@ -1969,7 +1969,7 @@ export default function Home() {
             )}
             {!isMetaOnly && !needsSetup && upToHere.length > 5 && (
               <p className="max-w-xs text-[13px] text-ink-soft">
-                {upToHere.length > 400 ? 'That is more than Gemini’s free tier does in a day (500 requests). ' : ''}
+                {upToHere.length > 200 ? 'That is more than Gemini’s free tier does in a day (500 requests). ' : ''}
                 Each chapter takes 10 to 40 seconds. You can stop at any time and keep what’s done.
               </p>
             )}

@@ -49,19 +49,16 @@ const arc = obj({
   summary: str,
 });
 
-// Last in each reply, so that everything else is written as it was without them.
-const moments = list(obj({ quote: str, what: str, place: str, people: strings }));
-
 /** Groups whose children must be chosen from the given names. */
 export const groupsJson = (field: string, names: string[]) =>
   obj({ [field]: list(obj({ name: str, children: list(oneOf(...names)), summary: str })) });
 
-export const FULL_JSON = obj({ characters: list(character), locations: list(location), arcs: list(arc), summary: str, moments });
+export const FULL_JSON = obj({ characters: list(character), locations: list(location), arcs: list(arc), summary: str });
 export const ARCS_JSON = obj({ updatedArcs: list(arc) });
+export const MOMENTS_JSON = obj({ moments: list(obj({ quote: str, what: str, place: str, people: strings })) });
 export const DELTA_JSON = obj({
   updatedCharacters: list(character),
   updatedLocations: list(location),
   updatedArcs: list(arc),
   summary: str,
-  moments,
 });

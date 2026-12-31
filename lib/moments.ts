@@ -8,6 +8,19 @@ import type { AnalysisResult, Character, ChapterMoment } from '@/types';
 import { findPlace } from './place-tree';
 import { capitalizedWords, nameParts } from './names';
 
+/** A request of its own: asked for along with everything else, the model seemed to leave out more people. */
+export const momentsPrompt = (chapterTitle: string, people: string[], places: string[], text: string) => `${text}
+
+=== END OF THE TEXT ===
+
+List 3–6 moments of the chapter "${chapterTitle}" above, in order, from its beginning to its end, so that a reader can tell how far they got.
+- Choose what a reader would remember: an arrival, a fight, a discovery, a decision. Nothing only remembered, planned or talked about.
+- "quote": 5–12 words copied exactly from where it happens in the text.
+- "what": what happens, in one sentence of at most 20 words. It is for someone who has read up to that moment and no further, so use only names the text has given by then, and don't hint at what comes later. Never write "the narrator": use their name.
+- "people": who is there, from this list: ${people.join(', ') || 'nobody'}.
+- "place": where it happens, from this list, or "" if it is none of them: ${places.join('; ') || 'none'}.
+Return ONLY JSON: {"moments": [{"quote": "...", "what": "...", "place": "...", "people": ["..."]}]}`;
+
 /** As the model returns them. */
 export interface RawMoment { what?: string; place?: string; people?: string[]; quote?: string }
 

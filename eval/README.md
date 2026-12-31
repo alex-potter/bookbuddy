@@ -136,7 +136,7 @@ Tried and dropped:
 - **Prompt rules asking for unnamed people:** better on the tuning books, no better on the held-out one.
 - **`gemini-3.8-flash`:** only 20 free requests a day, and it answered nothing but 503s and timeouts.
 
-The free limits for Flash-Lite are 15 requests a minute and 500 a day. The browser path makes one request per chapter unless the chapter is very long; the server path makes 5 or 6.
+The free limits for Flash-Lite are 15 requests a minute and 500 a day. The app makes two requests per chapter, more if it is very long, and `npm run eval` leaves out the one for moments; the server path makes 5 or 6.
 
 ## Chapters from messy books
 

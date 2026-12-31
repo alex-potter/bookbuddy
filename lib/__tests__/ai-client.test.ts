@@ -72,8 +72,9 @@ describe('analyzeChapterClient', () => {
     const text = '“Go,” said Arren. “No,” said Tenar. Then Tenar looked up. Arren sat. Tenar laughed.';
     const events: unknown[] = [];
     const result = await analyzeChapterClient('B', 'A', { title: 'One', text }, null, (e) => events.push(e));
-    expect(prompts).toHaveLength(2);
+    expect(prompts).toHaveLength(3);
     expect(prompts[1]).toContain('someone who speaks or acts: Tenar.');
+    expect(prompts[2]).toContain('from this list: Arren, Tenar.');
     expect(result.characters.map((c) => c.name)).toEqual(['Arren', 'Tenar']);
     expect(result.summary).toBe('They talk.');
     expect(events).toHaveLength(1);
