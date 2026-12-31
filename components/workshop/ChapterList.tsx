@@ -169,7 +169,7 @@ function ChapterSheet({ title, index, here, isAnalyzed, busy, toRead, after, has
             <p className="px-1 text-[13px] leading-snug text-ink-soft">{missing ? 'The book’s file is needed for this, so you’ll be asked for it.' : `The AI reads ${howMany(toRead.length)} for this. Nothing after this chapter.`}</p>
           )}
           {isRead && isAnalyzed && <button onClick={act(onShow)} className={plain}>Show on the map</button>}
-          {isRead && isAnalyzed && <button onClick={act(onRecap)} className={plain}>What happened here</button>}
+          {isRead && isAnalyzed && <button onClick={act(onRecap)} className={plain}>What happened</button>}
           {isRead && index !== here && <button onClick={act(onReadUpTo)} className={plain}>I’ve only read up to here</button>}
           {isAnalyzed && hasText(index) && (
             <button disabled={busy} onClick={sure === 'again' ? act(onAnalyzeAgain) : () => setSure('again')} className={sure === 'again' ? 'min-h-12 w-full rounded-xl border border-rust bg-rust/10 px-4 py-2 text-left text-[15px] text-ink' : plain}>

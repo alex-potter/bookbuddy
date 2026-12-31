@@ -34,7 +34,6 @@ import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
-import RecapSheet from '@/components/RecapSheet';
 import StoryTimeline from '@/components/StoryTimeline';
 import WelcomeBanner from '@/components/WelcomeBanner';
 import DoubtSheet, { questionFor } from '@/components/DoubtSheet';
@@ -48,21 +47,19 @@ import BookStructureEditor from '@/components/BookStructureEditor';
 import { useDerivedEntities } from '@/lib/use-derived-entities';
 import { buildContainer, getActiveParentArcs, getStaleBooks, computeArcGroupingHash, getExcludedOrders, findBookForChapter } from '@/lib/series';
 import { generateParentArcs, generateSeriesArcs } from '@/lib/generate-arcs';
-import SearchSheet from '@/components/SearchSheet';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import ExploreHeader from '@/components/explore/ExploreHeader';
-import BottomNav from '@/components/explore/BottomNav';
+import BottomNav, { type ExploreTab } from '@/components/explore/BottomNav';
 import ChapterBar, { type ChapterMoment } from '@/components/explore/ChapterBar';
-import RecapStrip from '@/components/explore/RecapStrip';
-import ChapterTabs from '@/components/explore/ChapterTabs';
+import ChapterTab from '@/components/explore/ChapterTab';
+import LookUpTab from '@/components/explore/LookUpTab';
 import WorkshopScreen from '@/components/workshop/WorkshopScreen';
 
 /** Chapters between checks for duplicate people and places while reading along. Each check takes two requests. */
 const TIDY_EVERY = 5;
 
-type MainTab = 'characters' | 'locations' | 'arcs' | 'map';
 
 async function importBookFile(file: File): Promise<{ title: string; author: string }> {
   const text = await file.text();
@@ -349,7 +346,6 @@ export default function Home() {
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [submitBook, setSubmitBook] = useState<{ title: string; author: string } | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
-  const [recapChapter, setRecapChapter] = useState<number | null>(null);
   const [showChat, setShowChat] = useState(false);
   const [shareLabel, setShareLabel] = useState<'Share' | 'Copied!' | 'Shared!'>('Share');
 
@@ -799,7 +795,7 @@ export default function Home() {
     setCurrentIndex(range.start);
   }
 
-  const [tab, setTab] = useState<MainTab>('map');
+  const [tab, setTab] = useState<ExploreTab>('map');
 
   const [playing, setPlaying] = useState(false);
   const [playSpeed, setPlaySpeed] = useState(2000); // ms per step
@@ -809,7 +805,8 @@ export default function Home() {
   const [bookStructureMode, setBookStructureMode] = useState<'setup' | 'manage'>('setup');
   const [lockedBookIndices, setLockedBookIndices] = useState<Set<number> | undefined>(undefined);
   const [bookFilter, setBookFilter] = useState<BookFilter>({ mode: 'all' });
-  const [showSearch, setShowSearch] = useState(false);
+  /** Look up was opened from the map's search button. */
+  const [searching, setSearching] = useState(false);
   const [searchEntity, setSearchEntity] = useState<{ type: 'character' | 'location' | 'arc'; name: string } | null>(null);
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -896,11 +893,6 @@ export default function Home() {
     }
     setCurrentIndex(Math.min(...visibleChapterOrders));
   }, [visibleChapterOrders, currentIndex]);
-
-  const handleSearchEntitySelect = useCallback((type: 'character' | 'location' | 'arc', name: string) => {
-    setShowSearch(false);
-    setSearchEntity({ type, name });
-  }, []);
 
   const applyResultEdit = useCallback((
     updatedResult: AnalysisResult,
@@ -1792,6 +1784,9 @@ export default function Home() {
     else handleChapterChange(next.target);
     if (next.toAnalyze) setCurrentIndex(next.target);
   }
+  const openEntity = (type: 'character' | 'location' | 'arc', name: string) => setSearchEntity({ type, name });
+  /** What happened in a chapter. */
+  function showChapter(index: number) { goTo(index); setTab('chapter'); }
   // The chapter bar, the same on every tab.
   const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
   const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
@@ -1875,17 +1870,6 @@ export default function Home() {
         />
       )}
 
-      {recapChapter !== null && (
-        <RecapSheet
-          snapshots={readSnapshots}
-          chapterTitles={book.chapters.map((ch) => ch.title)}
-          chapterIndex={recapChapter}
-          onClose={() => setRecapChapter(null)}
-          onPerson={(name) => setSearchEntity({ type: 'character', name })}
-          onAllChapters={() => { setRecapChapter(null); setShowTimeline(true); }}
-        />
-      )}
-
       {/* The chapters of the book, and what can be corrected */}
       {showWorkshop && stored && (
         <WorkshopScreen
@@ -1900,7 +1884,7 @@ export default function Home() {
           onStop={stopReading}
           onReadUpTo={readUpTo}
           onShow={(i) => { goTo(i); setTab('map'); setShowWorkshop(false); }}
-          onRecap={setRecapChapter}
+          onRecap={(i) => { showChapter(i); setShowWorkshop(false); }}
           onAnalyzeAgain={analyzeAgain}
           onDeleteFrom={handleDeleteSnapshot}
           range={chapterRange}
@@ -1939,7 +1923,6 @@ export default function Home() {
           setBookmarkModalMode('update');
           setShowBookmarkModal(true);
         }}
-        onSearch={result && hasStoredState && !showMap ? () => setShowSearch(true) : undefined}
         onOpenWorkshop={() => setShowWorkshop(true)}
         onAnswers={stored?.answered?.length ? () => setShowDoubts('answers') : undefined}
         onReport={() => setShowReport(true)}
@@ -1950,11 +1933,6 @@ export default function Home() {
         isDark={isDark}
         hasStoredState={hasStoredState}
       />
-
-      {/* RecapStrip */}
-      {result?.summary && !showMap && (
-        <RecapStrip summary={result.summary} onOpen={() => setRecapChapter(currentIndex)} />
-      )}
 
       {/* Main scrollable content area */}
       {/* Another tab or chapter starts at the top. */}
@@ -2061,10 +2039,16 @@ export default function Home() {
         {/* Tab content */}
         {result && !showMap && (
           <div>
-            {tab !== 'map' && (
-              <ChapterTabs
-                tab={tab} snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
-                onOpen={(type, name) => setSearchEntity({ type, name })}
+            {tab === 'chapter' && (
+              <ChapterTab
+                snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
+                onOpen={openEntity} onAllChapters={() => setShowTimeline(true)}
+              />
+            )}
+            {tab === 'lookup' && (
+              <LookUpTab
+                snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
+                onOpen={openEntity} searching={searching}
               />
             )}
           </div>
@@ -2086,8 +2070,8 @@ export default function Home() {
           onChapterChange={handleChapterChange}
           currentResult={result}
           onResultEdit={applyResultEdit}
-          onSearch={() => setShowSearch(true)}
-          onRecap={setRecapChapter}
+          onSearch={() => { setSearching(true); setTab('lookup'); }}
+          onRecap={showChapter}
           bar={({ title, stop, ...step }) => chapterBar({ title, note: [stop, barNote].filter(Boolean).join(' · '), ...step })}
           onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
           bookTitle={book.title}
@@ -2111,7 +2095,7 @@ export default function Home() {
       })}
 
       {/* BottomNav — 4-tab bar */}
-      <BottomNav activeTab={tab} onChange={setTab} />
+      <BottomNav activeTab={tab} onChange={(t) => { setSearching(false); setTab(t); }} />
 
       {/* ChatPanel, SearchFAB, SearchSheet, search entity modals — unchanged */}
       {showChat && result && stored && stored.lastAnalyzedIndex >= 0 && (
@@ -2125,16 +2109,6 @@ export default function Home() {
           snapshots={readSnapshots}
           chapterTitles={book.chapters.map((ch) => ch.title)}
           onClose={() => setShowChat(false)}
-        />
-      )}
-      {result && stored && (
-        <SearchSheet
-          isOpen={showSearch}
-          onClose={() => setShowSearch(false)}
-          onEntitySelect={handleSearchEntitySelect}
-          characters={derived.aggregated.characters}
-          locations={derived.aggregated.locations}
-          arcs={derived.aggregated.arcs}
         />
       )}
       {searchEntity?.type === 'character' && (() => {

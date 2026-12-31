@@ -115,17 +115,13 @@ Each snapshot records its `model` and `analyzedAt`, and an export sums them up i
 
 The Library tab also offers public-domain books (`lib/public-books.ts`). They come from Standard Ebooks' GitHub pages, because a static site can't download from Project Gutenberg.
 
-### Recap
-
-`components/RecapSheet.tsx` tells what happened in a chapter, person by person, for someone who dozed off or has been away. `lib/recap.ts` builds it from stored snapshots, so it costs no requests.
-
 ### The chapter bar
 
 `components/explore/ChapterBar.tsx` sits above the tabs on every screen, always in the same place: which chapter this is (tap for the Chapters screen), back, and forward. At the bookmark, forward is "Next chapter", which moves the bookmark and can be undone for a few seconds. It also shows how far the AI is. On the map its arrows go stop by stop, so the map renders it (`bar`). Don't float buttons over it.
 
-### Characters, Locations and Arcs
+### The three tabs
 
-`components/explore/ChapterTabs.tsx` shows them from the chapter the reader is on: what it was about first, then the rest by when the reader last met it, folded. `lib/chapter-focus.ts` works that out from the stored chapters, on top of the recap. Finding one name is what search is for.
+Each answers one question, and nothing is shown twice. **Map**: where is everyone? **Chapter** (`ChapterTab.tsx`): what just happened? The summary, the places, who did what, the storylines that moved on; "Recap" leads here. **Look up** (`LookUpTab.tsx`): who or what was that? Everyone, every place and storyline so far, the latest first, with the only search there is. All in `components/explore/`. `lib/chapter-focus.ts` works out what belongs to a chapter, on top of `lib/recap.ts`, from stored snapshots, so it costs no requests.
 
 ### Reading along
 

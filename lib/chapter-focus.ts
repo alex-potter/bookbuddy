@@ -18,6 +18,8 @@ export interface ArcNow { arc: NarrativeArc; last: number }
 export interface ChapterFocus {
   /** The chapter these are about: the one asked for, or the last one analyzed before it. */
   index: number;
+  /** One paragraph for each part, when a chapter was long enough to be read in parts. */
+  summary: string[];
   people: { here: PersonRecap[]; elsewhere: Elsewhere[] };
   /** `here`: where the chapter went, in order. `occupied`: where everybody else is. `empty`: the rest. */
   places: { here: PlaceNow[]; occupied: PlaceNow[]; empty: PlaceNow[] };
@@ -42,7 +44,8 @@ export function chapterFocus(snapshots: Snapshot[], wanted: number): ChapterFocu
   const personLast = (c: Character) => latest(lastPerson, [c.name, ...(c.aliases ?? [])], key);
   const placeLast = (p: LocationInfo) => latest(lastPlace, [p.name, ...(p.aliases ?? [])], placeKey);
 
-  const here = chapterRecap(read, now.index)?.people ?? [];
+  const recap = chapterRecap(read, now.index);
+  const here = recap?.people ?? [];
   const isHere = new Set(here.map((p) => p.character.name));
   const elsewhere = characters.filter((c) => !isHere.has(c.name)).map((character) => ({ character, last: personLast(character) }))
     // The dead have no more news, however recent.
@@ -79,6 +82,7 @@ export function chapterFocus(snapshots: Snapshot[], wanted: number): ChapterFocu
 
   return {
     index: now.index,
+    summary: recap?.summary ?? [],
     people: { here, elsewhere },
     places: { here: [...visited.values()], occupied: [...occupied.values()].filter(alive).sort(recent), empty: [...[...occupied.values()].filter((p) => !alive(p)), ...rest].sort(recent) },
     arcs: { here: seen.filter(inChapter), active: seen.filter((a) => !inChapter(a) && a.arc.status !== 'resolved'), resolved: seen.filter((a) => !inChapter(a) && a.arc.status === 'resolved') },

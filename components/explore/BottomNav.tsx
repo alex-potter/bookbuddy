@@ -2,7 +2,7 @@
 
 import type React from 'react';
 
-type ExploreTab = 'characters' | 'locations' | 'arcs' | 'map';
+export type ExploreTab = 'map' | 'chapter' | 'lookup';
 
 interface BottomNavProps {
   activeTab: ExploreTab;
@@ -22,34 +22,21 @@ const TABS: { key: ExploreTab; label: string; icon: React.JSX.Element }[] = [
     ),
   },
   {
-    key: 'characters',
-    label: 'Characters',
+    key: 'chapter',
+    label: 'Chapter',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
+        <path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2Zm0 0v14"/>
       </svg>
     ),
   },
   {
-    key: 'locations',
-    label: 'Locations',
+    key: 'lookup',
+    label: 'Look up',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
-    ),
-  },
-  {
-    key: 'arcs',
-    label: 'Arcs',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="6" y1="3" x2="6" y2="15"/>
-        <circle cx="18" cy="6" r="3"/>
-        <circle cx="6" cy="18" r="3"/>
-        <path d="M18 9a9 9 0 0 1-9 9"/>
+        <circle cx="10.5" cy="10.5" r="6.5"/>
+        <path d="m15.5 15.5 5 5"/>
       </svg>
     ),
   },
@@ -64,7 +51,7 @@ export default function BottomNav({ activeTab, onChange }: BottomNavProps) {
           <button
             key={key}
             onClick={() => onChange(key)}
-            className={`flex flex-col items-center gap-0.5 py-2 px-3 min-w-[64px] transition-colors ${
+            className={`flex flex-col items-center gap-0.5 py-2 px-3 min-h-14 flex-1 lg:flex-none transition-colors ${
               active ? 'text-rust' : 'text-ink-soft'
             }`}
           >
