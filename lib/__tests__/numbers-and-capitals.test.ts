@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, forgetShortNames, nameRooms, renameRooms } from '../place-tree';
+import { fixCapitals, formatPlaces, forgetShortNames, nameRooms, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -48,4 +48,14 @@ it('takes the safe room of the next floor for another one, whoever stayed behind
   const aliases = (...characters: Character[]) => forgetShortNames({ characters, locations, summary: '' }, 'Carl and Mordecai spoke about Floor 1.').locations![2].aliases;
   expect(aliases(at('Carl', 'Floor 2'), at('Mordecai', 'Floor 1'))).toEqual([]);
   expect(aliases(at('Carl', 'Floor 1 safe room'))).toEqual(['safe room']);
+});
+
+it('does not offer the rooms of a floor that the main characters have left', () => {
+  const at = (name: string, currentLocation: string, importance = 'main') => ({ name, aliases: [], importance, status: 'alive', currentLocation, lastSeen: 'One' }) as unknown as Character;
+  const hall = place('old hallway', { size: 'site', parentLocation: 'Floor 1' });
+  const locations = [place('Floor 1'), place('Floor 2'), hall, place('old hallway boss room', { size: 'room', parentLocation: 'old hallway', aliases: ['boss room'] }), place('quiet camp', { size: 'site', parentLocation: 'Floor 2' })];
+  const offered = (...characters: Character[]) => formatPlaces({ characters, locations }, 'Carl left the quiet camp for the boss room. Mordecai waited in the old hallway on Floor 1.', 5000);
+  expect(offered(at('Carl', 'quiet camp'), at('Mordecai', 'old hallway', 'secondary'))).not.toMatch(/boss room|old hallway/);
+  expect(offered(at('Carl', 'quiet camp'), at('Mordecai', 'old hallway', 'secondary'))).toMatch(/Floor 1[\s\S]*Floor 2[\s\S]*quiet camp/);
+  expect(offered(at('Carl', 'old hallway'))).toMatch(/boss room/);
 });

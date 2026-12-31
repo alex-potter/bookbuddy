@@ -226,6 +226,21 @@ export function fixCapitals(places: LocationInfo[], known: LocationInfo[], text:
   return places.map((p) => ({ ...p, name: fix(p.name), ...(p.parentLocation && { parentLocation: fix(p.parentLocation) }) }));
 }
 
+/** The floor of a dungeon a place is on, if it is one as big as a world. The third floor of a school isn't. */
+const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p, ...placesAround(p, places)].find((o) => isLevel(o.name) && rank(o) < PLACE_SIZES.indexOf('site'));
+
+/**
+ * Whether a place is on a level the story has left. Every floor of a dungeon has a boss room, and with the last
+ * one in sight a model takes the next for the same. Only the main characters of the chapter count, since others stay behind.
+ */
+function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, inText: Set<string>): (p: LocationInfo) => boolean {
+  const places = r.locations ?? [];
+  const here = r.characters.filter((c) => c.importance === 'main' && [c.name, ...(c.aliases ?? [])].flatMap(nameParts).some((w) => inText.has(w)));
+  const levels = new Set(here.flatMap((c) => levelOf(findPlace(places, c.currentLocation), places) ?? []));
+  if (!levels.size) return () => false;
+  return (p) => { const level = levelOf(p, places); return !!level && level !== p && ![...levels].some((l) => l === level || placesAround(l, places).includes(level)); };
+}
+
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */
 const takesOwnersName = (p: LocationInfo) => p.size === 'room' || (p.size === 'site' && !p.moves);
 
@@ -390,6 +405,7 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
   const places = r.locations ?? [];
   const inText = capitalizedWords(text);
   const isNamed = (names: string[]) => names.flatMap(nameParts).some((w) => inText.has(w));
+  const isLeft = leftBehind(r, inText);
   const occupied = new Set(r.characters.filter((c) => isNamed([c.name, ...(c.aliases ?? [])])).flatMap((c) => {
     const at = findPlace(places, c.currentLocation);
     return at ? [at, ...placesAround(at, places)] : [];
@@ -399,6 +415,7 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
     locations: r.locations?.map((p) => {
       const short = takesOwnersName(p) && hasName(p.name) ? (p.aliases ?? []).filter((a) => !nameParts(a).length) : [];
       if (!short.length) return p;
+      if (isLeft(p)) return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
       if (p.size === 'site') {
         const town = placesAround(p, places).find((o) => hasName(o.name));
         // A story set on Arrakis names it in every chapter, which says nothing about one house there.
@@ -487,10 +504,11 @@ const inText = capitalizedWords(text);
     return nameParts(name).some((w) => inText.has(w)) || initials.some((w) => inText.has(w));
   };
   const isHere = (c: Character) => [c.name, ...(c.aliases ?? [])].some((n) => nameParts(n).some((w) => inText.has(w)));
+  const isLeft = leftBehind(r, inText);
   const start = [
     ...places.filter((p) => namesOf(p).some(says)),
     ...r.characters.filter((c) => isHere(c) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => findPlace(places, c.currentLocation) ?? []),
-  ];
+  ].filter((p) => !isLeft(p));
   const buildings = new Set(start.map((p) => buildingOf(p, places)).filter((b) => b.size === 'site' || b.size === 'room'));
   const rooms = places.filter((p) => p.size === 'room' && buildings.has(buildingOf(p, places)));
   return new Set([...start, ...start.flatMap((p) => placesAround(p, places)), ...rooms]);
