@@ -406,7 +406,9 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
         return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
       }
       const building = placesAround(p, places).find((o) => o.size !== 'room');
-      if (!building || occupied.has(building) || isNamed(namesOf(building))) return p;
+      if (!building || occupied.has(p)) return p;
+      // There are many safe rooms on one floor of a dungeon.
+      if (!isLevel(building.name) && (occupied.has(building) || isNamed(namesOf(building)))) return p;
       return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
     }),
   };

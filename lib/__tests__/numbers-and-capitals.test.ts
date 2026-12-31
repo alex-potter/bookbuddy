@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import type { AnalysisResult, LocationInfo } from '@/types';
+import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, nameRooms, renameRooms } from '../place-tree';
+import { fixCapitals, forgetShortNames, nameRooms, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -40,4 +40,12 @@ it('gives every floor its own rooms', () => {
 it('keeps the capitals of a place in the names of its rooms', () => {
   const rooms = renameRooms([place('Cave of the Ridges', { size: 'site' }), place('cave of the Ridges chamber', { size: 'room', parentLocation: 'Cave of the Ridges' }), place('tutorial guild', { size: 'site' }), place('Tutorial Guild Hall', { size: 'room', parentLocation: 'tutorial guild' })]);
   expect(rooms.map((r) => r.name)).toEqual(['Cave of the Ridges', 'Cave of the Ridges chamber', 'tutorial guild', 'Tutorial Guild Hall']);
+});
+
+it('takes the safe room of the next floor for another one, whoever stayed behind', () => {
+  const at = (name: string, currentLocation: string) => ({ name, aliases: [], importance: 'main', status: 'alive', currentLocation }) as unknown as Character;
+  const locations = [place('Floor 1'), place('Floor 2'), place('Floor 1 safe room', { size: 'room', parentLocation: 'Floor 1', aliases: ['safe room'] })];
+  const aliases = (...characters: Character[]) => forgetShortNames({ characters, locations, summary: '' }, 'Carl and Mordecai spoke about Floor 1.').locations![2].aliases;
+  expect(aliases(at('Carl', 'Floor 2'), at('Mordecai', 'Floor 1'))).toEqual([]);
+  expect(aliases(at('Carl', 'Floor 1 safe room'))).toEqual(['safe room']);
 });
