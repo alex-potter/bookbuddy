@@ -30,7 +30,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 ## Where things are
 
-- `main` publishes the public site and has everything up to v0.0.27. `feat/character-map` is ahead with the work above.
+- Pushing `main` publishes the website. Work happens on `feat/character-map`.
 - Goal, in the user's words: accurate tracking of locations and events for characters in complex stories (Lord of the Rings, The Expanse, Malazan, Wheel of Time, Game of Thrones), free, for people who fall asleep, forget, and have kids.
 - Touch and portrait only. No map images. No users yet, so old saved books don't matter.
 - `CLAUDE.md` explains how each part works. `/map-preview` on the dev server shows the map with an invented story.
@@ -48,24 +48,6 @@ Written 2026-12-30. Delete this file once the work below is done.
 These were judged by reading the results, not against an answer key. `eval/README.md` has the scores.
 
 Fixed on 2026-12-30 after those readings: chapters named only in capitals, the map opening on the wrong place, places people are in but the model didn't list, unnamed parents matched by a word like "and", chapter titles taken for places, "castle" joined to Castle Black, and arcs with a copied status or the same person twice.
-
-## Next
-
-1. **On the phone.** v0.0.25 is on GitHub for the user to install over the build from 07:15 on 2026-12-30. On the emulator that update kept the saved books, and opening a Kindle file, Export and Share worked. Not tried on a real phone: Back closing sheets, the screen staying on while analyzing, and how smooth the map is with a long book. A small flaw: "My Books" doesn't show its count right after the app starts.
-2. **Later in the long series.** Nothing past one book has been read, so nobody has returned after a whole book away.
-
-3. **Sharing is still clumsy.** The reader needs a GitHub account and has to attach a zip by hand. In the Android app the file goes to Downloads (`SaveFilePlugin.java`), and GitHub opens in the browser. A maintainer then merges the pull request.
-4. **More books for the library.** It has The Lord of the Rings, The Eye of the World, Leviathan Wakes, A Game of Thrones, Harry Potter and the Sorcerer's Stone, Dune, and Caliban's War. Each needed a few corrections by hand: people joined because the model gave one of them the other's nickname, rooms in the wrong castle, an inn mistaken for another. Look for those first.
-
-Added on 2026-12-30: Kindle, FB2, HTML and text files (`lib/book-parser.ts`), public books in the Library tab, and an invitation to share a finished book. Kindle files packed with Amazon's HUFF/CDIC compression, and PDFs, are refused with an explanation.
-
-Also added: when the free requests run out, the app switches to a second Gemini model by itself, then offers to wait or to add credit with Google. It was tested with faked replies from Google, not with a real payment. The size of the second model's free allowance isn't known.
-
-**Messy files (2026-12-30):** chapters are now found in several ways and the most plausible is kept, tested on 44 books damaged in 12 ways (`eval/README.md`). Not built yet: asking the AI to sort out chapter titles when the check has doubts.
-
-**Questions for the reader (2026-12-30):** "7 to check" on the map (`lib/doubtful.ts`). On the uncorrected Game of Thrones it asked 7 questions, and 5 were real mistakes. It also found mistakes in the published library books that reading them through had missed. Run it on a book before adding it to the library.
-
-**iPhone (2026-12-30):** checked with WebKit on Linux at iPhone 15 size, with the notch simulated. The user will try it on a real iPhone. To run WebKit here: `~/.cache/bookbuddy-work/webkit/ios.js`.
 
 ## Known mistakes
 
@@ -85,4 +67,4 @@ Also added: when the free requests run out, the app switches to a second Gemini 
 - The emulator `dev_api34` runs the app. Wait about 8 seconds after launch before tapping.
 - Install on the phone with `adb install -r`, ask first, and never uninstall: that deletes the reader's books.
 - **Signing.** Cast Atlas is signed only with the user's key in `~/.config/bookbuddy-signing` on this computer (never in the repository; the user was asked to back it up). `scripts/sign-release.sh` builds and signs. BookBuddy (up to v0.0.27) is another app to Android: Cast Atlas installs beside it, and books move with Export.
-- A release: bump `package.json`, build the web part as above, `scripts/sign-release.sh`, and attach it as `app-release.apk`. From v0.0.25 on, the app offers each release to readers by itself, so test an update before publishing: a broken one reaches everybody. Losing the key means nobody can update.
+- A release: bump `package.json`, build the web part as above, `scripts/sign-release.sh`, and attach it as `app-release.apk`. The app offers each release to readers, so test an update before publishing: a broken one reaches everybody. Losing the key means nobody can update.
