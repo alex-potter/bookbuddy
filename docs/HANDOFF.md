@@ -2,31 +2,31 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-30, afternoon)
+## START HERE (2026-12-30, 17:20 Pacific)
 
-**The app is now Cast Atlas** (was BookBuddy; chosen by the user). Repository `alex-potter/cast-atlas`, website `/cast-atlas/`, Android ID `app.castatlas`, version 0.1.2, signed with only the new key. The local folder, `~/.cache/bookbuddy-work` and `~/.config/bookbuddy-signing` keep their names.
+**The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**The library has seven books.** Caliban's War was read as a continuation of Leviathan Wakes, the first test past book one: the old cast and ships carried over without duplicates. Corrections by hand are in `~/.cache/bookbuddy-work` (`fixbook.py`, `fixlw.py`, `fixcal.py`). `label.py` writes which model really made each chapter: Dune and Caliban's War came from the backup model, Gemini 3.1 Flash-Lite, because the free requests of 3.5 had run out. Rereading them with 3.5 on a fresh day may be better. The scores of that afternoon (`eval/results`) were probably made by 3.1 too.
+**State:** everything is committed and pushed; `main` = `feat/character-map` = the website. Android 0.1.3 is the latest release. The user's phone (Galaxy S22, `adb install -r`, ask first) has a newer build that still calls itself 0.1.3. **Next release: 0.1.4**, with all below.
 
-**The goal now, in the user's words: reliability and accuracy, general improvements over polished single books.** Full series will be analyzed again once the engine stops improving.
+**New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
-**How to work on it:** `~/.cache/bookbuddy-work/bench.sh <label>` replays every recorded book with today's rules and scores it in seconds, without requests (`bench/`, tools described in `eval/README.md`). `sample.py` draws random whereabouts to check against the text, `leftover.py` counts people in places from the book before, `ships.py` traces ports, `dropped.mts` shows parents our checks refused. A change to a prompt needs new runs: judge it by chapter 1 too, where the prompt may be the same, because runs differ a lot.
+**Running:** a timer in the session of 2026-12-30 starts `~/.cache/bookbuddy-work/night.sh bob 5 35 hunt 94 144 gardens 10 40` at 00:05 on 12-31, with Gemini 3.5 only. If that session was closed, run it by hand; it goes on where it stopped, also when the day's requests run out. The key belongs to the user's Nuvio project, so its daily limit is shared. Don't suggest cycling keys.
 
-**Found and fixed that way (2026-12-30):** quotes from memory were refused, ships never left port, old places were offered for new ones, first-person narrators were left out. In v0.1.3.
+**Next, in this order:**
+1. **Check the new readings.** Bobiverse: narrators who change by chapter. The Great Hunt: travelling groups in fantasy. **Gardens of the Moon is held out: measure on it, never write rules from its mistakes.** Copy each `<book>-state.json` and `-state-raw.jsonl` into `bench/` (with a `.book` link to `txt/<book>.json`), run `bench.sh <label>`, and check 15 or more random whereabouts with `sample.py`.
+2. **Events for "Do you remember this?"** It only knows arrivals. Ask the model for three to six moments a chapter, in order, each with place and people. It is a prompt change: compare cast and whereabouts before and after on several books. Ask the user first whether places alone were enough.
+3. **Release 0.1.4:** version in `package.json` and the lock file, `scripts/sync-android-version.js`, build as described under Android, `scripts/sign-release.sh`, try it on the emulator, then `gh release create`.
+4. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model.
 
-**Being read:** `night.sh bob 5 35 hunt 94 144 gardens 10 40`, with Gemini 3.5 only; it stops when the day's requests are used up, and the same command goes on from there. The Great Hunt tests fantasy with travelling groups. **Gardens of the Moon is held out: measure on it, never write rules from its mistakes.** The user lets readings use the Gemini key of their Nuvio project, so its daily limit is shared.
+**Tools** (`~/.cache/bookbuddy-work`, not in the repository because they hold book text): `bench.sh` replays all recorded books with today's rules in seconds, without requests. `sample.py`, `leftover.py`, `ships.py`, `dropped.mts` look for kinds of mistakes, `fixbook.py`, `fixlw.py`, `fixcal.py` hold corrections by hand, `label.py` finds which model made a chapter, `publish1.mts` exports a book. A prompt change can't be replayed. Runs differ a lot, so compare chapter 1 too, where the prompt may be the same. The labelled books are in `eval/README.md`.
 
-**Checks in a phone-sized browser** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931): `spoil.js` opens Caliban's War at chapter 9 and looks for later names on every screen, `flow.js` tries every action of the Chapters screen, `read.js` reads a made-up book with faked replies, `lists.js` tries the Chapter and Look up tabs, `bar.js` the chapter bar on every tab, `first.js` a shared book that was not started, `moments.js` stopping partway through a chapter. Run them after any change to `app/page.tsx`.
+**Checks at phone size** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931, base path `/cast-atlas`): `spoil.js` looks for later names on every screen, `first.js` a book that was not started, `moments.js` stopping partway, `flow.js` the chapter list, `bar.js` the chapter bar, `read.js` reading with faked replies, `lists.js` the Chapter and Look up tabs. Run all after any change to `app/page.tsx`: spoilers were found there twice.
 
-**Moments with events (the user's idea):** "Do you remember this?" only knows arrivals so far. Try asking the model for three to six moments a chapter, in order, each with its place and people, which are easier to recognize. It is a prompt change: compare whereabouts and cast before and after, on several books.
+**Known gaps:** a ship may be shown under way during a chapter that stays aboard in port. With several groups in one chapter, their order is a guess. People may stay in a place from the book before if they were there in the last 12 chapters.
 
-**Then:** sample the new books, fix what is general, run `bench.sh`, release (website and Android), and only after that redo the library books.
+**Play Protect** accepts the app since it no longer installs its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to try any new permission with a pre-release first. **Developer verification** starts worldwide in 2027 for installs outside Play: free for up to 50 devices, otherwise $25 and ID.
 
-**Play Protect** accepts v0.1.1 (the user checked on their phone, 2026-12-30), which is now the latest release. The cause was the app downloading and installing its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to check any new permission with a pre-release first.
-
-**Developer verification:** Google starts requiring it for installs outside Play worldwide in 2027. A free "limited distribution" account covers 50 devices; the full one costs $25 and needs ID.
-
-**Waiting on the user:** the test on a real iPhone (icon, notch, picking a file, Export, books kept after closing); a backup of `~/.config/bookbuddy-signing`; trademarks and castatlas.app weren't checked or bought.
+**Waiting on the user:** whether places are enough in "Do you remember this?"; the test on a real iPhone; a backup of `~/.config/bookbuddy-signing`; trademark and castatlas.app not checked or bought.
 
 ## Where things are
 
