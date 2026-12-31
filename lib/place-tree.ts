@@ -20,7 +20,9 @@ const SHIP_PREFIX = /^(?:the )?(?![IVX]+ )[A-Z]{2,5} (?=\p{Lu}[\p{L}’']*\p{Ll}
 const key = (name: string) => name.trim().replace(SHIP_PREFIX, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
 export { key as placeKey };
 /** Whether it is one certain place, and not just "a hall". */
-const hasName = (name: string) => nameParts(name).length > 0 || isLevel(name);
+const hasName = (name: string) => nameParts(name).length > 0 || isLevel(name) || startsWithLevel(name);
+/** "dungeon floor 4 platform" has its floor's name already. */
+const startsWithLevel = (name: string) => { const words = name.trim().split(/\s+/); return [2, 3, 4].some((n) => words.length > n && isLevel(words.slice(0, n).join(' '))); };
 const namesOf = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])];
 
 /** Find a place by name, then by an alias that belongs to only one of them. */

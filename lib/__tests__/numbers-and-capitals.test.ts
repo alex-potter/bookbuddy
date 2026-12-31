@@ -34,6 +34,7 @@ it('gives names the capitals of the book', () => {
 it('gives every floor its own rooms', () => {
   const room = (floor: string) => nameRooms([place('safe room', { size: 'room', parentLocation: floor })]).places[0].name;
   expect([room('third floor'), room('Dungeon Floor 2')]).toEqual(['third floor safe room', 'Dungeon Floor 2 safe room']);
+  expect(nameRooms([place('dungeon floor 4 platform', { size: 'site', parentLocation: 'Red Line' })]).places[0].name).toBe('dungeon floor 4 platform');
   expect(['third floor', 'Deck 4', 'the 12th Level'].every(isLevel)).toBe(true);
   expect(['corridor on the third floor', 'the floor', 'Room 101'].some(isLevel)).toBe(false);
 });
