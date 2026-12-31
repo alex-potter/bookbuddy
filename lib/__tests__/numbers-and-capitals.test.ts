@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, nameRooms } from '../place-tree';
+import { fixCapitals, nameRooms, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -35,4 +35,9 @@ it('gives every floor its own rooms', () => {
   expect([room('third floor'), room('Dungeon Floor 2')]).toEqual(['third floor safe room', 'Dungeon Floor 2 safe room']);
   expect(['third floor', 'Deck 4', 'the 12th Level'].every(isLevel)).toBe(true);
   expect(['corridor on the third floor', 'the floor', 'Room 101'].some(isLevel)).toBe(false);
+});
+
+it('keeps the capitals of a place in the names of its rooms', () => {
+  const rooms = renameRooms([place('Cave of the Ridges', { size: 'site' }), place('cave of the Ridges chamber', { size: 'room', parentLocation: 'Cave of the Ridges' }), place('tutorial guild', { size: 'site' }), place('Tutorial Guild Hall', { size: 'room', parentLocation: 'tutorial guild' })]);
+  expect(rooms.map((r) => r.name)).toEqual(['Cave of the Ridges', 'Cave of the Ridges chamber', 'tutorial guild', 'Tutorial Guild Hall']);
 });

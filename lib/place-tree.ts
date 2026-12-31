@@ -142,7 +142,7 @@ export function renameRooms(places: LocationInfo[]): LocationInfo[] {
     const owner = p.size === 'room' ? findPlace(places, p.parentLocation) : undefined;
     const used = owner && namesOf(owner).filter((n) => nameParts(n).length || n === owner.name || /\b(ship|shuttle|station)\b/i.test(n)).sort((x, y) => y.length - x.length)
       .find((n) => key(p.name).startsWith(`${key(n)} `));
-    const name = used && key(used) !== key(owner!.name) ? `${owner!.name.replace(/^the /i, '')} ${p.name.trim().split(/\s+/).slice(-key(p.name).slice(key(used).length + 1).split(' ').length).join(' ')}` : p.name;
+    const name = used && (key(used) !== key(owner!.name) || hasName(owner!.name)) ? `${owner!.name.replace(/^the /i, '')} ${p.name.trim().split(/\s+/).slice(-key(p.name).slice(key(used).length + 1).split(' ').length).join(' ')}` : p.name;
     const same = result.find((r) => r !== p && r.size === 'room' && key(r.name) === key(name) && key(r.parentLocation ?? '') === key(p.parentLocation ?? ''));
     const names = [...(p.aliases ?? []), ...(key(name) !== key(p.name) ? [p.name] : [])];
     if (same) same.aliases = placeAliases(same.name, [...(same.aliases ?? []), ...names]);
