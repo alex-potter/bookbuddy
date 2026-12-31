@@ -2,7 +2,7 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 03:00 Pacific)
+## START HERE (2026-12-31, 02:15 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
@@ -29,7 +29,8 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. More of Dungeon Crawler Carl. Good so far: Floor 2 (`carl10-state.json`, `carl7-state.json`) and the start of Floor 3 (`carl9-state.json`, up to index 66). Next: the rest of book 2, then the railways of book 3. Mordecai's guild is taken for a safe room. Small things seen there: a chapter titled only "3" could say "Chapter 3", and the map calls Princess Donut "Princess".
+1. **Publish 0.1.5** once the user says so: push `main`, then `gh release create v0.1.5` with `app-release.apk` and `notes.md` from `~/.cache/bookbuddy-work/release-0.1.5/`, marked latest.
+2. More of Dungeon Crawler Carl. Books 1 and 2 are good now (`carl10-state.json`, `carl7-state.json`, `carl9-state.json` up to index 86). Next: book 3 from index 98, a floor of railways. Mordecai's guild is sometimes taken for a safe room.
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
@@ -38,6 +39,8 @@ The Gemini key belongs to the user's Nuvio project, so its daily limit is shared
 **Tools** (`~/.cache/bookbuddy-work`, not in the repository because they hold book text): `bench.sh` replays all recorded books with today's rules in seconds, without requests. `sample.py`, `leftover.py`, `ships.py`, `dropped.mts` look for kinds of mistakes, `fixbook.py`, `fixlw.py`, `fixcal.py` hold corrections by hand, `label.py` finds which model made a chapter, `publish1.mts` exports a book. A prompt change can't be replayed. Runs differ a lot, so compare chapter 1 too, where the prompt may be the same. The labelled books are in `eval/README.md`.
 
 **Checks at phone size** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931, base path `/cast-atlas`): `spoil.js` looks for later names on every screen, `first.js` a book that was not started, `moments.js` stopping partway, `flow.js` the chapter list, `bar.js` the chapter bar, `read.js` reading with faked replies, `lists.js` the Chapter and Look up tabs, `panel.js` that nothing covers the map and its text opens the details. `read.js` needs `tiny.txt` in its output folder; a copy is beside it. `labels.js` needs a chapter to start from, such as "Chapter 30". `labels.js` pages back through a book and counts names of occupied places that are cut off (0 in five books on 12-30); `labels-sim.mts` counts them over all chapters of all books without a browser (needs a copy of `lib/` beside it). `events.js` checks chapters with events; it needs a book export with `moments` in Chapter 10 of Caliban's War (index 10). Run all after any change to `app/page.tsx`: spoilers were found there twice.
+
+**A lost database:** once, on the emulator, the browser engine found its database corrupted and threw all books away. Ten kills, two updates and a power cut didn't repeat it; the emulator had been restored from snapshots many times. The app now says so and lists what is left (`unreadable.js` checks it), and saves with `durability: 'strict'`. Books have no second copy on the device: worth adding for Android. Shut the emulator down with `adb shell reboot -p`, never `adb emu kill`.
 
 **Known gaps:** a ship may be shown under way during a chapter that stays aboard in port. With several groups in one chapter, their order is a guess. People may stay in a place from the book before if they were there in the last 12 chapters.
 
