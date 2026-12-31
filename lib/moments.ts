@@ -18,7 +18,7 @@ List 3–6 moments of the chapter "${chapterTitle}" above, in order, from its be
 - "quote": 5–12 words copied exactly from where it happens in the text.
 - "what": what happens, in one sentence of at most 20 words. It is for someone who has read up to that moment and no further, so use only names the text has given by then, and don't hint at what comes later. Never write "the narrator": use their name.
 - "people": who is there, from this list: ${people.join(', ') || 'nobody'}.
-- "place": where it happens, from this list, or "" if it is none of them: ${places.join('; ') || 'none'}.
+- "place": where it happens. Use the name from this list if it is there: ${places.join('; ') || 'none'}. If it happens somewhere else, give that place's own name, never the nearest one from the list.
 Return ONLY JSON: {"moments": [{"quote": "...", "what": "...", "place": "...", "people": ["..."]}]}`;
 
 /** As the model returns them. */
