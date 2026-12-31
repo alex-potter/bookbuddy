@@ -29,7 +29,7 @@ Cast Atlas is a Next.js 16 App Router application that tracks characters, locati
 
 ### Data flow
 
-Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (`lib/mobi.ts`), FB2, HTML and text by looking at the contents, not the file name, and every format becomes pages that go through the same chapter rules (`pageSections`, `assembleBook` in `lib/epub-parser.ts`). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel.
+Books are parsed entirely client-side. `lib/book-parser.ts` opens EPUB, Kindle (`lib/mobi.ts`), FB2, HTML and text by looking at the contents, not the file name, and every format becomes pages that go through the same chapter rules (`pageSections`, `assembleBook` in `lib/epub-parser.ts`). Book state (snapshots, entities, chapter data) lives in **IndexedDB** (`lib/book-storage.ts`) with a tiny localStorage index for the book list. Cross-tab sync uses BroadcastChannel. On Android, `lib/book-copy.ts` keeps a second copy of each book in the app's own folder (`BookCopyPlugin.java`), because the browser once threw a damaged database away with every book in it. Books missing from the database come back from there at the start (`restoreLost`), so anything that deletes or renames a book must go through `deleteBookState`, which deletes the copy too.
 
 On Android, a book can also be opened from another app or shared to Cast Atlas (`lib/open-with.ts`, `MainActivity.java`, intent filters in the manifest).
 

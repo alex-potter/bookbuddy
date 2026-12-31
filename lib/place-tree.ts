@@ -401,6 +401,14 @@ const ELSEWHERE = /\b(to|towards?|for|from|near|outside|beyond|leaving|left|boun
 
 /** Point each character's location at a place on the list, when the text of it names one. */
 export function linkCharacters(characters: Character[], places: LocationInfo[]): Character[] {
+  /** "Castle kitchens" are the kitchens of that castle, but a "portal hallway" isn't the hallway of a guild. */
+  const isWhole = (p: LocationInfo, n: string, at: string) => {
+    if (hasName(namesOf(p).find((x) => key(x).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() === n) ?? n)) return true;
+    const part = at.split(/[,;(]/).map((x) => ` ${key(x).replace(/[^\p{L}\p{N}']+/gu, ' ').trim()} `).find((x) => x.includes(` ${n} `)) ?? '';
+    const before = part.slice(0, part.indexOf(` ${n} `)).split(' ').filter(Boolean);
+    const around = new Set([p, ...placesAround(p, places)].flatMap(namesOf).flatMap((x) => key(x).split(/\s+/)));
+    return before.every((w) => around.has(w));
+  };
   const placeOf = (name: string | undefined) => {
     const at = name?.trim();
     if (!at || /^unknown/i.test(at)) return undefined;
@@ -411,7 +419,7 @@ export function linkCharacters(characters: Character[], places: LocationInfo[]):
       const hits = places
         .flatMap((p) => namesOf(p).map((n) => ({ p, n: key(n).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() })))
         .map(({ p, n }) => ({ p, n, i: n.length > 2 ? text.indexOf(` ${n} `) : -1 }))
-        .filter(({ i }) => i >= 0 && !ELSEWHERE.test(text.slice(0, i)))
+        .filter(({ p, n, i }) => i >= 0 && !ELSEWHERE.test(text.slice(0, i)) && isWhole(p, n, at))
         .sort((a, b) => a.i - b.i || b.n.length - a.n.length);
       place = hits[0]?.p;
     }

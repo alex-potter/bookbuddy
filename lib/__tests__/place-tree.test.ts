@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { linkCharacters, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -350,4 +350,13 @@ describe('names of rooms', () => {
     expect(chapters([place('Arafel', 'region'), place('garden', 'site', 'Arafel')], [place('White Tower', 'site'), place('White Tower garden', 'site', 'White Tower', { aliases: ['garden'] })]))
       .toEqual(['Arafel', 'garden < Arafel', 'White Tower', 'White Tower garden < White Tower']);
   });
+});
+
+it('takes a place inside other words for that place only if they are about it', () => {
+  const places = [place('Hogwarts castle', 'site'), place('Hogwarts castle kitchens', 'room', 'Hogwarts castle', { aliases: ['kitchens'] }), place('Admiral Benbow', 'site')];
+  const at = (where: string) => linkCharacters([person('Dobby', where)], places)[0].currentLocation;
+  expect(at('castle kitchens')).toBe('Hogwarts castle kitchens');
+  expect(at('kitchens, by the fire')).toBe('Hogwarts castle kitchens');
+  expect(at('soup kitchens')).toBe('soup kitchens');
+  expect(at('old Admiral Benbow inn, upstairs')).toBe('Admiral Benbow');
 });

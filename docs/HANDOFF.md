@@ -6,7 +6,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** Android 0.1.4 and the website (`main`, `b095d93`) are public. **0.1.5 is ready but not published:** everything is on `feat/character-map`, all tests and the ten checks at phone size pass, and the signed app was tried on the emulator as an update from 0.1.4. It is in `~/.cache/bookbuddy-work/release-0.1.5/`. Publishing it needs the user's OK. The user is away since about 01:00 and asked to go on as far as possible with accuracy on complex stories. The user's phone still has a build of 12-30 that calls itself 0.1.3.
+**State:** Android 0.1.5 and the website are public since 03:08. **Next is 0.1.6:** a second copy of each book on Android, and places inside other words ("portal hallway") no longer taken for a known one. The user said on 12-31 to go on improving as I see fit. The user's phone still has a build of 12-30 that calls itself 0.1.3, so it should offer the update.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -29,8 +29,8 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. **Publish 0.1.5** once the user says so: push `main`, then `gh release create v0.1.5` with `app-release.apk` and `notes.md` from `~/.cache/bookbuddy-work/release-0.1.5/`, marked latest.
-2. More of Dungeon Crawler Carl. Books 1 and 2 are good now (`carl10-state.json`, `carl7-state.json`, `carl9-state.json` up to index 86). Next: book 3 from index 98, a floor of railways. Mordecai's guild is sometimes taken for a safe room.
+1. Books 1 to 3 of Dungeon Crawler Carl are good (`carl10`, `carl7`, `carl9`, and `carl11-state.json` for book 3 up to index 122). Next: the rest of book 3 (to 132), then book 4 from 142. In 119 to 121 a rescue train is taken for the yellow line's. `wheres.py <old> <new>` shows whereabouts that differ between two bench runs; `carl`, `carlb` and `carlc` are in `bench/`.
+2. Released books are only as good as the version they were read with, so read the library again (see 4).
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
@@ -40,7 +40,7 @@ The Gemini key belongs to the user's Nuvio project, so its daily limit is shared
 
 **Checks at phone size** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931, base path `/cast-atlas`): `spoil.js` looks for later names on every screen, `first.js` a book that was not started, `moments.js` stopping partway, `flow.js` the chapter list, `bar.js` the chapter bar, `read.js` reading with faked replies, `lists.js` the Chapter and Look up tabs, `panel.js` that nothing covers the map and its text opens the details. `read.js` needs `tiny.txt` in its output folder; a copy is beside it. `labels.js` needs a chapter to start from, such as "Chapter 30". `labels.js` pages back through a book and counts names of occupied places that are cut off (0 in five books on 12-30); `labels-sim.mts` counts them over all chapters of all books without a browser (needs a copy of `lib/` beside it). `events.js` checks chapters with events; it needs a book export with `moments` in Chapter 10 of Caliban's War (index 10). Run all after any change to `app/page.tsx`: spoilers were found there twice.
 
-**A lost database:** once, on the emulator, the browser engine found its database corrupted and threw all books away. Ten kills, two updates and a power cut didn't repeat it; the emulator had been restored from snapshots many times. The app now says so and lists what is left (`unreadable.js` checks it), and saves with `durability: 'strict'`. Books have no second copy on the device: worth adding for Android. Shut the emulator down with `adb shell reboot -p`, never `adb emu kill`.
+**A lost database:** once, on the emulator, the browser engine found its database corrupted and threw all books away. Ten kills, two updates and a power cut didn't repeat it; the emulator had been restored from snapshots many times. The app now says so and lists what is left (`unreadable.js` checks it), and saves with `durability: 'strict'`. Since 0.1.6 Android keeps a second copy; the website has none. Shut the emulator down with `adb shell reboot -p`, never `adb emu kill`.
 
 **Known gaps:** a ship may be shown under way during a chapter that stays aboard in port. With several groups in one chapter, their order is a guess. People may stay in a place from the book before if they were there in the last 12 chapters.
 
