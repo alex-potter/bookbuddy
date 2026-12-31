@@ -4,8 +4,8 @@ import { useRef, useState, useEffect } from 'react';
 
 interface ExploreHeaderProps {
   bookTitle: string;
-  currentChapterIndex: number;
-  totalChapters: number;
+  /** The bookmark, by the chapter's own name. */
+  chapter: string | null;
   onChapterPillTap: () => void;
   onOpenWorkshop: () => void;
   onOpenChat: () => void;
@@ -20,8 +20,7 @@ interface ExploreHeaderProps {
 
 export default function ExploreHeader({
   bookTitle,
-  currentChapterIndex,
-  totalChapters,
+  chapter,
   onChapterPillTap,
   onOpenWorkshop,
   onOpenChat,
@@ -54,10 +53,11 @@ export default function ExploreHeader({
 
       <button
         onClick={onChapterPillTap}
-        className="min-h-10 flex-shrink-0 px-3.5 rounded-full bg-paper-dark text-ink-soft tabular-nums text-xs font-medium transition-colors hover:bg-border"
+        aria-label={chapter ? `You have read up to ${chapter}. Change it` : 'Say how far you have read'}
+        className="flex min-h-11 max-w-[45%] flex-shrink-0 items-center gap-1.5 rounded-full bg-paper-dark px-3.5 text-[13px] text-ink-soft"
       >
-        Ch {currentChapterIndex + 1}
-        <span className="text-ink-dim">/{totalChapters}</span>
+        <svg aria-hidden viewBox="0 0 12 16" width="9" height="12" fill="currentColor" className="flex-shrink-0 text-rust"><path d="M1 0h10a1 1 0 0 1 1 1v15l-6-4-6 4V1a1 1 0 0 1 1-1Z" /></svg>
+        <span className="truncate">{chapter ?? 'Not started'}</span>
       </button>
 
       <div className="relative flex-shrink-0" ref={menuRef}>
@@ -73,31 +73,31 @@ export default function ExploreHeader({
           </svg>
         </button>
         {menuOpen && (
-          <div className="absolute right-0 top-full mt-1 z-50 bg-paper-raised border border-border rounded-lg shadow-lg py-1 min-w-[160px]">
+          <div className="absolute right-0 top-full mt-1 z-50 bg-paper-raised border border-border rounded-lg shadow-lg py-1 min-w-[200px]">
             <button
               onClick={() => { onOpenWorkshop(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
             >
-              Manage book
+              Chapters
             </button>
             {hasStoredState && (
               <button
                 onClick={() => { onOpenChat(); setMenuOpen(false); }}
-                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+                className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
               >
                 Chat
               </button>
             )}
             <button
               onClick={() => { onOpenSettings(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
             >
               Settings
             </button>
             {onAnswers && (
               <button
                 onClick={() => { onAnswers(); setMenuOpen(false); }}
-                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+                className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
               >
                 My answers
               </button>
@@ -105,20 +105,20 @@ export default function ExploreHeader({
             {onReport && (
               <button
                 onClick={() => { onReport(); setMenuOpen(false); }}
-                className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+                className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
               >
                 Something looks wrong
               </button>
             )}
             <button
               onClick={() => { onToggleTheme(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
             >
               {isDark ? 'Light mode' : 'Dark mode'}
             </button>
             <button
               onClick={() => { onChangeBook(); setMenuOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-paper-dark transition-colors "
+              className="min-h-11 w-full px-4 text-left text-[15px] text-ink"
             >
               Change book
             </button>

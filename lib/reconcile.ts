@@ -1,6 +1,6 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
 import { isFamily, levenshtein } from '@/lib/ai-shared';
-import { haveOpposingTitles } from '@/lib/names';
+import { haveOpposingTitles, nameParts, shareParts } from '@/lib/names';
 import { findPlace, placesAround, relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -186,6 +186,12 @@ export function findStringDuplicates(
     }
   }
 
+  // A word in common says little: every "Captain" isn't one captain. Nor can a room be its building.
+  const people = entityType === 'characters' ? entities as Character[] : null, places = entityType === 'locations' ? entities as LocationInfo[] : null;
+  for (const [key, { a, b, strength }] of pairs) {
+    const [x, y] = [entities[a], entities[b]];
+    if (strength < 2 || (people && !canBeSamePerson(people[a], people[b])) || (places && !canBeSamePlace(places[a], places[b], places)) || (people && nameParts(x.name).length > 0 && nameParts(y.name).length > 0 && !shareParts(x.name, y.name) && strength < 3)) pairs.delete(key);
+  }
   if (pairs.size === 0) return { entityType, merges: [], splits: [] };
 
   // Stage 2 — Union-Find grouping
@@ -254,7 +260,7 @@ export function findStringDuplicates(
       id: crypto.randomUUID(),
       primaryName: entities[primaryIdx].name,
       absorbedNames: absorbIdx.map((i) => entities[i].name),
-      reason: bestReason,
+      reason: bestReason.startsWith('exact') ? 'They share a name.' : 'Their names are alike.',
       combinedAliases: [...allNames],
     });
   }
@@ -718,6 +724,8 @@ function areRelated(a: Character, b: Character): boolean {
   return knows(a, b) || knows(b, a);
 }
 
+const canBeSamePerson = (a: Character, b: Character) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b);
+
 function canBeSamePlace(a: LocationInfo, b: LocationInfo, places: LocationInfo[]): boolean {
   if (a.size && b.size && a.size !== b.size) return false;
   const [aroundA, aroundB] = [placesAround(a, places), placesAround(b, places)];
@@ -747,7 +755,7 @@ export async function reconcileResult(
     'char-reconcile',
   );
 
-  const charResponse = charReply && possibleMerges(characters, charReply, (a, b) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b));
+  const charResponse = charReply && possibleMerges(characters, charReply, canBeSamePerson);
   let nameMap = new Map<string, string>();
   if (charResponse && (charResponse.mergeGroups?.length || charResponse.splits?.length)) {
     const charResult = applyCharacterReconciliation(characters, charResponse);

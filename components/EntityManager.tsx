@@ -7,11 +7,14 @@ import { mergeCharacters, splitCharacter, deleteCharacter, mergeLocations, split
 import { aggregateEntities } from '@/lib/aggregate-entities';
 import type { AggregatedCharacter, AggregatedLocation, AggregatedArc } from '@/lib/aggregate-entities';
 import { findStringDuplicates } from '@/lib/reconcile';
-import type { ReconcileProposals, MergeProposal, SplitProposal } from '@/lib/reconcile';
+import type { ReconcileProposals } from '@/lib/reconcile';
 import CharacterModal from './CharacterModal';
 import LocationModal from './LocationModal';
 import NarrativeArcModal from './NarrativeArcModal';
 import EntityPicker from './EntityPicker';
+import Face from './ui/Face';
+import { otherNames } from '@/lib/names';
+import { shortTitle } from '@/lib/normalize-title';
 
 
 type EntityTab = 'characters' | 'locations' | 'arcs';
@@ -27,28 +30,16 @@ interface Props {
   currentChapterIndex?: number;
 }
 
-function chapterRange(first: number, last: number, titles: string[]): string {
-  if (first < 0) return '';
-  const f = first + 1;
-  const l = last + 1;
-  if (f === l) return `Ch. ${f}`;
-  return `Ch. ${f}\u2013${l}`;
-}
+interface RowInfo { name: string; note: string; isCurrent: boolean; first: number; face?: boolean; dead?: boolean }
 
 function composeTransforms(fns: SnapshotTransform[]): SnapshotTransform {
   return (r) => fns.reduce((acc, fn) => fn(acc), r);
 }
 
-const phaseLabels: Record<string, string> = {
-  preparing: 'Preparing\u2026',
-  calling_ai: 'Waiting for AI\u2026',
-  parsing: 'Processing results\u2026',
-};
-
 export default function EntityManager({ snapshots, currentResult, chapterTitles, onResultEdit, aggregated: aggregatedProp, bookTitle, bookAuthor, currentChapterIndex }: Props) {
   const [entityTab, setEntityTab] = useState<EntityTab>('characters');
   const [search, setSearch] = useState('');
-  const [showHistorical, setShowHistorical] = useState(true);
+  const [selecting, setSelecting] = useState(false);
   const [selectedEntity, setSelectedEntity] = useState<string | null>(null);
   const [expandedHistorical, setExpandedHistorical] = useState<string | null>(null);
   const [mergeTarget, setMergeTarget] = useState<{ name: string; type: EntityTab } | null>(null);
@@ -95,15 +86,12 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
 
   // Filter helpers
   const filteredChars = aggregated.characters.filter((e) => {
-    if (!showHistorical && !e.isCurrent) return false;
     return matchesSearch(e.character.name, e.character.aliases);
   });
   const filteredLocs = aggregated.locations.filter((e) => {
-    if (!showHistorical && !e.isCurrent) return false;
     return matchesSearch(e.location.name, e.location.aliases);
   });
   const filteredArcs = aggregated.arcs.filter((e) => {
-    if (!showHistorical && !e.isCurrent) return false;
     return matchesSearch(e.arc.name);
   });
 
@@ -113,7 +101,6 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
     locations: { total: filteredLocs.length, current: filteredLocs.filter((e) => e.isCurrent).length },
     arcs: { total: filteredArcs.length, current: filteredArcs.filter((e) => e.isCurrent).length },
   };
-  const c = counts[entityTab];
 
   function handleHistoricalMerge(name: string, targetName: string) {
     let transform: SnapshotTransform;
@@ -130,7 +117,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
   }
 
   function handleHistoricalDelete(name: string) {
-    if (!confirm(`Delete "${name}" from all snapshots?`)) return;
+    if (!confirm(`Delete “${name}” from every chapter?`)) return;
     let transform: SnapshotTransform;
     if (entityTab === 'characters') {
       transform = deleteCharacter(name);
@@ -165,7 +152,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
   }
 
   function handleBatchDelete() {
-    if (!confirm(`Delete ${selected.size} ${entityTab}?`)) return;
+    if (!confirm(`Delete ${selected.size} from every chapter?`)) return;
     const transforms = [...selected].map(name => {
       if (entityTab === 'characters') return deleteCharacter(name);
       if (entityTab === 'locations') return deleteLocation(name);
@@ -226,9 +213,9 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
 
   function quickScan(type: EntityTab) {
     const entities = type === 'characters'
-      ? currentResult.characters.map((c) => ({ name: c.name, aliases: c.aliases }))
+      ? currentResult.characters
       : type === 'locations'
-        ? (currentResult.locations ?? []).map((l) => ({ name: l.name, aliases: l.aliases }))
+        ? currentResult.locations ?? []
         : (currentResult.arcs ?? []).map((a) => ({ name: a.name }));
     const result = findStringDuplicates(entities, type);
     setProposals(result);
@@ -303,20 +290,6 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       return next;
     });
     setAcceptedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
-  }
-
-  function acceptAll() {
-    if (!proposals) return;
-    const all = new Set([...proposals.merges.map((m) => m.id), ...proposals.splits.map((s) => s.id)]);
-    setAcceptedIds(all);
-    setRejectedIds(new Set());
-  }
-
-  function rejectAll() {
-    if (!proposals) return;
-    const all = new Set([...proposals.merges.map((m) => m.id), ...proposals.splits.map((s) => s.id)]);
-    setRejectedIds(all);
-    setAcceptedIds(new Set());
   }
 
   function applyAccepted() {
@@ -437,257 +410,129 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       ? (currentResult.locations ?? []).map((l) => ({ name: l.name, aliases: l.aliases, description: l.description }))
       : (currentResult.arcs ?? []).map((a) => ({ name: a.name, description: a.summary }));
 
+  const kinds = { characters: 'People', locations: 'Places', arcs: 'Storylines' } as const;
+  const isBusy = proposalStatus === 'loading' || proposalStatus === 'reviewing';
+  const button = 'min-h-11 rounded-xl border border-border px-3 text-[13px] text-ink disabled:opacity-40';
+  const rows: RowInfo[] = entityTab === 'characters'
+    ? filteredChars.map((e) => ({ name: e.character.name, note: [otherNames(e.character.name, e.character.aliases).join(', '), e.character.status === 'dead' ? 'dead' : ''].filter(Boolean).join(' · '), isCurrent: e.isCurrent, face: true, dead: e.character.status === 'dead', first: e.firstSeenIndex }))
+    : entityTab === 'locations'
+      ? filteredLocs.map((e) => ({ name: e.location.name, note: [e.location.kind, e.location.parentLocation && `in ${e.location.parentLocation}`, otherNames(e.location.name, e.location.aliases).join(', ')].filter(Boolean).join(' · '), isCurrent: e.isCurrent, first: e.firstSeenIndex }))
+      : filteredArcs.map((e) => ({ name: e.arc.name, note: e.arc.characters.slice(0, 5).join(', '), isCurrent: e.isCurrent, first: e.firstSeenIndex }));
+  const suggestions = proposals ? [...proposals.merges.map((item) => ({ type: 'merge' as const, item })), ...proposals.splits.map((item) => ({ type: 'split' as const, item }))] : [];
+
   return (
-    <div className="space-y-4">
-      {/* Sub-tab bar */}
-      <div className="flex items-center gap-1.5">
+    <div>
+      <div role="tablist" className="mb-3 flex rounded-xl border border-border p-1">
         {(['characters', 'locations', 'arcs'] as const).map((t) => (
           <button
-            key={t}
-            onClick={() => { setEntityTab(t); setExpandedHistorical(null); setSelected(new Set()); setBatchMergeOpen(false); clearProposals(); }}
-            className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
-              entityTab === t
-                ? 'bg-paper-dark text-ink '
-                : 'text-ink-soft hover:text-ink-soft hover:bg-paper-dark '
-            }`}
+            key={t} role="tab" aria-selected={entityTab === t}
+            onClick={() => { setEntityTab(t); setExpandedHistorical(null); setSelected(new Set()); setSelecting(false); setBatchMergeOpen(false); clearProposals(); }}
+            className={`min-h-11 flex-1 rounded-lg text-sm ${entityTab === t ? 'bg-paper-dark font-semibold text-ink' : 'text-ink-soft'}`}
           >
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-            <span className="ml-1 text-[11px] opacity-60">{counts[t].total}</span>
+            {kinds[t]} <span className="text-xs font-normal text-ink-soft">{counts[t].total}</span>
           </button>
         ))}
       </div>
 
-      {/* AI Evaluate button + progress */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => evaluateEntities(entityTab)}
-          disabled={proposalStatus === 'loading' || proposalStatus === 'reviewing'}
-          className="text-xs px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 border-teal/40 text-teal hover:bg-teal/10 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {proposalStatus === 'loading' && (
-            <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" /></svg>
-          )}
-          AI Evaluate
-        </button>
-        <button
-          onClick={() => quickScan(entityTab)}
-          disabled={proposalStatus === 'loading' || proposalStatus === 'reviewing'}
-          className="text-xs px-3 py-1.5 rounded-lg border transition-colors border-rust/40 text-rust hover:bg-rust/10 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Quick Scan
-        </button>
-        {proposalStatus === 'loading' && evalProgress && (
-          <span className="text-xs text-ink-soft flex items-center gap-2">
-            {evalProgress.entityCount != null && (
-              <span>Evaluating {evalProgress.entityCount} {evalProgress.entityType}</span>
-            )}
-            <span className="text-ink-soft">{phaseLabels[evalProgress.phase] ?? evalProgress.phase}</span>
-            <span className="tabular-nums text-ink-soft">{evalProgress.elapsed}s</span>
-            <button
-              onClick={cancelEvaluate}
-              className="text-xs px-1.5 py-0.5 rounded text-danger hover:bg-danger/10 transition-colors"
-            >Cancel</button>
-          </span>
-        )}
-        {proposalStatus === 'error' && proposalError && (
-          <span className="text-xs text-danger truncate max-w-[300px]">{proposalError}</span>
-        )}
-      </div>
-
-      {/* Proposal review panel */}
-      {proposalStatus === 'reviewing' && proposals && (() => {
-        const allItems: Array<{ type: 'merge'; item: MergeProposal } | { type: 'split'; item: SplitProposal }> = [
-          ...proposals.merges.map((m) => ({ type: 'merge' as const, item: m })),
-          ...proposals.splits.map((s) => ({ type: 'split' as const, item: s })),
-        ];
-        const isEmpty = allItems.length === 0;
-
-        if (isEmpty) {
-          return (
-            <div className="p-6 text-center border border-border rounded-lg">
-              <p className="text-sm text-ink-soft mb-3">No suggestions — entities look clean.</p>
-              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md bg-paper-dark text-ink-soft hover:bg-paper-dark transition-colors">Close</button>
-            </div>
-          );
-        }
-
-        return (
-          <div className="border border-border rounded-lg overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-3 py-2 bg-paper-raised border-b border-border">
-              <span className="text-xs font-medium text-ink-soft">
-                AI Proposals · {proposals.merges.length} merge{proposals.merges.length !== 1 ? 's' : ''}, {proposals.splits.length} split{proposals.splits.length !== 1 ? 's' : ''}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button onClick={acceptAll} className="text-[11px] px-2 py-0.5 rounded text-ok hover:bg-ok/10 transition-colors">Accept All</button>
-                <button onClick={rejectAll} className="text-[11px] px-2 py-0.5 rounded text-danger hover:bg-danger/10 transition-colors">Reject All</button>
+      {proposalStatus === 'loading' ? (
+        <div className="mb-3 flex items-center gap-3 rounded-2xl border border-border bg-paper-raised p-3" aria-live="polite">
+          <span className="h-5 w-5 flex-shrink-0 animate-spin rounded-full border-2 border-rust border-t-transparent" />
+          <p className="min-w-0 flex-1 text-[13px] text-ink">The AI is looking for duplicates…{evalProgress && evalProgress.elapsed > 3 ? ` ${evalProgress.elapsed}s` : ''}</p>
+          <button onClick={cancelEvaluate} className={button}>Stop</button>
+        </div>
+      ) : proposalStatus === 'reviewing' && proposals ? (
+        <div className="mb-4 rounded-2xl border border-border bg-paper-raised p-4">
+          {suggestions.length === 0 ? (
+            <>
+              <p className="mb-3 text-sm text-ink">No duplicates found.</p>
+              <button onClick={clearProposals} className={`${button} w-full`}>OK</button>
+            </>
+          ) : (
+            <>
+              <p className="mb-1 text-sm font-semibold text-ink">Are these the same?</p>
+              <p className="mb-3 text-[13px] leading-snug text-ink-soft">Nothing changes until you tap the button at the end.</p>
+              <ul className="space-y-3">
+                {suggestions.map(({ type, item }) => (
+                  <li key={item.id} className="rounded-xl border border-border p-3">
+                    <p className="text-[15px] leading-snug text-ink">
+                      {type === 'merge'
+                        ? <><strong>{item.primaryName}</strong> and {item.absorbedNames.join(', ')}</>
+                        : <><strong>{item.sourceName}</strong> may be two: {item.newNames.join(' and ')}</>}
+                    </p>
+                    {item.reason && <p className="mt-1 text-[13px] leading-snug text-ink-soft">{item.reason}</p>}
+                    {type === 'merge' && (
+                      <label className="mt-2 flex items-center gap-2 text-[13px] text-ink-soft">Keep the name
+                        <select value={item.primaryName} onChange={(e) => promoteToPrimary(item.id, e.target.value)} className="h-11 min-w-0 flex-1 appearance-none truncate rounded-xl border border-border bg-paper px-3 text-base text-ink">
+                          {[item.primaryName, ...item.absorbedNames].map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    {type === 'merge' && item.absorbedNames.length > 1 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {item.absorbedNames.map((n) => <button key={n} onClick={() => removeAbsorbedName(item.id, n)} className={button}>Not {n}</button>)}
+                      </div>
+                    )}
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button onClick={() => toggleReject(item.id)} aria-pressed={rejectedIds.has(item.id)} className={`${button} ${rejectedIds.has(item.id) ? 'border-ink-dim bg-paper-dark' : ''}`}>{type === 'merge' ? 'Different' : 'Just one'}</button>
+                      <button onClick={() => toggleAccept(item.id)} aria-pressed={acceptedIds.has(item.id)} className={`${button} ${acceptedIds.has(item.id) ? 'border-rust bg-rust/10 font-semibold' : ''}`}>{type === 'merge' ? 'The same' : 'Two'}</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button onClick={clearProposals} className={button}>Cancel</button>
+                <button onClick={applyAccepted} disabled={acceptedCount === 0} className="min-h-11 rounded-xl bg-rust px-3 text-[13px] font-semibold text-white disabled:opacity-40">{acceptedCount ? `Change ${acceptedCount}` : 'Change'}</button>
               </div>
-            </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <button onClick={() => quickScan(entityTab)} disabled={isBusy} className={button}>Find similar names</button>
+          <button onClick={() => evaluateEntities(entityTab)} disabled={isBusy} className={button}>Ask the AI to check</button>
+        </div>
+      )}
+      {proposalStatus === 'error' && proposalError && <p role="alert" className="mb-3 text-[13px] leading-snug text-danger">{proposalError}</p>}
 
-            {/* Cards */}
-            <div className="divide-y divide-border max-h-[420px] overflow-y-auto">
-              {allItems.map(({ type, item }) => {
-                const isAccepted = acceptedIds.has(item.id);
-                const isRejected = rejectedIds.has(item.id);
-                const borderColor = isAccepted ? 'border-l-ok' : isRejected ? 'border-l-danger' : 'border-l-transparent';
-                return (
-                  <div key={item.id} className={`flex items-start gap-3 px-3 py-2.5 border-l-[3px] ${borderColor}`}>
-                    <div className="flex-1 min-w-0">
-                      {type === 'merge' ? (
-                        <>
-                          <p className="text-xs font-medium text-ink flex items-center flex-wrap gap-1">
-                            <span>Merge</span>
-                            {(item as MergeProposal).absorbedNames.map((n) => (
-                              <span key={n} className="inline-flex items-center gap-0.5 bg-paper-dark rounded px-1">
-                                <button
-                                  onClick={(e) => { e.stopPropagation(); promoteToPrimary(item.id, n); }}
-                                  className="hover:text-teal cursor-pointer"
-                                  title={`Click to keep "${n}" instead`}
-                                >{n}</button>
-                                <button
-                                  onClick={(e) => { e.stopPropagation(); removeAbsorbedName(item.id, n); }}
-                                  className="text-ink-soft hover:text-danger text-[11px] leading-none ml-0.5"
-                                  title={`Remove "${n}" from this proposal`}
-                                >&times;</button>
-                              </span>
-                            ))}
-                            <span>→</span>
-                            <span className="inline-flex items-center gap-0.5 bg-teal/10 text-teal rounded px-1 font-semibold">
-                              {(item as MergeProposal).primaryName}
-                            </span>
-                          </p>
-                          <p className="text-[11px] text-ink-soft mt-0.5">{(item as MergeProposal).reason}</p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-xs font-medium text-ink">
-                            Split "{(item as SplitProposal).sourceName}" → "{(item as SplitProposal).newNames[0]}" + "{(item as SplitProposal).newNames[1]}"
-                          </p>
-                          <p className="text-[11px] text-ink-soft mt-0.5">{(item as SplitProposal).reason}</p>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        onClick={() => toggleAccept(item.id)}
-                        className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isAccepted ? 'bg-ok text-white' : 'text-ok hover:bg-ok/10 '}`}
-                      >Accept</button>
-                      <button
-                        onClick={() => toggleReject(item.id)}
-                        className={`text-[11px] px-2 py-0.5 rounded transition-colors ${isRejected ? 'bg-danger text-white' : 'text-danger hover:bg-danger/10 '}`}
-                      >Reject</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Bottom bar */}
-            <div className="flex items-center justify-end gap-2 px-3 py-2 bg-paper-raised border-t border-border">
-              <button onClick={clearProposals} className="text-xs px-3 py-1.5 rounded-md text-ink-soft hover:bg-paper-dark transition-colors">Cancel</button>
-              <button
-                onClick={applyAccepted}
-                disabled={acceptedCount === 0}
-                className="text-xs px-3 py-1.5 rounded-md bg-teal text-white hover:bg-teal transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >Apply {acceptedCount} accepted</button>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Search + historical toggle */}
-      <div className="flex items-center gap-3">
+      <div className="mb-2 flex items-center gap-2">
         <input
-          type="search"
-          placeholder="Search entities..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 text-sm px-3 py-1.5 rounded-lg border bg-transparent outline-none transition-colors border-border text-ink placeholder-ink-dim focus:border-border "
+          type="search" aria-label="Search" placeholder={`Search ${kinds[entityTab].toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-paper-raised px-3 text-base text-ink placeholder:text-ink-dim"
         />
-        <label className="flex items-center gap-1.5 text-xs text-ink-soft whitespace-nowrap cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={showHistorical}
-            onChange={(e) => setShowHistorical(e.target.checked)}
-            className="rounded border-border "
-          />
-          Include historical
-        </label>
+        <button onClick={() => { setSelecting(!selecting); setSelected(new Set()); }} aria-pressed={selecting} className={`${button} ${selecting ? 'border-rust text-rust' : ''}`}>{selecting ? 'Done' : 'Select'}</button>
       </div>
 
-      {/* Stats line */}
-      <p className="text-xs text-ink-soft">
-        {c.total} {entityTab} ({c.current} current{c.total - c.current > 0 ? `, ${c.total - c.current} historical-only` : ''})
-      </p>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.name}>
+            <button
+              onClick={() => (selecting ? toggleSelect(r.name) : r.isCurrent ? setSelectedEntity(r.name) : setExpandedHistorical(expandedHistorical === r.name ? null : r.name))}
+              {...(selecting && { role: 'checkbox', 'aria-checked': selected.has(r.name) })}
+              className="flex min-h-[56px] w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left"
+            >
+              {r.face && <Face name={r.name} size={36} dead={r.dead} />}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] text-ink">{r.name}</span>
+                <span className="block truncate text-[13px] text-ink-soft">{r.isCurrent ? r.note : `No longer listed · first in ${shortTitle(chapterTitles[r.first] ?? '')}`}</span>
+              </span>
+              {selecting && <span aria-hidden className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border text-xs ${selected.has(r.name) ? 'border-rust bg-rust text-white' : 'border-border'}`}>{selected.has(r.name) && '✓'}</span>}
+            </button>
+            {!selecting && expandedHistorical === r.name && (
+              <div className="mb-2 grid grid-cols-2 gap-2 px-2">
+                <button onClick={() => setMergeTarget({ name: r.name, type: entityTab })} className={button}>Same as…</button>
+                <button onClick={() => handleHistoricalDelete(r.name)} className={`${button} text-danger`}>Delete</button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {rows.length === 0 && <p className="py-6 text-center text-sm text-ink-soft">Nothing matches that.</p>}
 
-      {/* Entity list */}
-      <div className="space-y-1">
-        {entityTab === 'characters' && filteredChars.map((entry) => (
-          <CharacterRow
-            key={entry.character.name}
-            entry={entry}
-            chapterTitles={chapterTitles}
-            isExpanded={expandedHistorical === entry.character.name}
-            isSelected={selected.has(entry.character.name)}
-            onToggleSelect={() => toggleSelect(entry.character.name)}
-            onClickCurrent={() => setSelectedEntity(entry.character.name)}
-            onClickHistorical={() => setExpandedHistorical(expandedHistorical === entry.character.name ? null : entry.character.name)}
-            onMerge={() => setMergeTarget({ name: entry.character.name, type: 'characters' })}
-            onDelete={() => handleHistoricalDelete(entry.character.name)}
-          />
-        ))}
-        {entityTab === 'locations' && filteredLocs.map((entry) => (
-          <LocationRow
-            key={entry.location.name}
-            entry={entry}
-            chapterTitles={chapterTitles}
-            isExpanded={expandedHistorical === entry.location.name}
-            isSelected={selected.has(entry.location.name)}
-            onToggleSelect={() => toggleSelect(entry.location.name)}
-            onClickCurrent={() => setSelectedEntity(entry.location.name)}
-            onClickHistorical={() => setExpandedHistorical(expandedHistorical === entry.location.name ? null : entry.location.name)}
-            onMerge={() => setMergeTarget({ name: entry.location.name, type: 'locations' })}
-            onDelete={() => handleHistoricalDelete(entry.location.name)}
-          />
-        ))}
-        {entityTab === 'arcs' && filteredArcs.map((entry) => (
-          <ArcRow
-            key={entry.arc.name}
-            entry={entry}
-            chapterTitles={chapterTitles}
-            isExpanded={expandedHistorical === entry.arc.name}
-            isSelected={selected.has(entry.arc.name)}
-            onToggleSelect={() => toggleSelect(entry.arc.name)}
-            onClickCurrent={() => setSelectedEntity(entry.arc.name)}
-            onClickHistorical={() => setExpandedHistorical(expandedHistorical === entry.arc.name ? null : entry.arc.name)}
-            onMerge={() => setMergeTarget({ name: entry.arc.name, type: 'arcs' })}
-            onDelete={() => handleHistoricalDelete(entry.arc.name)}
-          />
-        ))}
-      </div>
-
-      {/* Floating action bar */}
-      {selected.size > 0 && (
-        <div className="sticky bottom-0 flex items-center gap-3 px-3 py-2.5 bg-paper-raised/95 backdrop-blur-sm border border-border rounded-lg">
-          <span className="text-xs font-medium text-ink-soft">{selected.size} selected</span>
-          <button
-            onClick={() => setBatchMergeOpen(true)}
-            className="text-xs px-2.5 py-1 rounded-md bg-teal/10 text-teal hover:bg-teal/20 transition-colors"
-          >
-            Merge into…
-          </button>
-          <button
-            onClick={handleBatchDelete}
-            className="text-xs px-2.5 py-1 rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
-          >
-            Delete
-          </button>
-          <button
-            onClick={() => setSelected(new Set())}
-            className="text-xs px-2.5 py-1 rounded-md text-ink-soft hover:bg-paper-dark transition-colors"
-          >
-            Clear
-          </button>
+      {selecting && selected.size > 0 && (
+        <div className="sticky bottom-0 mt-2 flex items-center gap-2 rounded-2xl border border-border bg-paper-raised p-2 shadow-lg">
+          <span className="min-w-0 flex-1 px-2 text-[13px] text-ink-soft">{selected.size} selected</span>
+          <button onClick={handleBatchDelete} className={`${button} text-danger`}>Delete</button>
+          <button onClick={() => setBatchMergeOpen(true)} className="min-h-11 rounded-xl bg-rust px-4 text-[13px] font-semibold text-white">Same as…</button>
         </div>
       )}
 
@@ -747,7 +592,7 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       {mergeTarget && (
         <EntityPicker
           items={currentPickerItems.filter((i) => i.name !== mergeTarget.name)}
-          label={`Merge "${mergeTarget.name}" into...`}
+          label={`“${mergeTarget.name}” is the same as…`}
           onSelect={(targetName) => handleHistoricalMerge(mergeTarget.name, targetName)}
           onClose={() => setMergeTarget(null)}
         />
@@ -757,174 +602,11 @@ export default function EntityManager({ snapshots, currentResult, chapterTitles,
       {batchMergeOpen && (
         <EntityPicker
           items={currentPickerItems.filter((i) => !selected.has(i.name))}
-          label={`Merge ${selected.size} ${entityTab} into\u2026`}
+          label="They are the same as…"
           onSelect={handleBatchMerge}
           onClose={() => setBatchMergeOpen(false)}
         />
       )}
-    </div>
-  );
-}
-
-/* ── Row sub-components ─────────────────────────────────────────────────── */
-
-interface RowProps {
-  chapterTitles: string[];
-  isExpanded: boolean;
-  isSelected: boolean;
-  onToggleSelect: () => void;
-  onClickCurrent: () => void;
-  onClickHistorical: () => void;
-  onMerge: () => void;
-  onDelete: () => void;
-}
-
-function Badge({ isCurrent, first, last, titles }: { isCurrent: boolean; first: number; last: number; titles: string[] }) {
-  const range = chapterRange(first, last, titles);
-  return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded-full border ${
-      isCurrent
-        ? 'bg-ok/10 text-ok border-ok/20'
-        : 'bg-rust/10 text-rust border-rust/20'
-    }`}>
-      {isCurrent ? 'current' : 'historical'}
-      {range && <span className="opacity-70">{range}</span>}
-    </span>
-  );
-}
-
-function HistoricalActions({ isExpanded, onMerge, onDelete }: { isExpanded: boolean; onMerge: () => void; onDelete: () => void }) {
-  if (!isExpanded) return null;
-  return (
-    <div className="flex items-center gap-2 pl-4 py-1.5">
-      <button
-        onClick={(e) => { e.stopPropagation(); onMerge(); }}
-        className="text-xs px-2.5 py-1 rounded-md bg-teal/10 text-teal hover:bg-teal/20 transition-colors"
-      >
-        Merge into...
-      </button>
-      <button
-        onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="text-xs px-2.5 py-1 rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
-      >
-        Delete from all snapshots
-      </button>
-    </div>
-  );
-}
-
-function CharacterRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSelect, onClickCurrent, onClickHistorical, onMerge, onDelete }: RowProps & { entry: AggregatedCharacter }) {
-  const { character: c, isCurrent, firstSeenIndex, lastSeenIndex } = entry;
-  return (
-    <div>
-      <button
-        onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
-      >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={onToggleSelect}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded border-border flex-shrink-0"
-        />
-        <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-ink">{c.name}</span>
-          {c.aliases.length > 0 && (
-            <span className="ml-1.5 text-[11px] text-ink-soft">{c.aliases.join(', ')}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-[11px] text-ink-soft capitalize">{c.importance}</span>
-          <span className={`text-[11px] capitalize ${c.status === 'alive' ? 'text-ok' : c.status === 'dead' ? 'text-danger' : 'text-ink-soft '}`}>{c.status}</span>
-          <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
-          {!isCurrent && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
-              title="Actions"
-            >⋯</button>
-          )}
-        </div>
-      </button>
-      {!isCurrent && <HistoricalActions isExpanded={isExpanded} onMerge={onMerge} onDelete={onDelete} />}
-    </div>
-  );
-}
-
-function LocationRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSelect, onClickCurrent, onClickHistorical, onMerge, onDelete }: RowProps & { entry: AggregatedLocation }) {
-  const { location: l, isCurrent, firstSeenIndex, lastSeenIndex } = entry;
-  return (
-    <div>
-      <button
-        onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
-      >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={onToggleSelect}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded border-border flex-shrink-0"
-        />
-        <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-ink">{l.name}</span>
-          {(l.aliases?.length ?? 0) > 0 && (
-            <span className="ml-1.5 text-[11px] text-ink-soft">{l.aliases!.join(', ')}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {l.arc && <span className="text-[11px] text-ink-soft">{l.arc}</span>}
-          <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
-          {!isCurrent && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
-              title="Actions"
-            >⋯</button>
-          )}
-        </div>
-      </button>
-      {!isCurrent && <HistoricalActions isExpanded={isExpanded} onMerge={onMerge} onDelete={onDelete} />}
-    </div>
-  );
-}
-
-function ArcRow({ entry, chapterTitles, isExpanded, isSelected, onToggleSelect, onClickCurrent, onClickHistorical, onMerge, onDelete }: RowProps & { entry: AggregatedArc }) {
-  const { arc: a, isCurrent, firstSeenIndex, lastSeenIndex } = entry;
-  const statusColor = a.status === 'active' ? 'text-rust' : a.status === 'resolved' ? 'text-ok' : 'text-ink-soft ';
-  return (
-    <div>
-      <button
-        onClick={onClickCurrent}
-        className="w-full text-left px-3 py-2 rounded-lg hover:bg-paper-dark transition-colors flex items-center gap-3"
-      >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={onToggleSelect}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded border-border flex-shrink-0"
-        />
-        <div className="flex-1 min-w-0">
-          <span className="text-sm font-medium text-ink">{a.name}</span>
-          {a.characters.length > 0 && (
-            <span className="ml-1.5 text-[11px] text-ink-soft">{a.characters.join(', ')}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className={`text-[11px] capitalize ${statusColor}`}>{a.status}</span>
-          <Badge isCurrent={isCurrent} first={firstSeenIndex} last={lastSeenIndex} titles={chapterTitles} />
-          {!isCurrent && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onClickHistorical(); }}
-              className="text-xs px-1 py-0.5 rounded text-ink-soft hover:bg-paper-dark transition-colors"
-              title="Actions"
-            >⋯</button>
-          )}
-        </div>
-      </button>
-      {!isCurrent && <HistoricalActions isExpanded={isExpanded} onMerge={onMerge} onDelete={onDelete} />}
     </div>
   );
 }

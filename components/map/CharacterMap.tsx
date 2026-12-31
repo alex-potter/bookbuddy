@@ -447,7 +447,7 @@ export default function CharacterMap({
 
         <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
           <nav data-map-control aria-label="Where you are looking" className="pointer-events-auto flex min-w-0 items-center overflow-x-auto rounded-full border border-border bg-paper-raised px-1 text-xs shadow-sm">
-            <button onClick={() => (locked ? (setLocked(false), overview()) : showPlace(root))} aria-pressed={locked} aria-label={locked ? 'The whole map is locked in place. Tap to follow the story again' : 'Show the whole map and keep it in place'} className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 ${locked ? 'font-medium text-rust' : 'text-ink-soft'}`}>
+            <button onClick={() => (locked ? (setLocked(false), overview()) : showPlace(root))} aria-pressed={locked} aria-label={locked ? 'The whole map is locked in place. Tap to follow the story again' : 'Show the whole map and keep it in place'} className={`flex min-w-11 flex-shrink-0 items-center justify-center gap-1.5 px-2.5 ${locked ? 'font-medium text-rust' : 'text-ink-soft'}`}>
               {locked && <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg>}
               All
             </button>

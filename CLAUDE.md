@@ -61,7 +61,7 @@ On-device inference (`lib/local-llm.ts`) uses a Capacitor plugin (`LlamaPlugin.k
 
 System prompts forbid outside knowledge. Only text up to the reader's current chapter is sent. `lib/validate-entities.ts` drops hallucinated entities whose names don't appear in the actual chapter text; any distinctive part of a name counts (`lib/names.ts`), since a chapter may only say "Frodo". `lib/unproven-names.ts` rejects a secret identity or a borrowed nickname that the chapter doesn't support, and `areNamesakes` in `lib/ai-shared.ts` keeps King Robert and Robert Arryn apart.
 
-The reader's bookmark is the spoiler ceiling. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
+The reader's bookmark is the spoiler ceiling. Go to a chapter only with `goTo` in `app/page.tsx`, which uses `placeAt` (`lib/reading-place.ts`) and never passes it. Setting `stored.result` directly once showed the end of every library book. Anything in `app/page.tsx` that shows story content or sends it to a model takes `readSnapshots`, never `stored.snapshots`: shared books come fully analyzed.
 
 ### Checks on each reply
 
@@ -122,6 +122,10 @@ The Library tab also offers public-domain books (`lib/public-books.ts`). They co
 ### Reading along
 
 Normal use is one new chapter at a time. `lib/next-chapter.ts` works out what the map offers next, `lib/chapter-range.ts` finds the story and leaves out forewords and appendices, and `analyzeTo` in `app/page.tsx` checks for duplicate people every 5 chapters. Everyone carries over from chapter to chapter, so use `Whereabouts.seen`, not presence in a snapshot, to tell who is in a chapter. Save edits through `lib/apply-edit.ts`: the reader may be looking at an earlier chapter.
+
+### Chapters screen
+
+`components/workshop/` is the "Chapters" item of the menu: the chapter list, opened at the bookmark, with the next chapter in a bar at the bottom (`NextBar`). Everything that can be done with a chapter is in the sheet that opens when it is tapped, and what is seldom needed is under "This book". There is one position, the bookmark; don't add another. `analyzeAgain` replaces chapters one at a time, so stopping loses nothing, and `withoutAnalysisFrom` keeps the bookmark, group and answers.
 
 ### Entity reconciliation
 

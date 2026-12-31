@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { AnalysisResult, LocationInfo } from '@/types';
-import { reconcileResult } from '../reconcile';
+import { findStringDuplicates, reconcileResult } from '../reconcile';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string) => ({ name, description: '', size, parentLocation }) as LocationInfo;
 const person = (name: string) => ({ name, aliases: [], importance: 'main', status: 'alive' }) as unknown as AnalysisResult['characters'][number];
@@ -35,4 +35,11 @@ it('keeps apart two people who have a relationship with each other', async () =>
   const strider = { ...person('Strider'), relationships: [{ character: 'Aragorn', relationship: 'the same person' }] };
   const r = await tidy({ characters: [prax, person('Nicola Mulko'), strider, person('Aragorn')], summary: '' }, [[0, 1], [3, 2]], []);
   expect(r.characters.map((c) => c.name)).toEqual(['Praxidike Meng', 'Nicola Mulko', 'Aragorn']);
+});
+
+it('suggests similar names, but not everybody with one title', () => {
+  const pairs = (names: string[]) => findStringDuplicates(names.map(person), 'characters').merges.map((m) => [m.primaryName, ...m.absorbedNames]);
+  expect(pairs(['Captain McDowell', 'Captain Shaddid', 'Thorsson'])).toEqual([]);
+  expect(pairs(['Hagrid', 'Rubeus Hagrid', 'Harry'])).toEqual([['Rubeus Hagrid', 'Hagrid']]);
+  expect(pairs(['Mr. Dursley', 'Mrs. Dursley'])).toEqual([]);
 });

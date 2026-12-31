@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
+import { placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, LocationInfo, NarrativeArc, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
-import ChapterSelector from '@/components/ChapterSelector';
 import { FaceColors, faceColors } from '@/components/ui/Face';
 import { castOf } from '@/lib/place-layout';
 import { detectChapterRange } from '@/lib/chapter-range';
@@ -478,6 +478,17 @@ export default function Home() {
     }
   }
 
+  /** Show a chapter, but never past the bookmark. */
+  function goTo(index: number) {
+    const stored = storedRef.current;
+    if (!stored || stored.lastAnalyzedIndex < 0) return;
+    const place = placeAt(stored, index);
+    setSpoilerDismissedIndex(null);
+    setCurrentIndex(place.index);
+    setResult(place.result);
+    setViewingSnapshotIndex(place.viewing);
+  }
+
   function handleSetBookmark(index: number | null) {
     if (!book || !storedRef.current) return;
     const stored = storedRef.current;
@@ -487,20 +498,9 @@ export default function Home() {
     storedRef.current = updated;
     persistState(book.title, book.author, updated);
 
-    // Navigate to the bookmarked chapter
-    const bookmark = index ?? stored.lastAnalyzedIndex;
-    setCurrentIndex(bookmark);
-    setSpoilerDismissedIndex(null);
-    if (bookmark >= stored.lastAnalyzedIndex) {
-      setResult(stored.result);
-      setViewingSnapshotIndex(null);
-    } else {
-      const snap = bestSnapshot(stored.snapshots, bookmark);
-      if (snap) {
-        setResult(snap.result);
-        setViewingSnapshotIndex(snap.index);
-      }
-    }
+    goTo(index ?? stored.lastAnalyzedIndex);
+    // Beyond the analysis: nothing to show yet, but that is where the reader is.
+    if (index != null) setCurrentIndex(index);
   }
 
   function handleSetReadingPosition(position: ReadingPosition) {
@@ -845,11 +845,7 @@ export default function Home() {
         const updated = await loadBookState(msg.title, msg.author);
         if (!updated) return;
         storedRef.current = updated;
-        if (!playing) {
-          setResult(updated.result);
-          setCurrentIndex(updated.lastAnalyzedIndex);
-          setViewingSnapshotIndex(null);
-        }
+        if (!playing) goTo(updated.readingBookmark ?? updated.lastAnalyzedIndex);
       }
     });
   }, [book, playing]);
@@ -908,15 +904,17 @@ export default function Home() {
   const applyResultEdit = useCallback((
     updatedResult: AnalysisResult,
     propagate?: SnapshotTransform,
+    /** The chapter that was edited, if it isn't the one on screen. */
+    at: number | null = viewingSnapshotIndex,
   ) => {
     if (!book) return;
     // When propagating, shallow-copy to guarantee a new reference so React re-renders
     // even if the transform was a no-op on the current result (e.g. historical-only entity)
     const newResult = propagate ? { ...updatedResult } : updatedResult;
-    setResult(newResult);
+    if (at === viewingSnapshotIndex) setResult(newResult);
     const cur = storedRef.current;
     if (cur) {
-      let updated: StoredBookState = applyEdit(cur, viewingSnapshotIndex, newResult, propagate);
+      let updated: StoredBookState = applyEdit(cur, at, newResult, propagate);
       const latestArcs = updated.result.arcs ?? [];
 
       // Sync per-book parentArcs in container with arc edits (rename, delete, merge, split)
@@ -961,6 +959,7 @@ export default function Home() {
 
       storedRef.current = updated;
       persistState(book.title, book.author, updated);
+      if (at !== viewingSnapshotIndex) setResult({ ...placeAt(updated, viewingSnapshotIndex ?? updated.lastAnalyzedIndex).result });
       if (propagate) {
         rebuildEntityGraph(containerKey(book.title, book.author), updated.snapshots).catch((err) => {
           console.error('[entity-graph] rebuildEntityGraph failed:', err);
@@ -1390,6 +1389,15 @@ export default function Home() {
     return false;
   }
 
+  /** After a chapter was analyzed: show it, unless the reader isn't there yet. */
+  function showRead(index: number) {
+    const stored = storedRef.current;
+    if (!stored || index > (stored.readingBookmark ?? index)) return;
+    const place = placeAt(stored, index);
+    setResult(place.result);
+    setViewingSnapshotIndex(place.viewing);
+  }
+
   /** `from` starts partway in, for someone who picks up a series at a later book. */
   const analyzeTo = useCallback(async (lastChapter: number, from?: number) => {
     if (!book || needsSetup) return;
@@ -1427,11 +1435,11 @@ export default function Home() {
         const { result: chapterResult, model: chapterModel, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
         accumulated = chapterResult;
         snapshots = upsertSnapshot(snapshots, i, accumulated, chapterModel, APP_VERSION, chapterEvents);
-        const partial: StoredBookState = { ...analyzeBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
+        // The reader may have moved the bookmark or chosen a group in the meantime.
+        const partial: StoredBookState = { ...(storedRef.current ?? analyzeBase), lastAnalyzedIndex: i, result: accumulated, snapshots };
         storedRef.current = partial;
         persistState(book.title, book.author, partial);
-        setResult(accumulated);
-        setViewingSnapshotIndex(null);
+        showRead(i);
       }
 
       // Two entries can turn out to be one person ("Strider" is Aragorn). Whole books are checked as they
@@ -1445,7 +1453,7 @@ export default function Home() {
           const previous = analyzed.snapshots.find((s) => s.index === last);
           storedRef.current = { ...analyzed, result: tidied, snapshots: upsertSnapshot(analyzed.snapshots, last, tidied, previous?.model, APP_VERSION, previous?.events) };
           persistState(book.title, book.author, storedRef.current);
-          setResult(tidied);
+          showRead(last);
         } catch (err) {
           console.warn('[analyze] Duplicate check failed, continuing:', err);
         }
@@ -1467,135 +1475,65 @@ export default function Home() {
 
   const handleAnalyze = () => analyzeTo(currentIndex);
 
-  const handleRebuild = useCallback(async () => {
-    if (!book) return;
-    if (!await providerReady(handleRebuild)) return;
+  /**
+   * Analyze chapters again from `from` on, up to the last one analyzed. Each new chapter replaces the old one
+   * when it is done, so stopping halfway loses nothing.
+   */
+  const analyzeAgain = useCallback(async (from: number) => {
+    if (!book || !storedRef.current) return;
+    if (!await providerReady(() => analyzeAgain(from))) return;
     rebuildCancelRef.current = false;
     setRebuilding(true);
     setAnalyzeError(null);
-    const rebuildRangeStart = chapterRange?.start ?? 0;
-    const rebuildRangeEnd = Math.min(currentIndex, chapterRange?.end ?? currentIndex);
-    const toRebuild = analyzableIndices(rebuildRangeStart, rebuildRangeEnd);
-    const rebuildTotal = toRebuild.length;
-    if (rebuildTotal === 0) { setRebuilding(false); setRebuildProgress(null); return; }
-    setRebuildProgress({ current: 0, total: rebuildTotal });
-
-    let accumulated: AnalysisResult | null = seriesBaseRef.current;
-    let snapshots: Snapshot[] = storedRef.current?.snapshots ?? [];
-    const rebuildBase = storedRef.current ?? { lastAnalyzedIndex: -1, result: { characters: [], summary: '' }, snapshots: [], container: { books: [], unassignedChapters: [] } };
-
+    const last = storedRef.current.lastAnalyzedIndex;
+    const chapters = analyzableIndices(from, last);
+    let accumulated: AnalysisResult | null = bestSnapshot(storedRef.current.snapshots, from - 1)?.result ?? seriesBaseRef.current;
     try {
-      for (let step = 0; step < toRebuild.length; step++) {
+      for (const [step, i] of chapters.entries()) {
         if (rebuildCancelRef.current) break;
-        const i = toRebuild[step];
         const ch = book.chapters[i];
-        setRebuildProgress({ current: step + 1, total: rebuildTotal, chapterTitle: ch.title, chapterIndex: i });
-        const { result: rebuildResult, model: rebuildModel, events: rebuildEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
-        accumulated = rebuildResult;
-        snapshots = upsertSnapshot(snapshots, i, accumulated, rebuildModel, APP_VERSION, rebuildEvents);
-        const partial: StoredBookState = { ...rebuildBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
-        storedRef.current = partial;
-        persistState(book.title, book.author, partial);
-        setResult(accumulated);
-        setViewingSnapshotIndex(null);
+        setRebuildProgress({ current: step + 1, total: chapters.length, chapterTitle: ch.title, chapterIndex: i });
+        const again = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
+        accumulated = again.result;
+        if ((step + 1) % TIDY_EVERY === 0) {
+          try { accumulated = await reconcileResult(book.title, book.author, accumulated, ch.text); } catch (err) { console.warn('[analyze] Duplicate check failed, continuing:', err); }
+        }
+        const cur = storedRef.current!;
+        const updated: StoredBookState = { ...cur, ...(i === last && { result: accumulated }), snapshots: upsertSnapshot(cur.snapshots, i, accumulated, again.model, APP_VERSION, again.events) };
+        storedRef.current = updated;
+        persistState(book.title, book.author, updated);
+        showRead(i);
       }
-
-      const rEnd = chapterRange?.end ?? (book.chapters.length - 1);
-      const withParents = await maybeGenerateParentArcs(storedRef.current!, book.title, book.author, rEnd, rebuildCancelRef.current);
+      const withParents = await maybeGenerateParentArcs(storedRef.current!, book.title, book.author, chapterRange?.end ?? (book.chapters.length - 1), rebuildCancelRef.current);
       storedRef.current = withParents;
       persistState(book.title, book.author, withParents);
     } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'Rebuild failed.');
+      setAnalyzeError(err instanceof Error ? err.message : 'That didn’t work. Try again in a moment.');
     } finally {
       setRebuilding(false);
       setRebuildProgress(null);
       rebuildCancelRef.current = false;
-    }
-  }, [book, currentIndex, visibleChapterOrders, chapterRange]);
-
-  // Process the full range start→end regardless of currentIndex
-  const handleProcessBook = useCallback(async () => {
-    if (!book) return;
-    if (!await providerReady(handleProcessBook)) return;
-    rebuildCancelRef.current = false;
-    setRebuilding(true);
-    setAnalyzeError(null);
-    const rangeStart = chapterRange?.start ?? 0;
-    const rangeEnd = chapterRange?.end ?? (book.chapters.length - 1);
-    const toProcess = analyzableIndices(rangeStart, rangeEnd);
-    const total = toProcess.length;
-    if (total === 0) { setRebuilding(false); setRebuildProgress(null); return; }
-    setRebuildProgress({ current: 0, total });
-
-    let accumulated: AnalysisResult | null = seriesBaseRef.current;
-    let snapshots: Snapshot[] = storedRef.current?.snapshots ?? [];
-    const processBase = storedRef.current ?? { lastAnalyzedIndex: -1, result: { characters: [], summary: '' }, snapshots: [], container: { books: [], unassignedChapters: [] } };
-
-    try {
-      for (let step = 0; step < toProcess.length; step++) {
-        if (rebuildCancelRef.current) break;
-        const i = toProcess[step];
-        const ch = book.chapters[i];
-        setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
-        accumulated = chResult;
-        snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
-        const partial: StoredBookState = { ...processBase, lastAnalyzedIndex: i, result: accumulated, snapshots };
-        storedRef.current = partial;
-        persistState(book.title, book.author, partial);
-        setResult(accumulated);
-        setCurrentIndex(i);
-        setViewingSnapshotIndex(null);
-      }
-
-      const rEnd = chapterRange?.end ?? (book.chapters.length - 1);
-      const withParents = await maybeGenerateParentArcs(storedRef.current!, book.title, book.author, rEnd, rebuildCancelRef.current);
-      storedRef.current = withParents;
-      persistState(book.title, book.author, withParents);
-    } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'Process failed.');
-    } finally {
-      setRebuilding(false);
-      setRebuildProgress(null);
-      rebuildCancelRef.current = false;
+      if (storedRef.current) goTo(storedRef.current.readingBookmark ?? storedRef.current.lastAnalyzedIndex);
     }
   }, [book, visibleChapterOrders, chapterRange]);
 
+  /** Remove the analysis of a chapter and all later ones, which build on it. */
   const handleDeleteSnapshot = useCallback((index: number) => {
     if (!book || !storedRef.current) return;
-    const cur = storedRef.current;
-    // Remove snapshot at index and all later ones (they're based on the deleted analysis)
-    const newSnapshots = cur.snapshots.filter((s) => s.index < index);
-    if (newSnapshots.length === 0) {
-      const updated: StoredBookState = { lastAnalyzedIndex: -2, result: { characters: [], summary: '' }, snapshots: [], bookMeta: cur.bookMeta, container: cur.container };
-      storedRef.current = updated;
-      persistState(book.title, book.author, updated);
-      rebuildEntityGraph(containerKey(book.title, book.author), []).catch((err) => {
-        console.error('[entity-graph] rebuildEntityGraph failed:', err);
-      });
-      setResult(null);
-      setViewingSnapshotIndex(null);
-      return;
-    }
-    const sortedSnaps = [...newSnapshots].sort((a, b) => b.index - a.index);
-    const newLastIdx = sortedSnaps[0].index;
-    const newResult = sortedSnaps[0].result;
-    const updated: StoredBookState = { lastAnalyzedIndex: newLastIdx, result: newResult, snapshots: newSnapshots, bookMeta: cur.bookMeta, container: cur.container };
+    const updated = withoutAnalysisFrom(storedRef.current, index);
     storedRef.current = updated;
     persistState(book.title, book.author, updated);
-    rebuildEntityGraph(containerKey(book.title, book.author), newSnapshots).catch((err) => {
+    rebuildEntityGraph(containerKey(book.title, book.author), updated.snapshots).catch((err) => {
       console.error('[entity-graph] rebuildEntityGraph failed:', err);
     });
-    setResult(newResult);
-    setViewingSnapshotIndex(null);
-    if (currentIndex > newLastIdx) setCurrentIndex(newLastIdx);
-  }, [book, currentIndex]);
+    if (updated.lastAnalyzedIndex < 0) { setResult(null); setViewingSnapshotIndex(null); } else goTo(updated.readingBookmark ?? updated.lastAnalyzedIndex);
+  }, [book]);
 
   const characters = result?.characters ?? [];
   // The bookmark is the spoiler ceiling. Looking back at an earlier chapter doesn't lower it,
   // and choosing "Show anyway" on a later one raises it.
   const lastAnalyzed = storedRef.current?.lastAnalyzedIndex ?? 0;
-  const currentChapterIndex = spoilerDismissedIndex ?? Math.max(0, Math.min(storedRef.current?.readingBookmark ?? lastAnalyzed, lastAnalyzed));
+  const currentChapterIndex = spoilerDismissedIndex ?? (storedRef.current ? spoilerCeiling(storedRef.current) : 0);
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
   const readSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= currentChapterIndex), [visibleSnapshots, currentChapterIndex]);
   const derived = useDerivedEntities(readSnapshots, result ?? null);
@@ -1925,6 +1863,14 @@ export default function Home() {
     else handleChapterChange(next.target);
     if (next.toAnalyze) setCurrentIndex(next.target);
   }
+  /** Put the bookmark on a chapter, and analyze what is missing up to there. */
+  function readUpTo(index: number) {
+    if (!stored || !book) return;
+    const missing = storyChapters.filter((i) => i > stored.lastAnalyzedIndex && i <= index);
+    if (missing.some((i) => !book.chapters[i].text)) return void epubInputRef.current?.click();
+    handleSetBookmark(index);
+    if (missing.length) void analyzeTo(index);
+  }
   const colors = faceColors(castOf(readSnapshots));
 
   return (
@@ -1997,45 +1943,32 @@ export default function Home() {
         />
       )}
 
-      {/* WorkshopScreen — full-screen overlay */}
+      {/* The chapters of the book, and what can be corrected */}
       {showWorkshop && stored && (
         <WorkshopScreen
           book={book}
           stored={stored}
-          result={result}
-          currentIndex={currentIndex}
           onClose={() => setShowWorkshop(false)}
-          onChapterChange={handleChapterChange}
-          onAnalyze={handleAnalyze}
-          onCancelAnalyze={() => { analyzeCancelRef.current = true; }}
-          onRebuild={handleRebuild}
-          onCancelRebuild={() => { rebuildCancelRef.current = true; }}
-          onProcessBook={handleProcessBook}
-          onDeleteSnapshot={handleDeleteSnapshot}
-          onSetBookmark={handleSetBookmark}
-          onSetRange={setChapterRange}
-          analyzing={analyzing}
-          rebuilding={rebuilding}
-          rebuildProgress={rebuildProgress}
-          chapterRange={chapterRange}
-          snapshotIndices={snapshotIndices}
-          visibleChapterOrders={visibleChapterOrders}
-          isMetaOnly={isMetaOnly}
+          books={pickable.map((b) => ({ ...b, chapters: b.chapters.filter((i) => storyChapters.includes(i)) })).filter((b) => b.chapters.length)}
+          here={hasStoredState ? stored.readingBookmark ?? stored.lastAnalyzedIndex : null}
+          next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
+          onNext={addNext}
+          progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null}
+          onStop={() => { analyzeCancelRef.current = true; rebuildCancelRef.current = true; }}
+          onReadUpTo={readUpTo}
+          onShow={(i) => { goTo(i); setTab('map'); setShowWorkshop(false); }}
+          onRecap={setRecapChapter}
+          onAnalyzeAgain={analyzeAgain}
+          onDeleteFrom={handleDeleteSnapshot}
+          range={chapterRange}
+          onRange={setChapterRange}
           needsSetup={needsSetup}
           onCompleteSetup={completeSetup}
-          derived={derived}
-          onResultEdit={applyResultEdit}
-          currentChapterIndex={currentChapterIndex}
           onSaveContainer={handleSaveContainer}
           onReextractTitles={handleReextractTitles}
-          savedBooks={listSavedBooks()}
-          onLoadBook={loadBookFromMeta}
-          onDeleteBook={(title, author) => { deleteBookState(title, author).catch(() => {}); }}
-          onImportFile={handleFile}
-          queue={queue}
-          onRemoveJob={(id) => setQueue((q) => q.filter((j) => j.id !== id))}
-          onCancelCurrentJob={() => { queueCancelRef.current = true; }}
-          onClearDone={() => setQueue((q) => q.filter((j) => j.status !== 'done' && j.status !== 'error'))}
+          readSnapshots={readSnapshots}
+          readResult={hasStoredState ? placeAt(stored, currentChapterIndex).result : null}
+          onResultEdit={(edited, propagate) => applyResultEdit(edited, propagate, placeAt(stored, currentChapterIndex).viewing)}
         />
       )}
 
@@ -2058,8 +1991,7 @@ export default function Home() {
       {/* ExploreHeader */}
       <ExploreHeader
         bookTitle={book.title}
-        currentChapterIndex={visibleChapterOrders ? Math.max(0, [...visibleChapterOrders].filter((i) => i <= currentIndex).length - 1) : currentIndex}
-        totalChapters={visibleChapterOrders?.size ?? book.chapters.length}
+        chapter={hasStoredState ? shortTitle(book.chapters[stored?.readingBookmark ?? lastAnalyzed]?.title ?? '') || null : null}
         onChapterPillTap={() => {
           setBookmarkModalMode('update');
           setShowBookmarkModal(true);
@@ -2125,7 +2057,7 @@ export default function Home() {
               onClick={() => (isMetaOnly ? epubInputRef.current?.click() : needsSetup ? setShowWorkshop(true) : handleAnalyze())}
               className="min-h-12 w-full max-w-xs rounded-lg bg-rust text-sm font-semibold text-white"
             >
-              {isMetaOnly ? 'Add the book’s file to analyze' : needsSetup ? 'Set up this book' : startBook ? `Read all ${upToHere.length} chapters` : 'Analyze up to here'}
+              {isMetaOnly ? 'Add the book’s file to analyze' : needsSetup ? 'Set up this book' : startBook ? `Read all ${upToHere.length} chapters` : 'I’ve read up to here'}
             </button>
             {!isMetaOnly && !needsSetup && startBook && (
               <button

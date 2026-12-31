@@ -169,3 +169,14 @@ button, a, label, [role="button"] {
 html.dark .bg-rust.text-white {
   background-color: #b5542b;
 }
+
+/* Safari draws its own white box for pickers, whatever the colors, and light text on it can't be read. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a7556' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 0.75rem;
+  padding-right: 2.25rem !important;
+}

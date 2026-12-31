@@ -250,8 +250,11 @@ export async function migrateFromLocalStorage(): Promise<void> {
 export function onCrossTabSync(
   handler: (msg: { type: 'state'; title: string; author: string }) => void,
 ): () => void {
-  if (typeof BroadcastChannel === 'undefined') return () => {};
-  const ch = new BroadcastChannel('bookbuddy-sync');
-  ch.onmessage = (e) => handler(e.data);
-  return () => ch.close();
+  // The channel this tab sends on is the only one that doesn't hear this tab. With a second one, every save
+  // here looked like another tab's.
+  const channel = syncChannel;
+  if (!channel) return () => {};
+  const listen = (e: MessageEvent) => handler(e.data);
+  channel.addEventListener('message', listen);
+  return () => channel.removeEventListener('message', listen);
 }
