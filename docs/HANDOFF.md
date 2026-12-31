@@ -2,7 +2,7 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 07:15 Pacific)
+## START HERE (2026-12-31, 08:00 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
@@ -29,8 +29,8 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Next, in this order:**
-1. Dungeon Crawler Carl is good up to chapter 19 of book 5 (index 204; `carl13-state.json`, read with rules from before `comeAlong`). `levels.py <reading>` shows the floor of the main people per chapter: with today's rules all of 98 to 203 are on the right one. `carld` in `bench/` is the fifth floor. Next: read on from 205 with the new rules, live. In 119 to 121 a rescue train is taken for another line's.
-2. Released books are only as good as the version they were read with, so read the library again (see 4).
+1. **Analyze the library again**, now with moments (`MOMENTS=1 TREE=<copy> book.sh <name> <first> <last>`). Dune first: `dune16`, chapters 10 to 57, running since 08:00. Compare it with `books/` by `eval/books/run.ts`, look at the moments for spoilers, export with `publish1.mts`, then The Expanse. Putting a book in `books/` on `main` publishes it.
+2. Dungeon Crawler Carl: books 1 to 5 are right (`carl14-state.json` to index 263). Next: book 6 from 274, whose seventh floor is broken in its first chapter. Small mistakes: a rescue train taken for another line's (119 to 121), and "dungeon floor 6 stairwell room on the seventh floor" (263).
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
