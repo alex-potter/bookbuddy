@@ -407,6 +407,13 @@ export function mergeDelta(
   const cleanedDeltaLocs = sanitizeEntityNames(delta.updatedLocations);
   const merged = previous.characters.map((c) => ({ ...c }));
   const everyone = [...previous.characters, ...cleanedDeltaChars];
+  // "Alpha Carl" beside Carl himself, whom the reader knows: a copy of him, not a fuller name. "Dr. Livesey" is Livesey.
+  const listed = new Set(cleanedDeltaChars.map((c) => c.name?.toLowerCase().trim()));
+  const isAnother = (known: Named, now: Named) => {
+    const [short, long] = [nameWords(known.name), nameWords(now.name)], front = long.slice(0, long.length - short.length);
+    return listed.has(known.name.toLowerCase().trim()) && previous.characters.some((c) => c.name === known.name) && !now.aliases?.some((a) => a.toLowerCase().trim() === known.name.toLowerCase().trim())
+      && front.length > 0 && long.slice(front.length).join(' ') === short.join(' ') && !front.every((w) => TITLES.has(w));
+  };
   for (const updated of cleanedDeltaChars) {
     if (!updated.name) continue;
     // Primary name match first (strongest signal)
@@ -416,7 +423,7 @@ export function mergeDelta(
       // skip the merge to avoid combining distinct characters
       const candidates: number[] = [];
       for (let i = 0; i < merged.length; i++) {
-        if (isSameEntity(merged[i], updated) && !areNamesakes(merged[i], updated, everyone)) {
+        if (isSameEntity(merged[i], updated) && !areNamesakes(merged[i], updated, everyone) && !isAnother(merged[i], updated)) {
           candidates.push(i);
         }
       }
