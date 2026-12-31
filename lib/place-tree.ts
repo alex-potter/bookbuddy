@@ -234,12 +234,15 @@ const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p
 /**
  * Whether a place is on a level the story has left. Every floor of a dungeon has a boss room, and with the last
  * one in sight a model takes the next for the same. Someone who stayed behind may still be mentioned, so a level
- * counts only with a fair share of what the chapter says about the main characters.
+ * counts only with a fair share of what the chapter says about the main characters. Someone in a place that isn't
+ * known to be on any level is on the one the story got to last.
  */
 function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): (p: LocationInfo) => boolean {
   const places = r.locations ?? [], count = countCapitalized(text), mentions = new Map<LocationInfo, number>();
+  const latest = places.filter((p) => levelOf(p, places) === p).pop();
+  if (!latest) return () => false;
   for (const c of r.characters) {
-    const level = c.importance === 'main' ? levelOf(findPlace(places, c.currentLocation), places) : undefined;
+    const level = c.importance !== 'main' ? undefined : levelOf(findPlace(places, c.currentLocation), places) ?? latest;
     const said = Math.max(0, ...[c.name, ...(c.aliases ?? [])].flatMap(nameParts).map((w) => count.get(w) ?? 0));
     if (level && said) mentions.set(level, (mentions.get(level) ?? 0) + said);
   }

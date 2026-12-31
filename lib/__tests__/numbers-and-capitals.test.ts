@@ -58,4 +58,5 @@ it('does not offer the rooms of a floor that the main characters have left', () 
   expect(offered(at('Carl', 'quiet camp'), at('Mordecai', 'old hallway', 'secondary'))).not.toMatch(/boss room|old hallway/);
   expect(offered(at('Carl', 'quiet camp'), at('Mordecai', 'old hallway', 'secondary'))).toMatch(/Floor 1[\s\S]*Floor 2[\s\S]*quiet camp/);
   expect(offered(at('Carl', 'old hallway'))).toMatch(/boss room/);
+  expect(offered(at('Carl', 'somewhere new'))).not.toMatch(/boss room/);
 });
