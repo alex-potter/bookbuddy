@@ -82,6 +82,12 @@ const withDigits = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}'’]
 export const isLevel = (name: string) => /\b(floor|level|layer|tier|circle|ring|deck|sector|zone|stage)\b/i.test(name)
   && name.trim().split(/\s+/).length <= 4 && !/\s(on|of|to|in|at|near|from)\s/i.test(name) && numberedKey(name) !== undefined;
 
+/** Whether a text speaks of a level: "the first floor" for "Dungeon Floor 1". */
+export function namesLevel(text: string, level: string): boolean {
+  const name = withDigits(level), n = name.findIndex((w) => /^\d+$/.test(w)), kinds = [name[n - 1], name[n + 1]].filter(Boolean), words = withDigits(text);
+  return words.some((w, i) => w === name[n] && kinds.some((k) => words[i - 1] === k || words[i + 1] === k));
+}
+
 /** Whether each has a number and it isn't the same one: "Floor 3" and "Floor 13", "Bob-1" and "Bob-2", "third deck" and "fourth deck". */
 export function haveOtherNumbers(a: string, b: string): boolean {
   const [x, y] = [a, b].map((n) => withDigits(n).filter((w) => /^\d+$/.test(w)));

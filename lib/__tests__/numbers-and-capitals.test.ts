@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, formatPlaces, forgetShortNames, nameRooms, renameRooms } from '../place-tree';
+import { fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, nameRooms, onThisLevel, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -59,4 +59,16 @@ it('does not offer the rooms of a floor that the main characters have left', () 
   expect(offered(at('Carl', 'quiet camp'), at('Mordecai', 'old hallway', 'secondary'))).toMatch(/Floor 1[\s\S]*Floor 2[\s\S]*quiet camp/);
   expect(offered(at('Carl', 'old hallway'))).toMatch(/boss room/);
   expect(offered(at('Carl', 'somewhere new'))).not.toMatch(/boss room/);
+});
+
+it('keeps new rooms and old friends off the floors the story has left', () => {
+  const at = (name: string, currentLocation: string) => ({ name, aliases: [], importance: 'main', status: 'alive', currentLocation }) as unknown as Character;
+  const before: AnalysisResult = { summary: '', characters: [at('Carl', 'quiet camp'), at('Mordecai', 'old guild')], locations: [place('Floor 1'), place('old guild', { size: 'site', parentLocation: 'Floor 1' }), place('Floor 2'), place('quiet camp', { size: 'site', parentLocation: 'Floor 2' })] };
+  const text = 'Carl left. Carl ran. Then Carl met Mordecai. Now Carl slept.';
+  const parent = (name: string, quote: string) => onThisLevel([place(name, { size: 'room', parentLocation: 'Floor 1', parentQuote: quote })], before, text)[0].parentLocation;
+  expect(parent('boss chamber', 'the chamber had doubled in size')).toBe('Floor 2');
+  expect(parent('boss chamber', 'back on the first floor, the chamber')).toBe('Floor 1');
+  expect(parent('old guild', 'the chamber')).toBe('Floor 1');
+  expect(hideLeftBehind(before, text).characters.map((c) => c.currentLocation)).toEqual(['quiet camp', 'Unknown']);
+  expect(hideLeftBehind({ ...before, locations: before.locations!.filter((l) => !isLevel(l.name)) }, text).characters[1].currentLocation).toBe('old guild');
 });

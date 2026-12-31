@@ -19,7 +19,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, deathPrompt, newlyDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
@@ -431,7 +431,7 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 function groundInText(delta: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
   const known = before.locations ?? [];
   const { places: listed, around } = dropTitles(checkPlaces(fixCapitals(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, known, text), text), title);
-  const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
+  const { places, renamed } = nameRooms(roomsIndoors(placeByName(onThisLevel(listed, before, text), known)));
   const listedPeople = dropRemarks(sanitizeEntityNames(delta.updatedCharacters), before.characters, text);
   const teller = isFirstPerson(text) ? narratorOf(listedPeople, text) : undefined;
   const named = separateListed(validateCharactersAgainstText(listedPeople.filter((c) => c !== teller), text).validated);
@@ -514,7 +514,8 @@ export async function analyzeChapterClient(
     return { after, event, narrator: narrator?.name };
   };
   const present = new Set<string>(), placed = new Set<string>();
-  const updatePrompt = (known: AnalysisResult, chunkText: string, text: string) => {
+  const updatePrompt = (all: AnalysisResult, chunkText: string, text: string) => {
+    const known = hideLeftBehind(all, chunkText);
     const { fullBlock, sketchBlock } = formatCharContext(
       selectContextForText('character', known.characters, chunkText, entityBudget),
     );

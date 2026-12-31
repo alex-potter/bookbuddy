@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
-import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, nameParts, numberedKey } from './names';
+import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, nameParts, namesLevel, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -237,18 +237,42 @@ const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p
  * counts only with a fair share of what the chapter says about the main characters. Someone in a place that isn't
  * known to be on any level is on the one the story got to last.
  */
-function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): (p: LocationInfo) => boolean {
-  const places = r.locations ?? [], count = countCapitalized(text), mentions = new Map<LocationInfo, number>();
+function levelsNow(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): LocationInfo[] {
+  const places = r.locations ?? [], mentions = new Map<LocationInfo, number>();
   const latest = places.filter((p) => levelOf(p, places) === p).pop();
-  if (!latest) return () => false;
+  if (!latest) return [];
+  const count = countCapitalized(text);
   for (const c of r.characters) {
     const level = c.importance !== 'main' ? undefined : levelOf(findPlace(places, c.currentLocation), places) ?? latest;
     const said = Math.max(0, ...[c.name, ...(c.aliases ?? [])].flatMap(nameParts).map((w) => count.get(w) ?? 0));
     if (level && said) mentions.set(level, (mentions.get(level) ?? 0) + said);
   }
-  const most = Math.max(0, ...mentions.values()), levels = [...mentions].filter(([, n]) => n >= most / 3).map(([l]) => l);
+  const most = Math.max(0, ...mentions.values());
+  return [...mentions].filter(([, n]) => n >= most / 3).sort((x, y) => y[1] - x[1]).map(([l]) => l);
+}
+
+/** Whether a place is on a level the story has left, or is such a level itself. */
+function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): (p: LocationInfo) => boolean {
+  const places = r.locations ?? [], levels = levelsNow(r, text);
   if (!levels.length) return () => false;
-  return (p) => { const level = levelOf(p, places); return !!level && level !== p && !levels.some((l) => l === level || placesAround(l, places).includes(level)); };
+  return (p) => { const level = levelOf(p, places); return !!level && !levels.some((l) => l === level || placesAround(l, places).includes(level)); };
+}
+
+/** What the model is told: whoever stayed on another level is met on this one, if at all. Told where they were, it would take everyone back there. */
+export function hideLeftBehind(r: AnalysisResult, text: string): AnalysisResult {
+  const isLeft = leftBehind(r, text);
+  return { ...r, characters: r.characters.map((c) => { const at = findPlace(r.locations ?? [], c.currentLocation); return at && isLeft(at) ? { ...c, currentLocation: 'Unknown' } : c; }) };
+}
+
+/** A new place goes on the level where the story is, and not on one it has left, unless the quote is about that one. */
+export function onThisLevel(places: LocationInfo[], before: AnalysisResult, text: string): LocationInfo[] {
+  const known = before.locations ?? [], isLeft = leftBehind(before, text), [now] = levelsNow(before, text);
+  if (!now) return places;
+  return places.map((p) => {
+    const parent = findPlace(known, p.parentLocation);
+    if (!parent || !isLeft(parent) || findPlace(known, p.name)) return p;
+    return namesLevel(p.parentQuote ?? '', levelOf(parent, known)!.name) ? p : { ...p, parentLocation: now.name };
+  });
 }
 
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */
@@ -518,7 +542,7 @@ const inText = capitalizedWords(text);
   const start = [
     ...places.filter((p) => namesOf(p).some(says)),
     ...r.characters.filter((c) => isHere(c) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => findPlace(places, c.currentLocation) ?? []),
-  ].filter((p) => !isLeft(p));
+  ].filter((p) => !isLeft(p) || levelOf(p, places) === p);
   const buildings = new Set(start.map((p) => buildingOf(p, places)).filter((b) => b.size === 'site' || b.size === 'room'));
   const rooms = places.filter((p) => p.size === 'room' && buildings.has(buildingOf(p, places)));
   return new Set([...start, ...start.flatMap((p) => placesAround(p, places)), ...rooms]);
