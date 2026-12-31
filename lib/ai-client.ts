@@ -16,6 +16,7 @@ import { askForMissing,
 } from './ai-shared';
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { groundMoments, momentsPrompt, type RawMoment } from './moments';
+import { applyFates, deathPrompt, newlyDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
@@ -27,7 +28,7 @@ import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { formatArcContext, formatCharContext, selectContextForText } from './retrieve-context';
 import { verifyFacts, type Claim } from './claims';
-import { ARCS_JSON, DELTA_JSON, MOMENTS_JSON, FULL_JSON } from './analysis-schemas';
+import { ARCS_JSON, DELTA_JSON, FATES_JSON, MOMENTS_JSON, FULL_JSON } from './analysis-schemas';
 import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
@@ -539,6 +540,18 @@ export async function analyzeChapterClient(
     }
   };
 
+  const confirmDeaths = async (before: AnalysisResult, after: AnalysisResult, text: string) => {
+    const dead = newlyDead(before, after);
+    if (!dead.length) return after;
+    try {
+      const { fates } = parseAnalysisReply(await callAi(settings, deathPrompt(dead, text), SYSTEM_PROMPT, { maxTokens: 2048, json: FATES_JSON })) as { fates?: Array<{ name?: string; fate?: string; quote?: string }> };
+      return applyFates(after, dead, fates, before, text);
+    } catch (err) {
+      console.warn(`[analyze] Couldn't check whether ${dead.map((c) => c.name).join(', ')} died:`, err);
+      return after;
+    }
+  };
+
   for (const chunk of chunks) {
     const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
     const known: AnalysisResult = accumulated ?? { characters: [], summary: '' };
@@ -573,7 +586,10 @@ export async function analyzeChapterClient(
         console.warn(`[analyze] Couldn't ask for ${missing.join(', ')}:`, err);
       }
     }
-    const { after, event, narrator } = merge(known, delta, chunk);
+    const { after: merged, event, narrator } = merge(known, delta, chunk);
+    const after = await confirmDeaths(known, merged, chunk.text);
+    const statusOf = new Map(after.characters.map((c) => [c.name, c.status]));
+    event.characterSnapshots = event.characterSnapshots.map((c) => ({ ...c, status: statusOf.get(c.name) ?? c.status }));
     accumulated = after;
     if (onEvent) {
       const moments = await askForMoments(known, after, event, narrator, chunk.text);

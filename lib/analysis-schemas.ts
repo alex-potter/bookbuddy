@@ -55,6 +55,7 @@ export const groupsJson = (field: string, names: string[]) =>
 
 export const FULL_JSON = obj({ characters: list(character), locations: list(location), arcs: list(arc), summary: str });
 export const ARCS_JSON = obj({ updatedArcs: list(arc) });
+export const FATES_JSON = obj({ fates: list(obj({ name: str, quote: str, fate: oneOf('dead', 'alive', 'unclear') })) });
 export const MOMENTS_JSON = obj({ moments: list(obj({ quote: str, what: str, place: str, people: strings })) });
 export const DELTA_JSON = obj({
   updatedCharacters: list(character),

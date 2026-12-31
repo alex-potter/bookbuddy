@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
-import { capitalizedWords, capitalsFrom, haveOtherNumbers, isLevel, nameParts, numberedKey } from './names';
+import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, nameParts, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -231,14 +231,19 @@ const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p
 
 /**
  * Whether a place is on a level the story has left. Every floor of a dungeon has a boss room, and with the last
- * one in sight a model takes the next for the same. Only the main characters of the chapter count, since others stay behind.
+ * one in sight a model takes the next for the same. Someone who stayed behind may still be mentioned, so a level
+ * counts only with a fair share of what the chapter says about the main characters.
  */
-function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, inText: Set<string>): (p: LocationInfo) => boolean {
-  const places = r.locations ?? [];
-  const here = r.characters.filter((c) => c.importance === 'main' && [c.name, ...(c.aliases ?? [])].flatMap(nameParts).some((w) => inText.has(w)));
-  const levels = new Set(here.flatMap((c) => levelOf(findPlace(places, c.currentLocation), places) ?? []));
-  if (!levels.size) return () => false;
-  return (p) => { const level = levelOf(p, places); return !!level && level !== p && ![...levels].some((l) => l === level || placesAround(l, places).includes(level)); };
+function leftBehind(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string): (p: LocationInfo) => boolean {
+  const places = r.locations ?? [], count = countCapitalized(text), mentions = new Map<LocationInfo, number>();
+  for (const c of r.characters) {
+    const level = c.importance === 'main' ? levelOf(findPlace(places, c.currentLocation), places) : undefined;
+    const said = Math.max(0, ...[c.name, ...(c.aliases ?? [])].flatMap(nameParts).map((w) => count.get(w) ?? 0));
+    if (level && said) mentions.set(level, (mentions.get(level) ?? 0) + said);
+  }
+  const most = Math.max(0, ...mentions.values()), levels = [...mentions].filter(([, n]) => n >= most / 3).map(([l]) => l);
+  if (!levels.length) return () => false;
+  return (p) => { const level = levelOf(p, places); return !!level && level !== p && !levels.some((l) => l === level || placesAround(l, places).includes(level)); };
 }
 
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */
@@ -405,7 +410,7 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
   const places = r.locations ?? [];
   const inText = capitalizedWords(text);
   const isNamed = (names: string[]) => names.flatMap(nameParts).some((w) => inText.has(w));
-  const isLeft = leftBehind(r, inText);
+  const isLeft = leftBehind(r, text);
   const occupied = new Set(r.characters.filter((c) => isNamed([c.name, ...(c.aliases ?? [])])).flatMap((c) => {
     const at = findPlace(places, c.currentLocation);
     return at ? [at, ...placesAround(at, places)] : [];
@@ -504,7 +509,7 @@ const inText = capitalizedWords(text);
     return nameParts(name).some((w) => inText.has(w)) || initials.some((w) => inText.has(w));
   };
   const isHere = (c: Character) => [c.name, ...(c.aliases ?? [])].some((n) => nameParts(n).some((w) => inText.has(w)));
-  const isLeft = leftBehind(r, inText);
+  const isLeft = leftBehind(r, text);
   const start = [
     ...places.filter((p) => namesOf(p).some(says)),
     ...r.characters.filter((c) => isHere(c) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => findPlace(places, c.currentLocation) ?? []),

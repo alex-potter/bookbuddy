@@ -2,7 +2,7 @@
  * Plays recorded model replies back, so a change to the rules can be judged on the very same answers:
  * no requests, no luck. A change to a prompt still needs a real run.
  */
-export type Kind = 'chapter' | 'missing' | 'arcs' | 'moments' | 'tidy';
+export type Kind = 'chapter' | 'missing' | 'arcs' | 'moments' | 'fates' | 'tidy';
 export interface Reply { kind: Kind; body: string }
 
 const textOf = (body: string): string => {
@@ -13,7 +13,7 @@ export const readReply = (body: string): Record<string, unknown> | null => {
   try { const t = textOf(body); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { return null; }
 };
 /** What a request is for, from its text. */
-export const kindOf = (request: string): Kind => (/mergeGroups/.test(request) ? 'tidy' : /END OF THE TEXT/.test(request) ? 'moments'
+export const kindOf = (request: string): Kind => (/mergeGroups/.test(request) ? 'tidy' : /END OF THE TEXT/.test(request) ? 'moments' : /END OF THE CHAPTER/.test(request) ? 'fates'
   : /ONLY RETURN WHAT IS MISSING/.test(request) ? 'missing' : /updatedCharacters|parentLocation/.test(request) ? 'chapter' : 'arcs');
 
 let queue: Reply[] | null = null;
@@ -58,7 +58,7 @@ export function byChapter(lines: string[], summaries: string[]): Reply[][] {
     if (status !== 200) continue;
     const r = readReply(body);
     const isChapter = !!r && ('updatedLocations' in r || 'locations' in r);
-    let kind: Kind = r && 'mergeGroups' in r ? 'tidy' : isChapter ? 'missing' : r && 'moments' in r ? 'moments' : 'arcs';
+    let kind: Kind = r && 'mergeGroups' in r ? 'tidy' : isChapter ? 'missing' : r && 'moments' in r ? 'moments' : r && 'fates' in r ? 'fates' : 'arcs';
     if (isChapter) {
       const found = summaries.findIndex((s, i) => i > at && s.slice(0, 100) === String(r!.summary ?? '').slice(0, 100));
       if (found >= 0) { at = found; kind = 'chapter'; }

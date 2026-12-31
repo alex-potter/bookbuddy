@@ -71,6 +71,8 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 - `lib/talked-about.ts` finds people named only inside dialogue. They keep their last known place and don't count as being in the chapter.
 - `lib/missing-arcs.ts` notices a cast that belongs to no active arc, and asks for storylines with a small request that doesn't include the chapter.
 
+- `lib/confirm-deaths.ts` takes a second look when someone the reader knows is newly dead, with a small request about nothing else. A blow in the last words of a chapter is a cliffhanger, whatever the model says: they are "uncertain" until a later chapter tells.
+
 - `lib/narrator.ts` recognizes a story told by "I" and makes sure the narrator is listed. The model marks who it is in each chapter, because names are hardly ever in the text and some books change narrators. The mark isn't stored.
 
 ### Questions for the reader
@@ -86,6 +88,12 @@ What code can't settle, the reader can. `lib/doubtful.ts` looks for traces of a 
 ### Place tree
 
 Each location has a `size` (cosmos, world, region, settlement, district, site, room), a free-text `kind`, and a `parentLocation`. All of it comes from the normal chapter request. `lib/place-tree.ts` checks it: a parent needs a quote from the chapter (`hasPassageLike` allows for a bad memory; a room or building needs only its parent named there), must be named in it (near the place itself, for a region), can't be smaller than its child, and can't form a loop; otherwise the place stays unplaced. The prompt lists only the known places a chapter can be about (`relevantPlaces`): given all of a series, a model puts "a chamber" in a cave from the book before. Rooms without a name of their own take their building's ("Donnager bridge"), so two ships don't share one. So do unnamed buildings and camps ("Tifan’s Well house"), or every "house" on a journey would be the first one. Fixed places only get more exact parents, while places marked `moves` (ships, trains) take the latest one. A text says when a ship arrives but seldom that it has gone, so `setSail` takes it out of port when people are aboard and nobody is ashore. Character locations are pointed at a listed place where possible. A named place where someone ends up is added if the model forgot to list it (`addWhereabouts`), and a numbered chapter title is never a place (`dropTitles`). An unnamed place ("castle") joins a named one only through an alias. `npm run eval` scores this as `inside` and `linked`.
+
+### Levels
+
+Each floor of a dungeon (Dungeon Crawler Carl) is a new world with its own safe rooms and boss rooms. A level goes by its number (`isLevel`, `haveOtherNumbers`, `numberedKey` in `lib/names.ts`): "Floor 3" is the "third floor", never "Floor 13". Once the main characters of a chapter are on another level, the rooms of the old one are neither offered to the model nor matched by short names (`leftBehind` in `lib/place-tree.ts`). Floors of a building are too small to count.
+
+Place names take the capitals the book mostly gives them (`capitalsFrom`). The rest depends on it: a name without capitals is "a hall" and takes its building's name, one with capitals is a certain place. Models write "Main hallway" and "fal dara keep".
 
 ### Other names for places
 
