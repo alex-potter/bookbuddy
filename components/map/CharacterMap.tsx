@@ -9,7 +9,8 @@ import { buildCharacterMap, castOf, openingPlace, pathTo, PORTRAIT, type Box, ty
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
-import Face, { FaceColors, faceColors } from '@/components/ui/Face';
+import Face, { FaceColors } from '@/components/ui/Face';
+import { faceColors } from '@/lib/face-colors';
 import { useShareInvite } from './useShareInvite';
 import { useMapCamera, type Camera } from './useMapCamera';
 
@@ -99,7 +100,7 @@ export default function CharacterMap({
   }, [everyone, followed]);
   const map = useMemo(() => buildCharacterMap(allowed, aspect, group), [allowed, aspect, group]);
   const { frames, root, nodes, cast } = map;
-  const colors = useMemo(() => faceColors(everyone), [everyone]);
+  const colors = useMemo(() => faceColors(allowed), [allowed]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
   // `step` is a stop within the chapter. Without one, the map shows how the chapter ends.

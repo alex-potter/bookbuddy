@@ -2,31 +2,33 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-30, 17:20 Pacific)
+## START HERE (2026-12-30, evening)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is committed and pushed; `main` = `feat/character-map` = the website. Android 0.1.3 is the latest release. The user's phone (Galaxy S22, `adb install -r`, ask first) has a newer build that still calls itself 0.1.3. **Next release: 0.1.4**, with all below.
+**State:** everything is committed and pushed. `main` (the website) has the map's own button bar and the panel without Details and Move buttons. `feat/character-map` also has lasting colors for people (`lib/face-colors.ts`), not on the website yet. `feat/chapter-moments` (worktree `~/.cache/bookbuddy-work/moments-tree`) holds the events for "Do you remember this?", **waiting for the comparison below**. Android 0.1.3 is the latest release. The user's phone (Galaxy S22, `adb install -r`, ask first) has a newer build that still calls itself 0.1.3. **Next release: 0.1.4**, with all of this.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
 **Running:** a timer in the session of 2026-12-30 starts `~/.cache/bookbuddy-work/night.sh bob 5 35 hunt 94 144 gardens 10 40` at 00:05 on 12-31, with Gemini 3.5 only. If that session was closed, run it by hand; it goes on where it stopped, also when the day's requests run out. The key belongs to the user's Nuvio project, so its daily limit is shared. Don't suggest cycling keys.
 
+After it, `ab-moments.sh` runs by itself: 40 chapters of five books with the old prompt and with moments, both compared with the recorded readings. The result is in `~/.cache/bookbuddy-work/ab-result.txt`, the replies in `ab-before.json` and `ab-moments.json`; `node ab-compare.js` prints it again. If the session was closed, run `ab-moments.sh` by hand once `night.sh` is done. Don't change prompts in the main folder while `night.sh` runs: it uses that code.
+
 **Next, in this order:**
 1. **Check the new readings.** Bobiverse: narrators who change by chapter. The Great Hunt: travelling groups in fantasy. **Gardens of the Moon is held out: measure on it, never write rules from its mistakes.** Copy each `<book>-state.json` and `-state-raw.jsonl` into `bench/` (with a `.book` link to `txt/<book>.json`), run `bench.sh <label>`, and check 15 or more random whereabouts with `sample.py`.
-2. **Events for "Do you remember this?"** It only knows arrivals. Ask the model for three to six moments a chapter, in order, each with place and people. It is a prompt change: compare cast and whereabouts before and after on several books. Ask the user first whether places alone were enough. Measured on five recorded books: 16 of 17 Harry Potter chapters have three moments or more, but 21 of 48 in Dune and 8 of 26 in Dune Messiah have only one, so there is nothing to stop between.
+2. **Events for "Do you remember this?"** The user said yes, because places alone weren't enough: 21 of 48 chapters in Dune and 8 of 26 in Dune Messiah had only one moment. It is built and tested. Read `ab-result.txt`: if "with moments" agrees with the recorded readings about as well as "old prompt again", merge `feat/chapter-moments`, and read a few dozen of the moments for spoilers and dull ones. If not, move the moments to a request of their own.
 3. **Release 0.1.4:** version in `package.json` and the lock file, `scripts/sync-android-version.js`, build as described under Android, `scripts/sign-release.sh`, try it on the emulator, then `gh release create`.
 4. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model.
 
 **Tools** (`~/.cache/bookbuddy-work`, not in the repository because they hold book text): `bench.sh` replays all recorded books with today's rules in seconds, without requests. `sample.py`, `leftover.py`, `ships.py`, `dropped.mts` look for kinds of mistakes, `fixbook.py`, `fixlw.py`, `fixcal.py` hold corrections by hand, `label.py` finds which model made a chapter, `publish1.mts` exports a book. A prompt change can't be replayed. Runs differ a lot, so compare chapter 1 too, where the prompt may be the same. The labelled books are in `eval/README.md`.
 
-**Checks at phone size** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931, base path `/cast-atlas`): `spoil.js` looks for later names on every screen, `first.js` a book that was not started, `moments.js` stopping partway, `flow.js` the chapter list, `bar.js` the chapter bar, `read.js` reading with faked replies, `lists.js` the Chapter and Look up tabs, `panel.js` that nothing covers the map and its text opens the details. `read.js` needs `tiny.txt` in the output folder; a copy is beside it. Run all after any change to `app/page.tsx`: spoilers were found there twice.
+**Checks at phone size** (`~/.cache/bookbuddy-work/webkit`, after building into a folder served at :8931, base path `/cast-atlas`): `spoil.js` looks for later names on every screen, `first.js` a book that was not started, `moments.js` stopping partway, `flow.js` the chapter list, `bar.js` the chapter bar, `read.js` reading with faked replies, `lists.js` the Chapter and Look up tabs, `panel.js` that nothing covers the map and its text opens the details. `read.js` needs `tiny.txt` in the output folder; a copy is beside it. `events.js` checks chapters with events; it needs a book export with `moments` in Chapter 10. Run all after any change to `app/page.tsx`: spoilers were found there twice.
 
 **Known gaps:** a ship may be shown under way during a chapter that stays aboard in port. With several groups in one chapter, their order is a guess. People may stay in a place from the book before if they were there in the last 12 chapters.
 
 **Play Protect** accepts the app since it no longer installs its own updates. Never bring back `REQUEST_INSTALL_PACKAGES`; ask the user to try any new permission with a pre-release first. **Developer verification** starts worldwide in 2027 for installs outside Play: free for up to 50 devices, otherwise $25 and ID.
 
-**Waiting on the user:** whether places are enough in "Do you remember this?"; the test on a real iPhone; a backup of `~/.config/bookbuddy-signing`; trademark and castatlas.app not checked or bought.
+**Waiting on the user:** the test on a real iPhone; a backup of `~/.config/bookbuddy-signing`; trademark and castatlas.app not checked or bought.
 
 ## Where things are
 

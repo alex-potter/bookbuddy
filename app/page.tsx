@@ -10,8 +10,8 @@ import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
-import { FaceColors, faceColors } from '@/components/ui/Face';
-import { castOf } from '@/lib/place-layout';
+import { FaceColors } from '@/components/ui/Face';
+import { faceColors } from '@/lib/face-colors';
 import { detectChapterRange } from '@/lib/chapter-range';
 import { listenForWaits } from '@/lib/llm-requests';
 import { saveFile } from '@/lib/save-file';
@@ -1487,6 +1487,7 @@ export default function Home() {
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
   const finishedSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= finishedIndex), [visibleSnapshots, finishedIndex]);
   const readSnapshots = useMemo(() => (partial ? [...finishedSnapshots, partial] : finishedSnapshots), [finishedSnapshots, partial]);
+  const colors = useMemo(() => faceColors(readSnapshots), [readSnapshots]);
   /** Half a chapter can't be corrected: saving it would replace the whole one. */
   const editResult = partial ? undefined : applyResultEdit;
   const derived = useDerivedEntities(readSnapshots, result ?? null);
@@ -1802,7 +1803,6 @@ export default function Home() {
     handleSetBookmark(index);
     if (missing.length) void analyzeTo(index);
   }
-  const colors = faceColors(castOf(readSnapshots));
 
   return (
     <FaceColors.Provider value={colors}>
