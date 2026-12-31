@@ -228,8 +228,11 @@ export function fixCapitals(places: LocationInfo[], known: LocationInfo[], text:
   return places.map((p) => ({ ...p, name: fix(p.name), ...(p.parentLocation && { parentLocation: fix(p.parentLocation) }) }));
 }
 
+/** A level as big as a world: a floor of a dungeon, not one of a building. */
+const isWorldLevel = (p: LocationInfo) => isLevel(p.name) && rank(p) < PLACE_SIZES.indexOf('site');
+
 /** The floor of a dungeon a place is on, if it is one as big as a world. The third floor of a school isn't. */
-const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p, ...placesAround(p, places)].find((o) => isLevel(o.name) && rank(o) < PLACE_SIZES.indexOf('site'));
+const levelOf = (p: LocationInfo | undefined, places: LocationInfo[]) => p && [p, ...placesAround(p, places)].find(isWorldLevel);
 
 /**
  * The level where the story is now, if it has levels. Every floor of a dungeon has a boss room, and with the last
@@ -264,15 +267,29 @@ export function hideLeftBehind(r: AnalysisResult, text: string): AnalysisResult 
   return { ...r, characters: r.characters.map((c) => { const at = findPlace(r.locations ?? [], c.currentLocation); return at && isLeft(at) ? { ...c, currentLocation: 'Unknown' } : c; }) };
 }
 
-/** A new place goes on the level where the story is, and not on one it has left, unless the quote is about that one. */
+/**
+ * A new place goes on the level where the story is, and not on one it has left, unless the quote is about that one.
+ * One without any place around it goes there too: the city of the third floor was once still around on the fifth.
+ */
 export function onThisLevel(places: LocationInfo[], before: AnalysisResult, text: string): LocationInfo[] {
   const known = before.locations ?? [], isLeft = leftBehind(before, text), now = levelNow(before, text);
   if (!now) return places;
+  // The story gets to a new level when the reply puts something there. Otherwise people may only be talking about it.
+  const next = places.find((p) => isWorldLevel(p) && !findPlace(known, p.name) && places.some((o) => o.parentLocation && findPlace(places, o.parentLocation) === p));
+  const here = (next ?? now).name;
   return places.map((p) => {
+    if (findPlace(known, p.name) || isWorldLevel(p)) return p;
+    if (!p.parentLocation) return p.moves || p.size === 'cosmos' || p.size === 'world' ? p : { ...p, parentLocation: here };
     const parent = findPlace(known, p.parentLocation);
-    if (!parent || !isLeft(parent) || findPlace(known, p.name)) return p;
-    return namesLevel(p.parentQuote ?? '', levelOf(parent, known)!.name) ? p : { ...p, parentLocation: now.name };
+    if (!parent || !isLeft(parent)) return p;
+    return namesLevel(p.parentQuote ?? '', levelOf(parent, known)!.name) ? p : { ...p, parentLocation: here };
   });
+}
+
+/** For the prompt, only in stories with levels: models seldom list the one they are on. */
+export function levelNote(r: AnalysisResult, text: string): string {
+  const now = levelNow(r, text);
+  return now ? `This story has numbered levels, the last known one being "${now.name}". Always list the level where this chapter happens, named in the same way with its own number. Each new place there is on that level, or in a place that is.` : '';
 }
 
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */

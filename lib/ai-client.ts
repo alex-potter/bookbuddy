@@ -19,7 +19,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, deathPrompt, newlyDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
@@ -442,7 +442,8 @@ function groundInText(delta: ChapterDelta, title: string, text: string, before: 
     .map((c) => ([c.currentLocation, ...(c.stops ?? [])].some((at) => at && around.has(placeKey(at))) ? renameWhereabouts(c, (at) => (around.has(placeKey(at)) ? around.get(placeKey(at)) : at)) : c));
   const updatedCharacters = renamed.size ? people.map((c) => renameWhereabouts(c, (at) => renamed.get(placeKey(at)) ?? at)) : people;
   const found = addWhereabouts(addParents(places, known), known, updatedCharacters, text);
-  return { ...delta, updatedCharacters: found.people, updatedLocations: placeByName(found.places, known) };
+  // Once more, for the places that were added.
+  return { ...delta, updatedCharacters: found.people, updatedLocations: onThisLevel(placeByName(found.places, known), before, text) };
 }
 
 /** The first words of a passage, used to find it in the chapter again. */
@@ -522,7 +523,7 @@ export async function analyzeChapterClient(
     const { fullBlock: arcBlock } = formatArcContext(
       selectContextForText('arc', known.arcs ?? [], chunkText, entityBudget),
     );
-    const placeBlock = formatPlaces(known, chunkText, entityBudget - arcBlock.length, recent);
+    const placeBlock = [formatPlaces(known, chunkText, entityBudget - arcBlock.length, recent), levelNote(known, chunkText)].filter(Boolean).join('\n');
     return buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);
   };
   const askForDelta = async (prompt: string) =>

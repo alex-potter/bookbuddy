@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { calledFor, capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, nameRooms, onThisLevel, renameRooms } from '../place-tree';
+import { fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, renameRooms } from '../place-tree';
+import { validateLocationsAgainstText } from '../validate-entities';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -80,4 +81,17 @@ it('calls people something short', () => {
   expect(calledFor({ name: 'Mrs. Dudley Dursley', aliases: ['Petunia'] })).toBe('Mrs. Dudley');
   expect(calledFor({ name: 'Jim Holden', aliases: ['Holden'] })).toBe('Jim');
   expect(['Lady Jessica', 'the Baron', 'Carl'].map((name) => calledFor({ name }))).toEqual(['Lady Jessica', 'Baron', 'Carl']);
+});
+
+it('puts new places on the level where the story is, or on the one it has just reached', () => {
+  const carl = { name: 'Carl', aliases: [], importance: 'main', status: 'alive', currentLocation: 'Floor 3' } as unknown as Character;
+  const before: AnalysisResult = { summary: '', characters: [carl], locations: [place('Floor 3'), place('old pub', { size: 'site' })] };
+  const parents = (...places: LocationInfo[]) => onThisLevel(places, before, 'Carl walked. Carl slept.').map((p) => p.parentLocation);
+  expect(parents(place('Over City'), place('village', { size: 'settlement', parentLocation: 'Over City' }), place('old pub'), place('the sky train', { moves: true }))).toEqual(['Floor 3', 'Over City', undefined, undefined]);
+  expect(parents(place('Floor 4'), place('Red Line', { parentLocation: 'Floor 4' }), place('warehouse', { size: 'site' }))).toEqual([undefined, 'Floor 4', 'Floor 4']);
+  expect(parents(place('Floor 5'), place('warehouse', { size: 'site' }))).toEqual([undefined, 'Floor 3']); // only talked about
+  expect(onThisLevel([place('warehouse')], { ...before, locations: [place('Seattle')] }, 'Carl walked.')[0].parentLocation).toBeUndefined();
+  expect(levelNote(before, 'Carl walked.')).toMatch(/"Floor 3"/);
+  expect(levelNote({ ...before, locations: [place('Seattle')] }, 'Carl walked.')).toBe('');
+  expect(validateLocationsAgainstText([place('dungeon floor 5'), place('dungeon floor 7')], 'The fifth floor of the dungeon was a desert.').validated.map((p) => p.name)).toEqual(['dungeon floor 5']);
 });
