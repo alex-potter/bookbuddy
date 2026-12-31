@@ -31,7 +31,7 @@ import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
 import UploadZone from '@/components/UploadZone';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
-import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync, restoreIndex } from '@/lib/book-storage';
+import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, openBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync, restoreIndex } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
 import ChatPanel from '@/components/ChatPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
@@ -1184,7 +1184,7 @@ export default function Home() {
   }
 
   async function loadBookFromMeta(title: string, author: string) {
-    let stored = await loadBookState(title, author).catch(() => null);
+    let stored = await openBookState(title, author);
     if (!stored) {
       // The browser can lose what it stored. Say so, or the app would seem to have forgotten everything.
       rememberOpenBook(null);

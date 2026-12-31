@@ -7,6 +7,7 @@
  * synchronous listing on the "My Books" tab.  Actual state lives in IDB.
  */
 
+import { keepCopy, listCopies, readCopy, removeCopy } from './book-copy';
 import { shareUnchanged } from './share-unchanged';
 import type { StoredBookState, SavedBookEntry } from '@/types';
 
@@ -89,21 +90,54 @@ function removeFromIndex(title: string, author: string) {
   writeIndex(readIndex().filter((e) => !(e.title === title && e.author === author)));
 }
 
+async function storedKeys(): Promise<string[]> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STATE_STORE, 'readonly').objectStore(STATE_STORE).getAllKeys();
+    req.onsuccess = () => resolve(req.result.filter((k): k is string => typeof k === 'string'));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+const partsOf = (key: string) => { const at = key.lastIndexOf('::'); return at > 0 ? [key.slice(0, at), key.slice(at + 2)] as const : null; };
+
+/** Books the browser has lost come back from their second copy, and those without one get it. */
+async function restoreLost(): Promise<void> {
+  const [stored, copies] = [new Set(await storedKeys()), new Set(await listCopies())];
+  for (const key of copies) {
+    const parts = stored.has(key) ? null : partsOf(key), state = parts && await readCopy(key);
+    if (parts && state) await saveBookState(...parts, state).catch(() => {});
+  }
+  // One after another and later on, since the app is just starting.
+  const without = [...stored].filter((key) => !copies.has(key));
+  if (without.length) setTimeout(async () => {
+    for (const key of without) {
+      const parts = partsOf(key), state = parts && await loadBookState(...parts).catch(() => null);
+      if (state && (await storedKeys()).includes(key)) keepCopy(key, state);
+    }
+  }, 10_000);
+}
+
+/** A book, from its second copy if the browser can't read it any more. */
+export async function openBookState(title: string, author: string): Promise<StoredBookState | null> {
+  const state = await loadBookState(title, author).catch(() => null);
+  if (state) return state;
+  const copy = await readCopy(dbKey(title, author));
+  if (copy) await saveBookState(title, author, copy).catch(() => {});
+  return copy;
+}
+
 /**
  * Put back books that are stored but missing from the list. The two are kept apart, and a
  * phone that loses the list would otherwise seem to have lost the books.
  */
 export async function restoreIndex(): Promise<number> {
-  const db = await openDB();
+  await restoreLost().catch((err) => console.warn('[storage] Could not look for lost books:', err));
   const listed = new Set(readIndex().map((e) => dbKey(e.title, e.author)));
-  const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
-    const req = db.transaction(STATE_STORE, 'readonly').objectStore(STATE_STORE).getAllKeys();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  const keys = await storedKeys();
   let found = 0;
   for (const key of keys) {
-    if (typeof key !== 'string' || listed.has(key)) continue;
+    if (listed.has(key)) continue;
     const at = key.lastIndexOf('::');
     const [title, author] = [key.slice(0, at), key.slice(at + 2)];
     // One that can't be read mustn't keep the others off the list.
@@ -164,6 +198,7 @@ export async function saveBookState(title: string, author: string, state: Stored
     tx.oncomplete = () => {
       updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
       keepBooks();
+      keepCopy(dbKey(title, author), state);
       syncChannel?.postMessage({ type: 'state', title, author });
       resolve();
     };
@@ -174,6 +209,7 @@ export async function saveBookState(title: string, author: string, state: Stored
 export async function deleteBookState(title: string, author: string): Promise<void> {
   const db = await openDB();
   const { deleteChapters } = await import('./chapter-storage');
+  await removeCopy(dbKey(title, author));
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STATE_STORE, MAP_STORE, ENTITY_STORE], 'readwrite');
     const containerId = dbKey(title, author);
