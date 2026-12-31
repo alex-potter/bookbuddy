@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 00:45 Pacific)
+## START HERE (2026-12-31, 01:00 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is committed and pushed on `feat/character-map`, which now includes `fix/readings` and `feat/chapter-moments`. `main` (the website) does **not** have the work of this night yet. Android 0.1.3 is the latest release. The user's phone (Galaxy S22, `adb install -r`, ask first) has the version of 19:34 on 12-30. **Next release: 0.1.4**, with all of this.
+**State:** everything is committed, pushed and public. `main` (the website) = `feat/character-map`, and Android 0.1.4 is the latest release, tried on the emulator as an update from 0.1.3. The user's phone (Galaxy S22, `adb install -r`, ask first) still has a build from 19:34 on 12-30 that calls itself 0.1.3, so it should offer the update.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -16,11 +16,11 @@ Written 2026-12-30. Delete this file once the work below is done.
 - Tried and dropped: keeping a known room out of a new ship unless the quote names one of them. It took Bobiverse's training room off Heaven-1, but then Bob seemed to be on Earth in chapters 17 to 21.
 - Moments ("Do you remember this?") are a request of their own. In the chapter request, 40 people were missing in 40 chapters instead of 21, and 48% instead of 54% had the same place as recorded. That is not proven (7 chapters worse, 6 better), but it wasn't worth the risk. **The cost: a chapter takes two requests, so a free day is good for about 200 chapters, and a few seconds longer.**
 
+Two requests per chapter: the user said yes on 12-31, because people read chapter by chapter. More requests are fine if they make it more accurate.
+
 **Next, in this order:**
-1. Two requests per chapter: the user said yes on 12-31, because people read chapter by chapter. More requests are fine if they make it more accurate.
-2. **Release 0.1.4:** push `main`, version in `package.json` and the lock file, `scripts/sync-android-version.js`, build as described under Android, `scripts/sign-release.sh`, try it on the emulator, then `gh release create`.
-3. Still wrong in The Great Hunt: unnamed places with no named place around them ("hollow") or of region size ("hills", "forest"), a bare "hall" that is always Fal Dara's, and Fal Dara inside the Blight.
-4. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model.
+1. Still wrong in The Great Hunt: unnamed places with no named place around them ("hollow") or of region size ("hills", "forest"), a bare "hall" that is always Fal Dara's, and Fal Dara inside the Blight.
+2. Analyze the library again, starting with Dune and The Expanse, which were partly read by the weaker backup model. Shared books only have moments once they are read again.
 
 The Gemini key belongs to the user's Nuvio project, so its daily limit is shared. Don't suggest cycling keys.
 
