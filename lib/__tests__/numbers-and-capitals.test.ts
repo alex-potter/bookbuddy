@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
+import { calledFor, capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
 import { fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, nameRooms, onThisLevel, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
@@ -73,4 +73,11 @@ it('keeps new rooms and old friends off the floors the story has left', () => {
   expect(onThisLevel([place('chamber', { parentLocation: 'Floor 1' })], before, 'Now Carl and Mordecai ate. Then Mordecai spoke. And Mordecai left.')[0].parentLocation).toBe('Floor 2');
   expect(hideLeftBehind(before, text).characters.map((c) => c.currentLocation)).toEqual(['quiet camp', 'Unknown']);
   expect(hideLeftBehind({ ...before, locations: before.locations!.filter((l) => !isLevel(l.name)) }, text).characters[1].currentLocation).toBe('old guild');
+});
+
+it('calls people something short', () => {
+  expect(calledFor({ name: 'Princess Donut the Queen Anne Chonk', aliases: ['Princess Donut', 'Donut'] })).toBe('Donut');
+  expect(calledFor({ name: 'Mrs. Dudley Dursley', aliases: ['Petunia'] })).toBe('Mrs. Dudley');
+  expect(calledFor({ name: 'Jim Holden', aliases: ['Holden'] })).toBe('Jim');
+  expect(['Lady Jessica', 'the Baron', 'Carl'].map((name) => calledFor({ name }))).toEqual(['Lady Jessica', 'Baron', 'Carl']);
 });

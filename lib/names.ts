@@ -135,3 +135,12 @@ export function capitalsFrom(text: string): (name: string) => string {
     });
   };
 }
+
+const RANKS = /^(dr|mr|mrs|ms|miss|doctor|professor|captain|colonel|major|sergeant|admiral|inspector|sister|father|mother|uncle|aunt|old|sir|ser|lord|lady|king|queen|prince|princess|duke|baron|count)\.?\s/i;
+
+/** What to call someone where there is little room: "Holden" would do too, but "Jim" is shorter. "Princess Donut the Queen Anne Chonk", also called "Donut", is "Donut". */
+export function calledFor({ name, aliases }: { name: string; aliases?: string[] }): string {
+  const words = name.replace(/^the /i, '').split(/\s+/);
+  if (!RANKS.test(`${words.join(' ')} `) || words.length < 2) return words[0];
+  return (words.length > 2 ? aliases?.find((a) => /^\p{Lu}\S+$/u.test(a) && words.includes(a) && !RANKS.test(`${a} `)) : undefined) ?? words.slice(0, 2).join(' ');
+}

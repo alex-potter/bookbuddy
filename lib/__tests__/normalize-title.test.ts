@@ -6,6 +6,7 @@ describe('chapter titles', () => {
   it('calms down capitals, keeping numerals, accents and possessives', () => {
     expect(normalizeTitle('Chapter 5: THE BRIDGE OF KHAZAD-DÛM')).toBe('Chapter 5: The Bridge of Khazad-Dûm');
     expect(normalizeTitle('BRAN IV')).toBe('Bran IV');
+    expect(['3', '1984'].map(normalizeTitle)).toEqual(['Chapter 3', '1984']);
     expect(normalizeTitle('THE KING’S ROAD')).toBe('The King’s Road');
     expect(shortTitle('Chapter 10: STRIDER')).toBe('Strider');
   });

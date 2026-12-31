@@ -12,6 +12,7 @@ import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import Face, { FaceColors } from '@/components/ui/Face';
 import { faceColors } from '@/lib/face-colors';
+import { calledFor } from '@/lib/names';
 import { useShareInvite } from './useShareInvite';
 import { useMapCamera, type Camera } from './useMapCamera';
 
@@ -380,14 +381,13 @@ export default function CharacterMap({
     });
   }, [person, group, colors, frames, frameIndex]);
 
-  const firstName = (name: string) => name.replace(/^the /i, '').split(/\s+/).slice(0, /^(dr|mr|mrs|miss|captain|inspector|sister|old|lord|lady|king|queen)\.?\s/i.test(name) ? 2 : 1).join(' ');
   const now = allowed.find((s) => s.index === frame?.index)?.result;
   const summary = now?.summary;
   const personNow = person && now?.characters.find((c) => c.name === person.name || person.aliases?.includes(c.name));
   const latest = personNow?.recentEvents;
   const placeNow = place && now?.locations?.find((l) => l.name === place.name);
   const placeHasDetails = !!place && !!currentResult?.locations?.some((l) => l.name === place.name);
-  const company = cast.filter((c) => c !== person && whereabouts && onMap(c.name) && frame.where.get(c.name)?.node === whereabouts.node).map((c) => firstName(c.name));
+  const company = cast.filter((c) => c !== person && whereabouts && onMap(c.name) && frame.where.get(c.name)?.node === whereabouts.node).map((c) => calledFor(c));
   const spots = arrange(cam);
   const chapterName = (i: number) => normalizeTitle(chapterTitles[i] ?? `Chapter ${i + 1}`);
   const inChapter = (i: number) => `“${shortTitle(chapterTitles[i] ?? `Chapter ${i + 1}`)}”`;
@@ -532,7 +532,7 @@ export default function CharacterMap({
               </span>
               <span className="block truncate text-xs text-ink-soft">{[
                 place.place.kind, place.parent?.parent ? `in ${place.parent.name}` : '',
-                peopleIn(place).map((c) => firstName(c.name)).join(', ') || (frame.visible.has(place.id) ? 'nobody here now' : 'the story gets here later'),
+                peopleIn(place).map((c) => calledFor(c)).join(', ') || (frame.visible.has(place.id) ? 'nobody here now' : 'the story gets here later'),
               ].filter(Boolean).join(' · ')}</span>
               {placeNow?.description && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink">{placeNow.description}</span>}
             </button>
@@ -572,7 +572,7 @@ export default function CharacterMap({
               <li key={c.name} className="flex-shrink-0">
                 <button onClick={() => find(c.name)} aria-pressed={person === c} aria-label={`${c.name}, ${at ? at.node.name : 'whereabouts unknown'}`} className={`flex w-[78px] flex-col items-center rounded-xl px-1 pb-1 pt-2 ${person === c ? 'bg-rust/10' : ''}`}>
                   <Face name={c.name} size={40} dead={frame.status.get(c.name) === 'dead'} faint={!at?.certain} away={at?.seen !== frame.index} />
-                  <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{firstName(c.name)}</span>
+                  <span className="mt-1.5 w-full truncate text-center text-xs font-medium leading-tight text-ink">{calledFor(c)}</span>
                   <span className="w-full truncate text-center text-[11px] leading-tight text-ink-soft">{at ? at.node.label : 'Unknown'}</span>
                 </button>
               </li>

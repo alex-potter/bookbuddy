@@ -7,6 +7,8 @@ const ROMAN = /^(?=[ivxlc])(?:c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/;
 
 export function normalizeTitle(raw: string): string {
   const t = raw.trim();
+  // A book that only numbers its chapters. "1984" is a title.
+  if (/^\d{1,3}$/.test(t)) return `Chapter ${t}`;
   const letters = t.replace(/[^a-zA-Z]/g, '');
   if (letters.length === 0) return t;
   const upperRatio = (letters.match(/[A-Z]/g) ?? []).length / letters.length;
