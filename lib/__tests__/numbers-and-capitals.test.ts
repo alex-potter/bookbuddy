@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
 import { calledFor, capitalsFrom, haveOtherNumbers, isLevel, numberedKey } from '../names';
-import { addParents, comeAlong, fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, renameRooms } from '../place-tree';
+import { addParents, checkPlaces, comeAlong, fixCapitals, formatPlaces, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, renameRooms } from '../place-tree';
 
 const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
 const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
@@ -113,4 +113,10 @@ it('takes along the rooms that have a door on every floor', () => {
   expect(town.locations!.find((p) => p.name === 'town')!.parentLocation).toBe('Floor 3');
   expect(parents('pub', 'Desperado Club bar', 'pub')).toEqual(['pub', 'Desperado Club', 'Floor 3']); // still on the third
   expect(parents('pub', 'Desperado Club bar', 'station')).toEqual(['pub', 'Desperado Club', 'Floor 3']); // before leaving it
+});
+
+it('takes the ninth floor for dungeon floor 9 as the place around others', () => {
+  const parent = (text: string) => checkPlaces([place('Larracos', { size: 'settlement', parentLocation: 'dungeon floor 9', parentQuote: 'Entering Larracos, City of Dreams.' })], text)[0].parentLocation;
+  expect(parent('You are on the ninth floor. Entering Larracos, City of Dreams.')).toBe('dungeon floor 9');
+  expect(parent('You are here. Entering Larracos, City of Dreams.')).toBeUndefined();
 });
