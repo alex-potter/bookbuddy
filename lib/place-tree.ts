@@ -171,7 +171,10 @@ function mentionsIn(text: string): (name: string) => number[] {
   return (name) => {
     const parts = nameParts(name);
     const has = (i: number, x: string) => words[i] === x || (words[i]?.includes('-') && words[i].split('-').includes(x));
-    if (parts.length) return words.flatMap((_, i) => (parts.some((x) => has(i, x)) ? [i] : []));
+    // In "Red Line" and "Castle Black" the color says which: a chapter about the Vermillion line isn't on the Red one.
+    const color = (name.match(/\b(Black|White|Red|Gr[ae]y|Green|Blue|Brown|Yellow)\b/g) ?? []).map((w) => w.toLowerCase());
+    const isThatOne = (i: number) => color.length === 0 || parts.length > 1 || color.some((c) => [1, 2, 3].some((d) => has(i - d, c) || has(i + d, c)));
+    if (parts.length) return words.flatMap((_, i) => (parts.some((x) => has(i, x)) && isThatOne(i) ? [i] : []));
     // A place without a name of its own needs all its words together, or "flat and empty land" would match any "and".
     const all = key(name).split(/[^\p{L}\p{N}'-]+/u).filter(Boolean).map((w) => w.replace(/'s$/, ''));
     const telling = all.filter((w) => w.length > 3);

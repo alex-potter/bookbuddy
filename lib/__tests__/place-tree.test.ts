@@ -360,3 +360,9 @@ it('takes a place inside other words for that place only if they are about it', 
   expect(at('soup kitchens')).toBe('soup kitchens');
   expect(at('old Admiral Benbow inn, upstairs')).toBe('Admiral Benbow');
 });
+
+it('does not put a train on the Red Line because the chapter mentions another line', () => {
+  const parent = (text: string) => checkPlaces([place('engine car', 'room', 'Red Line', { parentQuote: 'not in the text at all' })], text)[0].parentLocation;
+  expect(parent('They rode the Vermillion line to station 60.')).toBeUndefined();
+  expect(parent('They rode the Red line to station 60.')).toBe('Red Line');
+});
