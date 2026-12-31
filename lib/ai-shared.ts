@@ -5,7 +5,7 @@
 
 import type { AnalysisResult, LocationInfo } from '@/types';
 import { haveOpposingTitles, haveOtherNumbers, nameParts, shareParts, TITLES, withoutTitles } from './names';
-import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf, placeAliases, renameRooms } from './place-tree';
+import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf, placeAliases, nameLate, renameRooms } from './place-tree';
 
 // ---------------------------------------------------------------------------
 // Prompts
@@ -505,7 +505,7 @@ export function mergeDelta(
     const outer = findPlace(mergedLocations, parent);
     if (inner && outer) placeInside(inner, outer, mergedLocations, quote);
   }
-  const linkedLocations = relinkPlaces(renameRooms(relinkPlaces(mergedLocations)));
+  const linkedLocations = relinkPlaces(nameLate(renameRooms(relinkPlaces(mergedLocations))));
   // Models mix curly and straight apostrophes, and people gain longer names: use each member's current one.
   const byName = new Map(merged.map((c) => [placeKey(c.name), c.name]));
   const byAlias = new Map<string, string | null>();

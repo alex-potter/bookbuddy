@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { linkCharacters, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { linkCharacters, nameLate, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -348,7 +348,7 @@ describe('names of rooms', () => {
     const { places } = nameRooms([place('house', 'site', 'Falme'), place('room under the eaves', 'room', 'house'), place('Baron’s keep', 'site', 'Giedi Prime')]);
     expect(places.map((p) => `${p.name} < ${p.parentLocation}`)).toEqual(['Falme house < Falme', 'room under the eaves < Falme house', 'Baron’s keep < Giedi Prime']);
     expect(chapters([place('Arafel', 'region'), place('garden', 'site', 'Arafel')], [place('White Tower', 'site'), place('White Tower garden', 'site', 'White Tower', { aliases: ['garden'] })]))
-      .toEqual(['Arafel', 'garden < Arafel', 'White Tower', 'White Tower garden < White Tower']);
+      .toEqual(['Arafel', 'Arafel garden < Arafel', 'White Tower', 'White Tower garden < White Tower']);
   });
 });
 
@@ -365,4 +365,25 @@ it('does not put a train on the Red Line because the chapter mentions another li
   const parent = (text: string) => checkPlaces([place('engine car', 'room', 'Red Line', { parentQuote: 'not in the text at all' })], text)[0].parentLocation;
   expect(parent('They rode the Vermillion line to station 60.')).toBeUndefined();
   expect(parent('They rode the Red line to station 60.')).toBe('Red Line');
+});
+
+it('names a clearing once it is known where it is', () => {
+  const [hollow, clearing] = [place('Kinslayer’s Dagger hollow', 'site', 'Kinslayer’s Dagger', { aliases: ['hollow'] }), place('clearing', 'site', 'hollow')];
+  expect(nameLate([place('Kinslayer’s Dagger', 'region'), hollow, clearing])[2]).toMatchObject({ name: 'Kinslayer’s Dagger hollow clearing', aliases: ['clearing'] });
+  expect(nameLate([place('hollow', 'site'), clearing])[1].name).toBe('clearing');
+});
+
+it('needs all of a boat’s name before its deck is just "the deck" again', () => {
+  const deck = place('River Queen deck', 'room', 'River Queen', { aliases: ['deck'] });
+  const aliases = (text: string) => forgetShortNames({ characters: [], locations: [place('River Queen', 'site', undefined, { moves: true }), deck], summary: '' }, text).locations![1].aliases;
+  expect(aliases('They crossed the River Mora on the deck of the Spray.')).toEqual([]);
+  expect(aliases('The River Queen cast off.')).toEqual(['deck']);
+});
+
+it('forgets a clearing where somebody was seen long ago', () => {
+  const clearing = place('Dagger hollow clearing', 'site', 'Dagger hollow', { aliases: ['clearing'] });
+  const r: AnalysisResult = { characters: [{ ...person('Selene', 'Dagger hollow clearing'), lastSeen: '19 Beneath the Dagger' }], locations: [place('Dagger hollow', 'site'), clearing], summary: '' };
+  const aliases = (recent?: string[]) => forgetShortNames(r, 'Rand thought of Selene in the clearing.', recent).locations![1].aliases;
+  expect(aliases(['43 A Plan'])).toEqual([]);
+  expect(aliases(['19 Beneath the Dagger'])).toEqual(['clearing']);
 });

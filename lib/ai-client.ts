@@ -487,7 +487,7 @@ export async function analyzeChapterClient(
   const chunks = splitChapterText(chapter.text, chunkBudget);
   if (chunks.length > 1) console.log(`[analyze][client] "${chapter.title}" split into ${chunks.length} parts`);
 
-  let accumulated = previousResult && forgetShortNames(clearStops(previousResult), chapter.text);
+  let accumulated = previousResult && forgetShortNames(clearStops(previousResult), chapter.text, recent);
   const merge = (before: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
     const grounded = groundInText(delta, chapter.title, chunk.text, before);
     const narrator = narratorOf((grounded.updatedCharacters ?? []).filter((c) => c.narrator));

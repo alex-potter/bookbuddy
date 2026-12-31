@@ -100,6 +100,9 @@ export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: 
   if ((a.size === 'room' || b.size === 'room') && (ownA.length || ownB.length) && !ownA.some((w) => ownB.includes(w))) return false;
   // The "garden" of a house in Arafel isn't the "White Tower garden".
   if (a.size === 'site' && b.size === 'site' && !ownA.length !== !ownB.length && a.parentLocation && b.parentLocation && key(a.parentLocation) !== key(b.parentLocation)) return false;
+  // Both have names, and all they share is "garden".
+  const isBare = (n: string) => !hasName(n), shared = namesOf(a).filter((n) => namesOf(b).some((m) => key(n) === key(m)));
+  if (ownA.length && ownB.length && !ownA.some((w) => ownB.includes(w)) && shared.length > 0 && shared.every(isBare)) return false;
   // Ships go by the end of their name: "the King" is the "Agatha King". Just "the ship" could be any.
   const isNamed = [a, b].every((l) => /\p{Lu}/u.test(l.name.replace(/^the /i, '')));
   if ((a.moves || b.moves) && isNamed && a.size !== 'room' && b.size !== 'room' && [[a, b], [b, a]].some(([x, y]) => key(x.name).endsWith(` ${key(y.name)}`))) return true;
@@ -335,6 +338,25 @@ export function levelNote(r: AnalysisResult, text: string): string {
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */
 const takesOwnersName = (p: LocationInfo) => p.size === 'room' || (p.size === 'site' && !p.moves);
 
+/** "Baron’s keep" says whose it is, and "village near Caemlyn inn" would only confuse. */
+const keepsItsName = (p: LocationInfo, plain: string, owner: string) =>
+  (p.size === 'site' && (/['’]s\b|\s\p{Lu}/u.test(plain) || ELSEWHERE.test(owner) || / (on|in|at) /.test(owner)))
+  || key(plain).includes(key(owner)) || key(owner).endsWith(` ${key(plain)}`);
+
+/**
+ * A clearing in a hollow that only later turns out to be one of Kinslayer's Dagger gets its name then.
+ * Without one it was still "the clearing" thirty chapters on, at the other end of the world.
+ */
+export function nameLate(places: LocationInfo[]): LocationInfo[] {
+  return places.map((p) => {
+    const owner = takesOwnersName(p) && !hasName(p.name) ? findPlace(places, p.parentLocation) : undefined;
+    const plain = p.name.replace(/^the /i, ''), around = owner?.name.replace(/^the /i, '') ?? '';
+    if (!owner || !hasName(owner.name) || keepsItsName(p, plain, around)) return p;
+    const name = joinNames(around, plain);
+    return places.some((o) => o !== p && key(o.name) === key(name)) ? p : { ...p, name, aliases: placeAliases(name, [...(p.aliases ?? []), plain]) };
+  });
+}
+
 /**
  * Many ships have a bridge, and many castles a great hall. A place without a name of
  * its own takes that of what it is in: "Donnager bridge", "Tifan’s Well house". Returns the new name for each old
@@ -347,9 +369,7 @@ export function nameRooms(places: LocationInfo[]): { places: LocationInfo[]; ren
     const owner = p.parentLocation?.replace(/^the /i, '');
     if (!takesOwnersName(p) || !isRealPlace(owner) || hasName(p.name) || !hasName(owner)) return p;
     const plain = p.name.replace(/^the /i, '');
-    // "Baron’s keep" says whose it is, and "village near Caemlyn inn" would only confuse.
-    if (p.size === 'site' && (/['’]s\b|\s\p{Lu}/u.test(plain) || ELSEWHERE.test(owner) || / (on|in|at) /.test(owner))) return p;
-    if (key(plain).includes(key(owner)) || key(owner).endsWith(` ${key(plain)}`)) return p;
+    if (keepsItsName(p, plain, owner)) return p;
     const name = joinNames(owner, plain);
     if (renamed.has(key(p.name)) && renamed.get(key(p.name)) !== name) shared.add(key(p.name));
     renamed.set(key(p.name), name);
@@ -501,12 +521,15 @@ export function stopsOf(c: Character): string[] {
  * the building nor has someone who was in it, its rooms lose such short names, or the next hotel would be it.
  * The same goes for "house" once the story leaves its village.
  */
-export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResult {
+export function forgetShortNames(r: AnalysisResult, text: string, recent?: string[]): AnalysisResult {
   const places = r.locations ?? [];
   const inText = capitalizedWords(text);
   const isNamed = (names: string[]) => names.flatMap(nameParts).some((w) => inText.has(w));
+  // "River" doesn't name the River Queen, nor "Queen": all of it has to be there.
+  const isPlaceNamed = (p: LocationInfo) => namesOf(p).some((n) => { const w = (n.match(/\p{Lu}[\p{L}'’-]{2,}/gu) ?? []).map((x) => x.toLowerCase().replace(/[’‘]/g, "'").replace(/'s$/, '')).filter((x) => x !== 'the'); return w.length > 0 && w.every((x) => inText.has(x)); });
   const isLeft = leftBehind(r, text);
-  const occupied = new Set(r.characters.filter((c) => isNamed([c.name, ...(c.aliases ?? [])])).flatMap((c) => {
+  // Someone last seen there thirty chapters ago may be anywhere by now.
+  const occupied = new Set(r.characters.filter((c) => isNamed([c.name, ...(c.aliases ?? [])]) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => {
     const at = findPlace(places, c.currentLocation);
     return at ? [at, ...placesAround(at, places)] : [];
   }));
@@ -519,13 +542,13 @@ export function forgetShortNames(r: AnalysisResult, text: string): AnalysisResul
       if (p.size === 'site') {
         const town = placesAround(p, places).find((o) => hasName(o.name));
         // A story set on Arrakis names it in every chapter, which says nothing about one house there.
-        if (!town || occupied.has(p) || (isNamed(namesOf(town)) && rank(town) >= PLACE_SIZES.indexOf('settlement'))) return p;
+        if (!town || occupied.has(p) || (isPlaceNamed(town) && rank(town) >= PLACE_SIZES.indexOf('settlement'))) return p;
         return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
       }
       const building = placesAround(p, places).find((o) => o.size !== 'room');
       if (!building || occupied.has(p)) return p;
       // There are many safe rooms on one floor of a dungeon.
-      if (!isLevel(building.name) && (occupied.has(building) || isNamed(namesOf(building)))) return p;
+      if (!isLevel(building.name) && (occupied.has(building) || isPlaceNamed(building))) return p;
       return { ...p, aliases: p.aliases!.filter((a) => !short.includes(a)) };
     }),
   };
