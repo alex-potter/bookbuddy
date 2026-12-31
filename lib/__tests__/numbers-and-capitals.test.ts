@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest';
+import type { AnalysisResult, LocationInfo } from '@/types';
+import { mergeDelta } from '../ai-shared';
+import { capitalsFrom, haveOtherNumbers, numberedKey } from '../names';
+import { fixCapitals } from '../place-tree';
+
+const place = (name: string, more: Partial<LocationInfo> = {}): LocationInfo => ({ name, description: '', size: 'region', ...more });
+const merged = (...names: string[]) => names.reduce<AnalysisResult>((r, n) => mergeDelta(r, { updatedLocations: [place(n)] }), { characters: [], summary: '' }).locations!.map((l) => l.name);
+
+it('keeps the numbered levels of a dungeon or a ship apart', () => {
+  expect(merged('Floor 3', 'Floor 13', 'Floor 1')).toEqual(['Floor 3', 'Floor 13', 'Floor 1']);
+  expect(merged('third floor', 'fourth floor')).toHaveLength(2);
+  expect(merged('third floor', 'Floor 3', 'the 3rd floor')).toHaveLength(1);
+  expect(haveOtherNumbers('Bob-1', 'Bob-2')).toBe(true);
+  expect(haveOtherNumbers('Heaven-1', 'Heaven')).toBe(false);
+  expect(numberedKey('Someone')).toBeUndefined();
+});
+
+it('gives names the capitals of the book', () => {
+  const fix = capitalsFrom('They rode to Fal Dara keep. Main gates stood open, and the main hallway was dark. He met Mara’s aunt in the Great Hall. The hall was cold, and great.');
+  expect(fix('fal dara keep')).toBe('Fal Dara keep');
+  expect(fix('Main hallway')).toBe('main hallway');
+  expect(fix('mara’s house')).toBe('Mara’s house');
+  expect(fix('Great Hall')).toBe('Great Hall');
+  expect(fix('The Great Hall')).toBe('The Great Hall');
+  expect(capitalsFrom('He left the station on Ceres. A sign said PARK, and the park was old.')('Ceres Station')).toBe('Ceres Station');
+  expect(fix('Winterfell')).toBe('Winterfell');
+  const known = [place('Red Keep')];
+  expect(fixCapitals([place('red keep'), place('Cold tower', { parentLocation: 'the red keep' })], known, 'The red keep was cold.')).toMatchObject([{ name: 'Red Keep' }, { name: 'cold tower', parentLocation: 'Red Keep' }]);
+});

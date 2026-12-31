@@ -1,6 +1,6 @@
 import type { AnalysisResult, Character, LocationInfo, NarrativeArc } from '@/types';
 import { isFamily, levenshtein } from '@/lib/ai-shared';
-import { haveOpposingTitles, nameParts, shareParts } from '@/lib/names';
+import { haveOpposingTitles, haveOtherNumbers, nameParts, shareParts } from '@/lib/names';
 import { findPlace, placesAround, relinkPlaces, renameWhereabouts } from '@/lib/place-tree';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -724,10 +724,10 @@ function areRelated(a: Character, b: Character): boolean {
   return knows(a, b) || knows(b, a);
 }
 
-const canBeSamePerson = (a: Character, b: Character) => !haveOpposingTitles(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b);
+const canBeSamePerson = (a: Character, b: Character) => !haveOpposingTitles(a.name, b.name) && !haveOtherNumbers(a.name, b.name) && !isFamily(a, b) && !areRelated(a, b);
 
 function canBeSamePlace(a: LocationInfo, b: LocationInfo, places: LocationInfo[]): boolean {
-  if (a.size && b.size && a.size !== b.size) return false;
+  if ((a.size && b.size && a.size !== b.size) || haveOtherNumbers(a.name, b.name)) return false;
   const [aroundA, aroundB] = [placesAround(a, places), placesAround(b, places)];
   if (aroundA.includes(b) || aroundB.includes(a)) return false;
   // Rooms in two different buildings. One of them may just be known less exactly: in the city, and in its palace.

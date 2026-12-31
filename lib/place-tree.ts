@@ -7,7 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
-import { capitalizedWords, nameParts } from './names';
+import { capitalizedWords, capitalsFrom, haveOtherNumbers, nameParts, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -27,6 +27,9 @@ export function findPlace(places: LocationInfo[], name: string | undefined): Loc
   const target = key(name);
   const byName = places.find((p) => key(p.name) === target);
   if (byName) return byName;
+  // "Floor 3" is the "third floor".
+  const numbered = numberedKey(name), byNumber = numbered ? places.filter((p) => numberedKey(p.name) === numbered) : [];
+  if (byNumber.length === 1) return byNumber[0];
   const byAlias = places.filter((p) => p.aliases?.some((a) => key(a) === target));
   return byAlias.length === 1 ? byAlias[0] : undefined;
 }
@@ -80,6 +83,7 @@ function canContain(outer: LocationInfo, inner: LocationInfo, places: LocationIn
  */
 export function isSamePlace(a: LocationInfo, b: LocationInfo, similarNames: (a: LocationInfo, b: LocationInfo) => boolean): boolean {
   if (key(a.name) === key(b.name)) return true;
+  if (haveOtherNumbers(a.name, b.name)) return false;
   const isInside = (x: LocationInfo, y: LocationInfo) => !!x.parentLocation && namesOf(y).some((n) => key(n) === key(x.parentLocation!));
   if (isInside(a, b) || isInside(b, a)) return false;
   if (isSameStation(a, b)) return true;
@@ -211,6 +215,13 @@ function joinNames(owner: string, room: string): string {
   let n = Math.min(theirs.length, words.length - 1);
   while (n > 0 && key(theirs.slice(-n).join(' ')) !== key(words.slice(0, n).join(' '))) n--;
   return [...theirs, ...words.slice(n)].join(' ');
+}
+
+/** The capitals of the book for new places, and those we already use for known ones. */
+export function fixCapitals(places: LocationInfo[], known: LocationInfo[], text: string): LocationInfo[] {
+  const fromText = capitalsFrom(text);
+  const fix = (name: string) => known.find((k) => key(k.name) === key(name))?.name ?? fromText(name);
+  return places.map((p) => ({ ...p, name: fix(p.name), ...(p.parentLocation && { parentLocation: fix(p.parentLocation) }) }));
 }
 
 /** Rooms, and buildings and camps that stay where they are: every village has a "house", and every journey a "camp". */

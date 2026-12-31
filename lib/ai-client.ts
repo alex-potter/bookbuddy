@@ -18,7 +18,7 @@ import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, checkPlaces, clearStops, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, nameRooms, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
@@ -429,7 +429,7 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 /** Clean up names and drop characters and locations that the chunk's text never mentions. */
 function groundInText(delta: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
   const known = before.locations ?? [];
-  const { places: listed, around } = dropTitles(checkPlaces(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, text), title);
+  const { places: listed, around } = dropTitles(checkPlaces(fixCapitals(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, known, text), text), title);
   const { places, renamed } = nameRooms(roomsIndoors(placeByName(listed, known)));
   const listedPeople = dropRemarks(sanitizeEntityNames(delta.updatedCharacters), before.characters, text);
   const teller = isFirstPerson(text) ? narratorOf(listedPeople, text) : undefined;

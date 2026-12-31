@@ -72,3 +72,47 @@ export function countCapitalized(text: string): Map<string, number> {
 
 /** For searching: "eowyn" finds "Éowyn", and "althor" finds "al'Thor". */
 export const plainLetters = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’‘]/g, '').toLowerCase().trim();
+
+const COUNTING = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const ORDINALS = 'zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const digits = (w: string) => { const n = Math.max(COUNTING.indexOf(w), ORDINALS.indexOf(w)); return n >= 0 ? String(n) : w.replace(/^(\d+)(st|nd|rd|th)$/, '$1'); };
+const withDigits = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) ?? []).map(digits);
+
+/** Whether each has a number and it isn't the same one: "Floor 3" and "Floor 13", "Bob-1" and "Bob-2", "third deck" and "fourth deck". */
+export function haveOtherNumbers(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((n) => withDigits(n).filter((w) => /^\d+$/.test(w)));
+  return x.length > 0 && y.length > 0 && !x.some((n) => y.includes(n));
+}
+
+/** "third floor", "Third Floor" and "Floor 3" come out the same. Names without a number stay as they are. */
+export function numberedKey(name: string): string | undefined {
+  const words = withDigits(name).filter((w) => w !== 'the' && w !== 'number');
+  return words.some((w) => /^\d+$/.test(w)) ? words.sort().join(' ') : undefined;
+}
+
+/**
+ * A name with the capitals its text gives it. Models write "fal dara keep" for Fal Dara keep, which then looks
+ * like a place without a name, and "Main hallway" for a main hallway, which then looks like the only one.
+ */
+export function capitalsFrom(text: string): (name: string) => string {
+  const lower = new Set<string>(), proper = new Map<string, string>();
+  for (const m of text.matchAll(/[\p{L}][\p{L}'’-]*/gu)) {
+    const w = m[0].replace(/['’]s$/, '');
+    if (/^\p{Ll}/u.test(w)) lower.add(w.replace(/’/g, "'"));
+    // The first word of a sentence always has one.
+    else if (!/^\p{Lu}{4,}$/u.test(w) && /[\p{L}\p{N},]['’]?\s$/u.test(text.slice(Math.max(0, m.index - 3), m.index))) proper.set(w.toLowerCase().replace(/’/g, "'"), w);
+  }
+  return (name) => {
+    // After a real name it is part of one: "Ceres Station".
+    let named = false;
+    return name.replace(/[\p{L}][\p{L}'’-]*/gu, (word) => {
+      const [, w, end] = /^(.*?)(['’]s)?$/u.exec(word)!, k = w.toLowerCase().replace(/’/g, "'");
+      if (w.length < 3 || k === 'the') return word;
+      const isName = proper.has(k) && !lower.has(k);
+      if (/^\p{Ll}/u.test(w)) { named ||= isName; return isName ? proper.get(k)! + (end ?? '') : word; }
+      if (!named && lower.has(k) && !proper.has(k) && /^\p{Lu}[\p{Ll}'’-]+$/u.test(w)) return w.toLowerCase() + (end ?? '');
+      named = true;
+      return word;
+    });
+  };
+}

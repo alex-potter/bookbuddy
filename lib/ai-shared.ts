@@ -4,7 +4,7 @@
  */
 
 import type { AnalysisResult, LocationInfo } from '@/types';
-import { haveOpposingTitles, nameParts, shareParts, TITLES, withoutTitles } from './names';
+import { haveOpposingTitles, haveOtherNumbers, nameParts, shareParts, TITLES, withoutTitles } from './names';
 import { PLACE_LINKS, PLACE_SIZES, findPlace, isSamePlace, linkCharacters, placeInside, placeKey, relinkPlaces, stopsOf, placeAliases, renameRooms } from './place-tree';
 
 // ---------------------------------------------------------------------------
@@ -372,7 +372,7 @@ export function areNamesakes(a: Named, b: Named, everyone: Named[]): boolean {
  * relatives share surnames, and "Jim's mother" is not "Jim's father".
  */
 export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name: string; aliases?: string[] }): boolean {
-  if (haveOpposingTitles(a.name, b.name)) return false;
+  if (haveOpposingTitles(a.name, b.name) || haveOtherNumbers(a.name, b.name)) return false;
   const norm = (n: string) => n.toLowerCase().trim();
   const namesA = new Set([a.name, ...(a.aliases ?? [])].map(norm).filter(Boolean));
   if ([b.name, ...(b.aliases ?? [])].some((n) => namesA.has(norm(n)))) return true;
