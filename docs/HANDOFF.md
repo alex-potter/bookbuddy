@@ -28,7 +28,12 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
-**Series (12-31, evening, on the branch, not public):** the title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it). The library is to hold one file per series: `joinbooks.py <out> <series> <book1> <book2>` joins finished library books that were read one after the other, and The Wheel of Time and The Expanse work that way. The user's first readers want **Dune and Dune Messiah**: `dune18.sh` reads both as one story with moments (`dune18-state.json`, 10 to 57 is Dune, 68 to 93 Messiah; its chapters have no names, so they are numbered by us), waits for midnight when the free requests are used up, and goes on where it stopped. Untitled introductions ("INTRODUCTION BY BRIAN HERBERT") are no longer read as chapter 1.
+**Series (12-31, evening, on the branch, NOT public, the user hasn't been asked for the OK yet):**
+- The title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it).
+- The library holds one file per series: Dune Chronicles (Dune and Dune Messiah), The Wheel of Time, The Expanse. `joinbooks.py <out> <series> <book1> <book2>` joins finished books that were read one after the other. The single files are in `single/` of the tools folder, for the checks that want Caliban's War.
+- Dune and Dune Messiah were read again with 3.5 as one story (`dune18-read1.json`, `dune18-read2.json`) and corrected by hand: `fixdune18.py`, then `fixmessiah.py`, give `dunes.json`. Messiah's chapters have no names, so we number them. The next books are in `txt/dune.json` too; go on from `dunes.json`.
+- New rules: `reportedDead` (deaths the model forgets), no planet on a planet, and no untitled introduction as chapter 1.
+- Caliban's War is the last book of the library made with the weaker 3.1: read it again next.
 
 **Next, in this order:**
 1. **Moments for the library: done** for all seven books, on `feat/character-map` and `main`. `libmoments.sh` asks for them directly, one request per chapter, with the people and places of the corrected copies, and goes on where it stopped. `webkit/shared.js <out> <book> <index>` tries them in the app. `spoil.js` only knows Caliban's War; `spoil-hunt.js` is the one for The Great Hunt. The Great Hunt is the eighth (`hunt17-fixed.json`, three details corrected by hand); next would be The Dragon Reborn, whose chapters are in `txt/hunt.json` too.
