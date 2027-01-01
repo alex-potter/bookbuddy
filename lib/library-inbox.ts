@@ -2,8 +2,8 @@
 
 import type { BookExport } from '@/types';
 
-/** Written by scripts/setup-inbox.sh. Until there is one, sharing goes through GitHub. */
-export const INBOX = process.env.NEXT_PUBLIC_LIBRARY_INBOX ?? '';
+/** Written by scripts/setup-inbox.sh. */
+export const INBOX = process.env.NEXT_PUBLIC_LIBRARY_INBOX ?? 'https://cast-atlas-inbox.library-inbox.workers.dev';
 
 const PROBLEMS: Record<number, string> = {
   413: 'This book is too large to send.',
