@@ -215,4 +215,7 @@ export interface BookExport {
   bookMeta: BookMeta;
   snapshots: Snapshot[];
   result: AnalysisResult;
+  /** Only on the way to the library: what the reader says is better, and the library's file they started from. */
+  note?: string;
+  basedOn?: LibraryVersion;
 }

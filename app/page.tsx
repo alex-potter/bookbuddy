@@ -1815,7 +1815,9 @@ export default function Home() {
         />
       )}
       {choosingBooks && <BookPicker books={seriesBooks} begun={begun.map((b) => b.index)} chosen={focused ?? []} onDone={chooseBooks} onClose={() => setChoosingBooks(false)} />}
-      {showReport && <ReportSheet book={book} onClose={() => setShowReport(false)} />}
+      {showReport && <ReportSheet
+        book={book} chapter={hasStoredState && !notStarted ? titles[currentChapterIndex] : undefined} library={stored?.library}
+        onSendMine={hasStoredState ? () => { setShowReport(false); setSubmitBook({ title: book.title, author: book.author }); } : undefined} onClose={() => setShowReport(false)} />}
       {showMore && <ReadMoreSheet onClose={() => setShowMore(false)} onReady={() => { setShowMore(false); setAnalyzeError(null); }} />}
       {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
       {showSettings && <SettingsModal onClose={() => { setShowSettings(false); setShowSetupPrompt(false); }} />}

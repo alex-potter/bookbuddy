@@ -81,8 +81,10 @@ describe('sharing', () => {
     expect(kind(book(4, 4, {}, 'gemini-4-flash-lite'), [entry()])).toBe('better');
     expect(kind(book(4, 4), [entry()])).toBe('same');
     expect(kind(book(3, 3), [entry()])).toBe('shorter');
+    expect(kind(book(4, 2), [entry()])).toBe('shorter');
+    expect(kind(book(4, 0), [entry()])).toBe('unfinished');
   });
-  it('doesn’t put a book beside its series', () => {
+  it('knows a book of a series', () => {
     expect(checkShare('Dune Messiah', 'Frank Herbert', book(4, 4), [entry({ title: 'Dune Chronicles', books: ['Dune', 'Dune Messiah'] })])).toEqual({ kind: 'part', series: 'Dune Chronicles' });
   });
 });

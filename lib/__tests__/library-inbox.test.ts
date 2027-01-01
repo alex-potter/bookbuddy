@@ -92,6 +92,16 @@ describe('a submitted book', () => {
     const before = { path: 'books/x', title: 'Dune', author: 'Frank Herbert', books: ['Dune'], madeWith: { chapters: 2 } };
     expect(check(book(), [before])).toMatchObject({ target: 'books/x', book: { author: 'Frank Herbert' }, warnings: [expect.stringMatching(/fewer/)] });
   });
+  it('says what an improvement changes', () => {
+    const at = (place: string) => ({ ...result, characters: [{ name: 'Paul', currentLocation: place, status: 'alive' }] });
+    const mine = book({ result: at('Sietch'), snapshots: [{ index: 0, result: at('Sietch') }], note: 'He left @alex', basedOn: { path: 'books/x', sha: 'old' } });
+    const before = { path: 'books/x', title: 'Dune', author: 'Frank Herbert', books: ['Dune'], sha: 'old', madeWith: { chapters: 1 }, load: () => book({ snapshots: [{ index: 0, result: at('Arrakeen') }] }) };
+    const checked = check(mine, [before]);
+    expect(checked).toMatchObject({ draft: false, note: 'He left @alex', changes: ['- `One`: `Paul`: `Arrakeen` → `Sietch`'] });
+    expect(checked.book).not.toHaveProperty('note');
+    expect(check(mine, [{ ...before, sha: 'new' }])).toMatchObject({ draft: true, warnings: [expect.stringMatching(/older version/)] });
+    expect(() => check(mine, [{ ...before, load: () => mine }])).toThrow(/exactly this/);
+  });
   it('can’t leave its folder', () => {
     expect(clean('../../.github/workflows')).toBe('github workflows');
     expect(check(book({ author: '../../x', title: 'a/../b' })).target).toBe('books/x/a .. b — x.castatlas');

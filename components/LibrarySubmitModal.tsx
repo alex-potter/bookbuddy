@@ -16,13 +16,13 @@ interface Props {
 }
 
 /** What can be said before sending, and whether it can be sent. */
-const ABOUT: Record<ShareCheck['kind'], { says: (series: string) => string; send?: string }> = {
+const ABOUT: Record<ShareCheck['kind'], { says: (series: string) => string; send?: string; /** Asks what is better about it. */ ask?: true }> = {
   new: { says: () => 'Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included.', send: 'Share it' },
   better: { says: () => 'The library has this book, and yours is better: it has more chapters, or a better AI read it. None of the book’s text is included.', send: 'Share mine' },
-  same: { says: () => 'The library has this book already. Send yours only if you corrected mistakes in it.', send: 'Send my corrections' },
+  same: { says: () => 'The library has this book already. If you fixed something, or read a chapter again, send yours so that everybody gets it.', send: 'Send my version', ask: true },
   unfinished: { says: () => 'Only finished books go in the library, so nobody’s map stops halfway. You can share this one when you reach its end.' },
-  shorter: { says: () => 'The library has this book already, with more chapters than yours.' },
-  part: { says: (series) => `The library has this book as part of “${series}”, where each book goes on from the one before. A single one doesn’t fit in.` },
+  shorter: { says: () => 'The library has this book already, with more chapters than yours. If yours are better, send them.', send: 'Send my chapters', ask: true },
+  part: { says: (series) => `The library has this book as part of “${series}”. If yours is better, send it.`, send: 'Send my version', ask: true },
 };
 
 export default function LibrarySubmitModal({ title, author, onClose }: Props) {
@@ -30,6 +30,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
   const [state, setState] = useState<StoredBookState | null>(null);
   const [check, setCheck] = useState<ShareCheck | null>(null);
   const [step, setStep] = useState<'ask' | 'sending' | 'sent'>('ask');
+  const [note, setNote] = useState('');
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
@@ -42,6 +43,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
     })();
   }, [title, author]);
 
+  const asks = !!check && !!ABOUT[check.kind].ask;
 
   async function handleSubmit() {
     if (!state) return;
@@ -55,6 +57,8 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
       bookMeta: state.bookMeta!,
       snapshots: state.snapshots,
       result: state.result,
+      ...(asks && { note: note.trim() }),
+      ...(state.library && { basedOn: state.library }),
     });
     try {
       await sendToLibrary(payload);
@@ -75,7 +79,7 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
         </div>
 
         {step === 'sent' ? (
-          <p className="text-[15px] leading-relaxed text-ink">“{title}” was sent. Somebody looks at it first, then it appears in the library.</p>
+          <p className="text-[15px] leading-relaxed text-ink">“{title}” was sent. Somebody looks at it first, then readers get it from the library.</p>
         ) : (
           <>
             <div>
@@ -83,10 +87,16 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
               <p className="text-[13px] text-ink-soft">{author}</p>
             </div>
             {check ? <p className="text-[15px] leading-relaxed text-ink">{ABOUT[check.kind].says(check.kind === 'part' ? check.series : '')}</p> : !problem && <p className="text-[15px] text-ink-soft">Looking in the library…</p>}
+            {asks && (
+              <label className="block text-sm text-ink-soft">
+                What is better in yours?
+                <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="In chapter 5, Ron is on the train, not at the castle" className="mt-1.5 w-full rounded-xl border border-border bg-paper p-3 text-base text-ink placeholder:text-ink-dim" />
+              </label>
+            )}
             {check && ABOUT[check.kind].send && <p className="text-[13px] text-ink-soft">No account needed, and nothing about you is sent.</p>}
             {problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
             {check && ABOUT[check.kind].send && (
-              <button onClick={handleSubmit} disabled={step === 'sending'} className={`${button} bg-rust text-white disabled:opacity-50`}>{step === 'sending' ? 'Sending…' : ABOUT[check.kind].send}</button>
+              <button onClick={handleSubmit} disabled={step === 'sending' || (asks && !note.trim())} className={`${button} bg-rust text-white disabled:opacity-50`}>{step === 'sending' ? 'Sending…' : ABOUT[check.kind].send}</button>
             )}
           </>
         )}

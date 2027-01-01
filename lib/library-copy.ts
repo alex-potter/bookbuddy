@@ -81,7 +81,10 @@ export function hasUpdate(shared: SharedBook, mine: StoredBookState): boolean {
   return theirs.chapters > own.chapters || isBetter(theirs, own);
 }
 
-/** What to tell someone who wants to share a book. Only `new`, `better` and `same` can be sent. */
+/**
+ * What to tell someone who wants to share a book. Everything but `unfinished` can be sent: for a book the library
+ * has, even a few chapters may be an improvement, and whoever checks them decides.
+ */
 export type ShareCheck = { kind: 'new' | 'better' | 'same' | 'unfinished' | 'shorter' } | { kind: 'part'; series: string };
 
 export function checkShare(title: string, author: string, state: StoredBookState, library: SharedBook[]): ShareCheck {
@@ -91,13 +94,14 @@ export function checkShare(title: string, author: string, state: StoredBookState
     .filter((i) => !range || (i >= range.start && i <= range.end));
   const done = new Set(state.snapshots.map((s) => s.index));
   // Like isFinished: a chapter or two may have failed, but the end has to be there.
-  if (!story.length || !done.has(Math.max(...story)) || story.filter((i) => done.has(i)).length < 0.9 * story.length) return { kind: 'unfinished' };
+  const finished = story.length > 0 && done.has(Math.max(...story)) && story.filter((i) => done.has(i)).length >= 0.9 * story.length;
   const theirs = library.find((b) => isSameTitle(b, { title, author }));
   if (!theirs) {
     const series = library.find((b) => b.books?.some((t) => isSameTitle({ title: t, author: b.author }, { title, author })));
-    return series ? { kind: 'part', series: series.title } : { kind: 'new' };
+    return series && done.size ? { kind: 'part', series: series.title } : { kind: finished ? 'new' : 'unfinished' };
   }
   const own = madeWith(state.snapshots);
-  if (own.chapters < (theirs.madeWith?.chapters ?? 0)) return { kind: 'shorter' };
+  if (!own.chapters) return { kind: 'unfinished' };
+  if (!finished || own.chapters < (theirs.madeWith?.chapters ?? 0)) return { kind: 'shorter' };
   return { kind: own.chapters > (theirs.madeWith?.chapters ?? Infinity) || isBetter(own, theirs.madeWith) ? 'better' : 'same' };
 }
