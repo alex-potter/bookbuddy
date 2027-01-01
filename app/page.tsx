@@ -1769,6 +1769,8 @@ export default function Home() {
   function showChapter(index: number) { goTo(index); setTab('chapter'); }
   // The chapter bar, the same on every tab.
   const titles = titlesInSeries(book.chapters, stored?.container);
+  /** With one book chosen, its title is at the top already. */
+  const shownTitles = focused?.length === 1 ? book.chapters.map((ch) => ch.title) : titles;
   const seriesBooks = (stored?.container?.books ?? []).filter((b) => !b.excluded).sort((a, b) => a.chapterStart - b.chapterStart);
   const focusTitle = focused && (focused.length === 1 ? begun.find((b) => b.index === focused[0])!.title : `${focused.length} books of ${book.title}`);
   function chooseBooks(chosen: number[]) {
@@ -2030,7 +2032,7 @@ export default function Home() {
             )}
             {tab === 'lookup' && (
               <LookUpTab
-                snapshots={shownSnapshots} chapterIndex={currentIndex} chapterTitles={titles}
+                snapshots={shownSnapshots} chapterIndex={currentIndex} chapterTitles={shownTitles}
                 onOpen={openEntity} searching={searching}
               />
             )}
@@ -2050,7 +2052,7 @@ export default function Home() {
           snapshots={shownSnapshots}
           lastChapter={currentChapterIndex}
           chapterIndex={currentIndex}
-          chapterTitles={titles}
+          chapterTitles={shownTitles}
           onChapterChange={handleChapterChange}
           currentResult={result}
           onResultEdit={editResult}
@@ -2073,7 +2075,7 @@ export default function Home() {
 
       {/* On the map this is part of the map, which goes through a chapter stop by stop. */}
       {!showMap && hasStoredState && chapterBar({
-        title: normalizeTitle(titles[currentIndex] ?? ''), note: barNote,
+        title: normalizeTitle(shownTitles[currentIndex] ?? ''), note: barNote,
         onBack: earlier === undefined ? undefined : () => handleChapterChange(earlier),
         onForward: later === undefined ? undefined : () => handleChapterChange(later),
       })}
