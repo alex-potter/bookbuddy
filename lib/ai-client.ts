@@ -19,6 +19,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
+import { spellPlaces } from './spelling';
 import { apartAtTheEnd, joinLastScene, lastScenePrompt, type Seen } from './last-scene';
 import { addParents, addWhereabouts, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
@@ -434,8 +435,9 @@ function parseAnalysisReply(raw: string): Record<string, unknown> {
 }
 
 /** Clean up names and drop characters and locations that the chunk's text never mentions. */
-function groundInText(delta: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
+function groundInText(reply: ChapterDelta, title: string, text: string, before: AnalysisResult): ChapterDelta {
   const known = before.locations ?? [];
+  const delta = spellPlaces(reply, known, text);
   const { places: listed, around } = dropTitles(checkPlaces(fixCapitals(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, known, text), text), title);
   const { places, renamed } = nameRooms(roomsIndoors(placeByName(onThisLevel(listed, before, text), known)));
   const listedPeople = dropRemarks(sanitizeEntityNames(delta.updatedCharacters), before.characters, text);
