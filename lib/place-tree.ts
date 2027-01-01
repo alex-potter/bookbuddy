@@ -239,7 +239,14 @@ function joinNames(owner: string, room: string): string {
 /** The capitals of the book for new places, and those we already use for known ones. */
 export function fixCapitals(places: LocationInfo[], known: LocationInfo[], text: string): LocationInfo[] {
   const fromText = capitalsFrom(text);
-  const fix = (name: string) => known.find((k) => key(k.name) === key(name))?.name ?? fromText(name);
+  const fixed = (name: string) => known.find((k) => key(k.name) === key(name))?.name ?? fromText(name);
+  // "First Landing" is a name although "first" and "landing" are words, and keeps its capitals in "First Landing streets".
+  const names = [...new Set([...known.map((k) => k.name), ...places.flatMap((p) => [p.name, p.parentLocation ?? '']).map(fixed)])]
+    .filter((n) => /^\p{Lu}\S*(\s\p{Lu}\S*)+$/u.test(n)).map((n) => [` ${n.toLowerCase()} `, n] as const);
+  const fix = (name: string) => names.reduce((now, [plain, as]) => {
+    const at = ` ${now.toLowerCase()} `.indexOf(plain);
+    return at < 0 || now.length === as.length ? now : now.slice(0, at) + as + now.slice(at + as.length);
+  }, fixed(name));
   return places.map((p) => ({ ...p, name: fix(p.name), ...(p.parentLocation && { parentLocation: fix(p.parentLocation) }) }));
 }
 

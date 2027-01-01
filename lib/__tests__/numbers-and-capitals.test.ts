@@ -30,6 +30,8 @@ it('gives names the capitals of the book', () => {
   expect(fix('Winterfell')).toBe('Winterfell');
   const known = [place('Red Keep')];
   expect(fixCapitals([place('red keep'), place('Cold tower', { parentLocation: 'the red keep' })], known, 'The red keep was cold.')).toMatchObject([{ name: 'Red Keep' }, { name: 'cold tower', parentLocation: 'Red Keep' }]);
+  const town = 'They came to First Landing first. First Landing had a landing pad. He walked the streets, first slowly. The colony at First Landing slept after the landing.';
+  expect(fixCapitals([place('First Landing'), place('First Landing streets', { parentLocation: 'First Landing' }), place('first landing pad')], [], town).map((p) => p.name)).toEqual(['First Landing', 'First Landing streets', 'First Landing pad']);
 });
 
 it('gives every floor its own rooms', () => {
