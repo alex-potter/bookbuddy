@@ -84,7 +84,7 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 
 What code can't settle, the reader can. `lib/doubtful.ts` looks for traces of a mix-up: someone goes to a place the chapter never names, two people share a nickname, two people became one, or the dead are alive. The map then shows "3 to check", `components/DoubtSheet.tsx` asks one question at a time, and `lib/answer-doubt.ts` corrects every chapter it affects. Each answer records what it changed (`StoredBookState.answers`), so `undoAnswer` can take it back: any new kind of answer has to be undoable too. Pass it `readSnapshots`, like everything that shows story content. It costs no requests, and should stay at a handful of questions per book: check a new sign on whole books first. The place question needs the book's text, so library books don't get it until the reader adds the file.
 
-`components/ReportSheet.tsx` sends problems to GitHub with chapter names and lengths, never the text.
+`components/ReportSheet.tsx` sends problems through the same inbox as shared books, without an account, and they become GitHub issues. They hold chapter names and lengths, never the text.
 
 ### Fact checking (experimental, off by default)
 
@@ -130,7 +130,7 @@ New readers start in the Library tab, because its books need neither a file nor 
 
 **Nothing of the reader's is replaced without asking.** Every `.castatlas` file goes through `handleImport` in `app/page.tsx`. If the reader has the book, `ReplaceSheet` asks, and `replaceAnalysis` (`lib/library-copy.ts`) takes the new analysis but keeps the bookmark, group and the book's text; it refuses a file that has fewer chapters or other ones. A library book they have opens their copy, without a download. `StoredBookState.library` is the file it came from with its git `sha`, and `hasUpdate` offers "Update" when that has changed. Imports start with the bookmark at `NOT_STARTED`, never without one: that would mean everything is read.
 
-**Sharing needs no account and costs nobody anything.** `lib/library-inbox.ts` sends the book to a small Cloudflare Worker on the free plan (`server/library-inbox`), which only stores it. The workflow `library-inbox.yml` collects every three hours, and `scripts/library-submission.js` checks each book (anybody can send anything: size, names, no text of the book) and opens a pull request. Merging publishes it. `checkShare` says what can be sent: not unfinished books, nor one book of a series the library has whole. `scripts/setup-inbox.sh` puts the Worker online and writes its address into `INBOX`. Android apps up to 0.1.9 still share through a GitHub issue (`library-submission.yml`).
+**Sharing needs no account and costs nobody anything.** `lib/library-inbox.ts` sends the book to a small Cloudflare Worker on the free plan (`server/library-inbox`), which only stores it. The workflow `library-inbox.yml` collects every three hours, and `scripts/library-submission.js` checks each book (anybody can send anything: size, names, no text of the book) and opens a pull request. Merging publishes it. `checkShare` says what can be sent: not unfinished books, nor one book of a series the library has whole. `scripts/setup-inbox.sh` puts the Worker online and writes its address into `INBOX`.
 
 The Library tab also offers public-domain books (`lib/public-books.ts`). They come from Standard Ebooks' GitHub pages, because a static site can't download from Project Gutenberg.
 
@@ -182,6 +182,8 @@ Ollama is called through its native `/api/chat` so `num_ctx` is really applied; 
 - The Android project includes llama.cpp as a git submodule at `android/app/src/main/cpp/llama.cpp`
 
 ## Look and feel
+
+The readers are mostly tired parents trying to keep up with a book, not developers (the user's words). Say what happens for them, in everyday words: no "analyze", "export", "model" or "GitHub" on the screens they meet, and never ask for an account.
 
 Keep it simple and reliable (the user's words): one place for each thing. Before adding a screen, button or label, look for the one that already says it.
 

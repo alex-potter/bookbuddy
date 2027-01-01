@@ -140,13 +140,13 @@ export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen
 
       <section ref={own}>
         <h2 className="text-base font-semibold text-ink">Open your own book</h2>
-        <p className="mb-3 text-[13px] text-ink-soft">EPUB, Kindle, FB2, HTML or text, without copy protection. An AI reads along with you, using a free Google key. Only chapters you’ve read are sent to it.</p>
+        <p className="mb-3 text-[13px] text-ink-soft">You need the book as a file, such as an EPUB. Most books bought for Kindle or borrowed in a library app are locked and can’t be opened. Google’s AI then reads along with you, for free, and never past where you are.</p>
         <OpenFile onFile={onFile} parsing={parsing} />
       </section>
 
       <section>
         <h2 className="text-base font-semibold text-ink">Public books to read</h2>
-        <p className="mb-3 text-[13px] text-ink-soft">Free classics from Standard Ebooks, mapped as you read. When you finish one, you can add it to the list above.</p>
+        <p className="mb-3 text-[13px] text-ink-soft">Free classics from Standard Ebooks. They are mapped as you read.</p>
         <form onSubmit={search} className="mb-3 flex gap-2">
           <input
             type="search" value={query} aria-label="Search by title or author" placeholder="Title or author"

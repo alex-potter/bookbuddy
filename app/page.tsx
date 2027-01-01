@@ -229,14 +229,14 @@ function SetupPrompt({ onComplete, onOpenSettings, onClose }: { onComplete: () =
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 text-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Connect Google Gemini" onClick={(e) => e.stopPropagation()} className="bg-paper-raised border border-border rounded-2xl p-6 max-w-md w-full max-h-full overflow-y-auto space-y-4">
+      <div role="dialog" aria-modal="true" aria-label="Get your free key" onClick={(e) => e.stopPropagation()} className="bg-paper-raised border border-border rounded-2xl p-6 max-w-md w-full max-h-full overflow-y-auto space-y-4">
         <div>
-          <h3 className="font-bold text-ink text-sm">Connect Google Gemini to analyze this book</h3>
-          <p className="mt-1 text-xs text-ink-dim">It&apos;s free. Google may use what you send on the free tier to improve its products.</p>
+          <h3 className="font-bold text-ink text-sm">One free step, just once</h3>
+          <p className="mt-1 text-xs text-ink-dim">Google’s AI reads each chapter and keeps track of everyone for you. For that you need a free key from Google. Google may use what is sent to improve its products.</p>
         </div>
         <GeminiKeySetup onKey={handleKey} />
         <button onClick={onOpenSettings} className="text-xs text-ink-dim hover:text-ink transition-colors">
-          Use a different provider
+          I use another AI
         </button>
         <button onClick={onClose} className="ml-6 text-xs text-ink-dim hover:text-ink transition-colors">Not now</button>
       </div>
@@ -358,7 +358,7 @@ export default function Home() {
     setArrived(null);
     try {
       if (queue.some((j) => j.title === title && j.author === author && (j.status === 'waiting' || j.status === 'running'))) {
-        throw new Error(`“${title}” is being analyzed. Stop that in My Books first, then update it.`);
+        throw new Error(`“${title}” is being prepared. Stop that in My Books first, then update it.`);
       }
       // Read again, since the book may have changed while the question was open.
       const existing = await openBookState(title, author);
@@ -1642,7 +1642,7 @@ export default function Home() {
                                   }}
                                   className="min-h-11 px-2 font-semibold text-danger"
                                 >
-                                  Delete this book’s data
+                                  Delete it and my place in it
                                 </button>
                                 <button onClick={() => setPendingDelete(null)} className="min-h-11 px-2">Cancel</button>
                               </>
@@ -1655,11 +1655,11 @@ export default function Home() {
                                       : [...q, { id: `${entry.title}::${entry.author}::${Date.now()}`, title: entry.title, author: entry.author, status: 'waiting' }]))}
                                     className={`min-h-11 px-2 ${queuedJob ? 'text-rust' : ''}`}
                                   >
-                                    {queuedJob ? 'Stop analyzing' : 'Analyze it all'}
+                                    {queuedJob ? 'Stop preparing' : 'Prepare the whole book'}
                                   </button>
                                 )}
                                 {analyzed && <button onClick={() => setSubmitBook({ title: entry.title, author: entry.author })} className="min-h-11 px-2">Share</button>}
-                                {analyzed && <button onClick={() => exportBook(entry.title, entry.author)} className="min-h-11 px-2">Export</button>}
+                                {analyzed && <button onClick={() => exportBook(entry.title, entry.author)} className="min-h-11 px-2">Save a copy</button>}
                                 <button onClick={() => setPendingDelete(`${entry.title}::${entry.author}`)} className="min-h-11 px-2">Delete</button>
                               </>
                             )}

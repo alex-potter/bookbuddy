@@ -432,7 +432,7 @@ export default function NarrativeArcModal({ arcName, snapshots, chapterTitles, c
                     <p className="text-sm text-ink leading-relaxed">{summary}</p>
                   </section>
                 ) : (
-                  <p className="text-sm text-ink-dim italic">No summary yet — analyze more chapters to populate.</p>
+                  <p className="text-sm text-ink-dim italic">No summary yet.</p>
                 )}
 
                 {characters.length > 0 && (

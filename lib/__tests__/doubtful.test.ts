@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Character, LocationInfo, Snapshot, StoredBookState } from '@/types';
 import { answerDoubt, otherPlaces, undoAnswer, type Answer } from '../answer-doubt';
 import { findDoubtful, type Doubtful } from '../doubtful';
-import { buildReport, reportUrl } from '../report';
+import { buildReport } from '../report';
 
 const person = (name: string, currentLocation: string, extra: Partial<Character> = {}) => ({ name, aliases: [], currentLocation, status: 'alive', importance: 'main', ...extra }) as Character;
 const places: LocationInfo[] = [
@@ -78,14 +78,13 @@ it('asks about someone who died and is alive again, but not about names that bel
   expect(answerDoubt(book, found[0], { wrong: true }).result.characters[0].status).toBe('dead');
 });
 
-it('reports chapter names and lengths but no text, in an address browsers accept', () => {
+it('reports chapter names and lengths but no text, and only the start and end of a long list', () => {
   const chapters = Array.from({ length: 700 }, (_, i) => ({ title: `Chapter ${i + 1}: Something Long Enough`, text: 'SECRET words here' }));
   const report = buildReport({ title: 'T & Co', author: 'A', chapters, doubts: ['tiny'] }, 'They are joined');
   expect(report.body).toContain('Chapter 700: Something Long Enough (3 words)');
   expect(report.body).not.toContain('SECRET');
-  const url = reportUrl(report);
-  expect(url.length).toBeLessThan(7600);
-  expect(new URL(url).searchParams.get('body')).toMatch(/They are joined[\s\S]*1\. Chapter 1:[\s\S]*…[\s\S]*Chapter 700/);
+  expect(report.body.length).toBeLessThanOrEqual(6000);
+  expect(report.body).toMatch(/They are joined[\s\S]*1\. Chapter 1:[\s\S]*…[\s\S]*Chapter 700/);
 });
 
 describe('taking an answer back', () => {

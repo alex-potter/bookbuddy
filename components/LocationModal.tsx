@@ -516,7 +516,7 @@ export default function LocationModal({ locationName, snapshots, chapterTitles, 
                     <p className="text-sm text-ink leading-relaxed">{description}</p>
                   </section>
                 ) : (
-                  <p className="text-sm text-ink-dim italic">No description available — analyze more chapters to populate.</p>
+                  <p className="text-sm text-ink-dim italic">No description yet.</p>
                 )}
 
                 {currentChars.length > 0 && (

@@ -1,7 +1,8 @@
 import { gzipSync } from 'node:zlib';
+import { buildReport } from '@/lib/report';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker, { MAX_BYTES, MAX_WAITING } from '../../server/library-inbox/worker.js';
-import { checkSubmission, clean } from '../../scripts/library-submission.js';
+import { checkSubmission, clean, readReport } from '../../scripts/library-submission.js';
 
 const site = 'https://alex-potter.github.io';
 let kept: Map<string, ArrayBuffer>;
@@ -11,7 +12,7 @@ beforeEach(() => {
   env = {
     INBOX_KEY: 'secret',
     INBOX: {
-      list: async () => ({ keys: [...kept.keys()].map((name) => ({ name })) }),
+      list: async ({ prefix = '' }: { prefix?: string }) => ({ keys: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }),
       put: async (k: string, v: ArrayBuffer) => void kept.set(k, v),
       get: async (k: string) => kept.get(k) ?? null,
       delete: async (k: string) => void kept.delete(k),
@@ -20,6 +21,21 @@ beforeEach(() => {
 });
 const ask = (path: string, init: RequestInit = {}): Promise<Response> => worker.fetch(new Request(`https://inbox.test${path}`, init), env);
 const send = (body: Buffer, headers: Record<string, string> = {}) => ask('/', { method: 'POST', body: new Uint8Array(body), headers: { Origin: site, 'Content-Length': String(body.length), ...headers } });
+
+const report = (body: string) => ask('/report', { method: 'POST', body, headers: { Origin: site, 'Content-Length': String(body.length) } });
+
+describe('a report', () => {
+  it('can’t mention people or leave its box', () => {
+    const r = readReport(Buffer.from(JSON.stringify({ title: '[Problem] @alex', body: 'a\n```\n@alex' })));
+    expect(r.title).toBe('[Problem] alex');
+    expect(r.body).toBe('````text\na\n```\n@alex\n````');
+  });
+  it('fits in the inbox, however long the book', () => {
+    const chapters = Array.from({ length: 900 }, () => ({ title: '第'.repeat(80), text: 'a b' }));
+    const sent = JSON.stringify(buildReport({ title: 'T', author: 'A', chapters }, 'Wrong'));
+    expect(new TextEncoder().encode(sent).length).toBeLessThan(20_000);
+  });
+});
 
 describe('the inbox', () => {
   it('keeps a book until it is collected', async () => {
@@ -47,8 +63,15 @@ describe('the inbox', () => {
     expect((await send(gzipSync('{}'))).status).toBe(429);
   });
   it('stops when it is full', async () => {
-    for (let i = 0; i < MAX_WAITING; i++) kept.set(String(i), new ArrayBuffer(1));
+    for (let i = 0; i < MAX_WAITING; i++) kept.set(`book-${i}`, new ArrayBuffer(1));
     expect((await send(gzipSync('{}'))).status).toBe(503);
+    expect((await report('{"title":"a","body":"b"}')).status).toBe(201);
+  });
+  it('takes short reports', async () => {
+    expect((await report('{"title":"a","body":"b"}')).status).toBe(201);
+    expect([...kept.keys()][0]).toMatch(/^report-/);
+    expect((await report('hello')).status).toBe(400);
+    expect((await report(`{"body":"${'x'.repeat(30_000)}"}`)).status).toBe(413);
   });
 });
 

@@ -33,7 +33,7 @@ export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
       </ol>
       <p className="text-[13px] leading-relaxed text-ink-soft">
         {hasBooks
-          ? 'Books you opened here stay in Safari. To take one along, export it in My Books, then import it in the app.'
+          ? 'Books you opened here stay in Safari. To take one along, choose “Save a copy” in My Books, then open that file in the app.'
           : 'Books you open in Safari don’t move to the app, and Safari may delete them if you don’t visit for a week.'}
       </p>
       </div>}

@@ -10,4 +10,4 @@ The books in the **Library** tab of [Cast Atlas](../). Each `.castatlas` file ho
 
 Only finished books go in, so nobody's map stops halfway. Books of a series that were read one after the other belong in one file. Never add the book itself.
 
-Developers can also open a pull request that adds an exported file to `books/Author Name/`. Check it first with `node scripts/library-submission.js <file> --check`.
+Developers can also open a pull request that adds an exported file to `books/Author Name/`. Check it first with `node scripts/library-submission.js <file>`.

@@ -3,7 +3,6 @@
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
-import { madeWith, modelName } from '@/lib/made-with';
 import { checkShare, type ShareCheck } from '@/lib/library-copy';
 import { sendToLibrary } from '@/lib/library-inbox';
 import { sharedBooks } from '@/lib/shared-library';
@@ -19,9 +18,9 @@ interface Props {
 /** What can be said before sending, and whether it can be sent. */
 const ABOUT: Record<ShareCheck['kind'], { says: (series: string) => string; send?: string }> = {
   new: { says: () => 'Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included.', send: 'Share it' },
-  better: { says: () => 'The library has this book, and yours is better: it has more chapters, or comes from a stronger AI model. None of the book’s text is included.', send: 'Share mine' },
+  better: { says: () => 'The library has this book, and yours is better: it has more chapters, or a better AI read it. None of the book’s text is included.', send: 'Share mine' },
   same: { says: () => 'The library has this book already. Send yours only if you corrected mistakes in it.', send: 'Send my corrections' },
-  unfinished: { says: () => 'Only finished books go in the library, so nobody’s map stops halfway. You can share this one when its last chapter is analyzed.' },
+  unfinished: { says: () => 'Only finished books go in the library, so nobody’s map stops halfway. You can share this one when you reach its end.' },
   shorter: { says: () => 'The library has this book already, with more chapters than yours.' },
   part: { says: (series) => `The library has this book as part of “${series}”, where each book goes on from the one before. A single one doesn’t fit in.` },
 };
@@ -43,7 +42,6 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
     })();
   }, [title, author]);
 
-  const made = state && madeWith(state.snapshots);
 
   async function handleSubmit() {
     if (!state) return;
@@ -83,7 +81,6 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
             <div>
               <p className="text-[15px] font-medium text-ink">{title}</p>
               <p className="text-[13px] text-ink-soft">{author}</p>
-              {made?.model && <p className="text-[13px] text-ink-soft">Made with {modelName(made.model)}{made.to ? `, ${new Date(`${made.to}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>}
             </div>
             {check ? <p className="text-[15px] leading-relaxed text-ink">{ABOUT[check.kind].says(check.kind === 'part' ? check.series : '')}</p> : !problem && <p className="text-[15px] text-ink-soft">Looking in the library…</p>}
             {check && ABOUT[check.kind].send && <p className="text-[13px] text-ink-soft">No account needed, and nothing about you is sent.</p>}

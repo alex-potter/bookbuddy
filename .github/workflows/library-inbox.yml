@@ -1,5 +1,5 @@
 name: Library inbox
-# Collects the books that readers sent from the app, and opens a pull request for each.
+# Collects what readers sent from the app: a pull request for each book, an issue for each problem report.
 # GitHub stops the schedule after 60 days without a commit, and says so by email.
 on:
   schedule:
@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   pull-requests: write
 
 concurrency:

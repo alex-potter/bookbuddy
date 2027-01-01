@@ -643,7 +643,7 @@ export default function CharacterModal({ character, snapshots, chapterTitles, cu
                   Event history · newest first
                 </p>
                 {timeline.length === 0 ? (
-                  <p className="text-sm text-ink-dim text-center py-6">No history yet — analyze more chapters to build a timeline.</p>
+                  <p className="text-sm text-ink-dim text-center py-6">Nothing yet. This fills up as you read.</p>
                 ) : (
                   <ol className="relative border-l border-border space-y-0">
                     {timeline.map((entry, i) => (

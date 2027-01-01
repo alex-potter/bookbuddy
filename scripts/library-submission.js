@@ -1,10 +1,10 @@
 /**
- * Turns books that readers shared into pull requests. Anybody can send anything, so nothing in a file is trusted:
+ * Turns books that readers shared into pull requests, and their problem reports into issues. Anybody can send anything, so nothing in a file is trusted:
  * not its size, its names (they become paths), nor that it holds no text of the book. A person merges.
  *
  *   node scripts/library-submission.js --inbox            collect from the inbox (LIBRARY_INBOX, LIBRARY_INBOX_KEY)
- *   node scripts/library-submission.js <file> [--issue N] one file, such as an issue's attachment
- *   --check                                               only say what would happen
+ *   node scripts/library-submission.js --inbox --check    only say what would happen
+ *   node scripts/library-submission.js <file>             check one file
  */
 const fs = require('fs');
 const path = require('path');
@@ -88,7 +88,7 @@ const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'ut
 const made = (m) => (m ? quoted(`${m.model ?? 'unknown model'}, ${m.chapters} chapters, ${m.to ?? 'no date'}`) : 'unknown');
 
 /** Opens a pull request, or returns null if the library has exactly this already. */
-function openPullRequest({ book, target, before, warnings }, id, issue) {
+function openPullRequest({ book, target, before, warnings }, id) {
   const branch = `library/${plain(book.title).replace(/[^a-z0-9]/g, '').slice(0, 40) || 'book'}-${id}`;
   run('git', 'checkout', '-q', '-B', branch, 'origin/main');
   const file = path.join(ROOT, target);
@@ -103,9 +103,17 @@ function openPullRequest({ book, target, before, warnings }, id, issue) {
   const body = [
     `- **Title:** ${quoted(book.title)}`, `- **Author:** ${quoted(book.author)}`, `- **File:** ${quoted(target)}`,
     `- **Made with:** ${made(book.madeWith)}`, ...(before ? [`- **Now in the library:** ${made(before.madeWith)}`] : []),
-    ...warnings.map((w) => `\n> **Check:** ${w}`), '', issue ? `Closes #${issue}` : 'Sent from the app by a reader. Merging publishes it.',
+    ...warnings.map((w) => `\n> **Check:** ${w}`), '', 'Sent from the app by a reader. Merging publishes it.',
   ].join('\n');
   return run('gh', 'pr', 'create', '--title', title, '--body', body, '--head', branch, '--base', 'main');
+}
+
+/** A report, as text that can't hold links or mention people. */
+function readReport(bytes) {
+  const { title, body } = JSON.parse(bytes.toString('utf8'));
+  if (typeof title !== 'string' || typeof body !== 'string' || !body.trim()) throw new Error('it isn’t a report');
+  const fence = '`'.repeat(Math.max(3, ...[...body.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+  return { title: clean(title).replace(/@/g, '').slice(0, 150) || 'Problem', body: `${fence}text\n${body.slice(0, 20000)}\n${fence}` };
 }
 
 async function collect(check) {
@@ -118,20 +126,22 @@ async function collect(check) {
   const { ids } = await (await ask('')).json();
   console.log(`${ids.length} waiting`);
   let failed = false;
-  for (const id of ids.slice(0, MAX_PER_RUN)) {
+  const some = (kind) => ids.filter((id) => id.startsWith(kind)).slice(0, MAX_PER_RUN);
+  for (const id of [...some('book-'), ...some('report-')]) {
+    const isReport = id.startsWith('report-');
     const at = `/${encodeURIComponent(id)}`;
     // Each is compared with the library itself, not with the book before it.
     if (!check) run('git', 'checkout', '-q', '--detach', 'origin/main');
     const bytes = Buffer.from(await (await ask(at)).arrayBuffer());
     let checked;
-    try { checked = checkSubmission(bytes, readLibrary()); } catch (err) {
+    try { checked = isReport ? readReport(bytes) : checkSubmission(bytes, readLibrary()); } catch (err) {
       console.log(`${id}: refused, ${err.message}`);
       if (!check) await ask(at, 'DELETE');
       continue;
     }
-    if (check) { console.log(`${id}: ${checked.target}`, checked.warnings); continue; }
+    if (check) { console.log(`${id}: ${checked.target ?? checked.title}`, checked.warnings ?? ''); continue; }
     // If GitHub fails, the book stays in the inbox for the next run.
-    try { console.log(`${id}: ${openPullRequest(checked, id.slice(-12)) ?? 'the library has it already'}`); await ask(at, 'DELETE'); } catch (err) { failed = true; console.error(`${id}: ${err.message}`); }
+    try { console.log(`${id}: ${isReport ? run('gh', 'issue', 'create', '--title', checked.title, '--body', checked.body) : openPullRequest(checked, id.slice(-12)) ?? 'the library has it already'}`); await ask(at, 'DELETE'); } catch (err) { failed = true; console.error(`${id}: ${err.message}`); }
   }
   if (failed) process.exitCode = 1;
 }
@@ -139,17 +149,9 @@ async function collect(check) {
 async function main(args) {
   const check = args.includes('--check');
   if (args.includes('--inbox')) return collect(check);
-  const issue = args.includes('--issue') ? Number(args[args.indexOf('--issue') + 1]) : undefined;
-  const said = (text) => { console.log(text); if (process.env.SAY) fs.writeFileSync(process.env.SAY, text); };
-  let checked;
-  try { checked = checkSubmission(fs.readFileSync(args[0]), readLibrary()); } catch (err) {
-    said(`This book can’t go in the library: ${err.message}. Please export it from Cast Atlas again.`);
-    return;
-  }
-  if (check) return console.log(checked.target, checked.warnings);
-  const url = openPullRequest(checked, issue ?? Date.now(), issue);
-  said(url ? `Thank you! Somebody will check it: ${url}` : 'Thank you! The library has exactly this already.');
+  const { target, warnings } = checkSubmission(fs.readFileSync(args[0]), readLibrary());
+  console.log(target, warnings);
 }
 
-module.exports = { checkSubmission, clean, readLibrary };
-if (require.main === module) main(process.argv.slice(2)).catch((err) => { console.error(err); process.exit(1); });
+module.exports = { checkSubmission, clean, readLibrary, readReport };
+if (require.main === module) main(process.argv.slice(2)).catch((err) => { console.error(err.message); process.exit(1); });
