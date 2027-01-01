@@ -37,7 +37,8 @@ Tried and dropped: naming hills, forests and villages after what they are in, as
 - **Caliban's War is done** (`cal19-read1.json`, then `fixcal19.py`): 90% right by the key from the machine alone, against 82% for the published copy, and corrected by hand since. `fixlw2.py` marks the crews of the Canterbury and the Donnager as dead. The Expanse on the branch has both, all with 3.5.
 - **`lib/spelling.ts`:** new places are spelled as the chapter spells them ("gallery" for the galley, "Amirlyn").
 - **Salammbô** (`salam`), never tuned on: all deaths right, nobody doubled, the armies followed.
-- **Running:** Harry Potter again (`hp19`), the last library book made with 3.1. Then compare with `single`-style copy in `books/` and correct by hand (`fixbook.py` has the old corrections).
+- **Harry Potter** was read again (`hp20`) and compared (`cmpbook.py <state> <first> <library file>`): not better than the library's copy, which is 13 of 17 chapters from 3.5 and corrected by hand. Kept as it is. It did show that rooms ended up in "Hogwarts castle exterior": `buildingsNotOutsides`.
+- **Next ideas:** an answer key for Leviathan Wakes and for Dune Messiah's chapter ends, in the way of `cal-key.py`; The Dragon Reborn or Abaddon's Gate for the library; people aboard a ship that is destroyed (only the captain was marked dead on the Canterbury).
 - **Waiting for the user's OK:** publish the branch (website, library) and Android 0.1.9.
 
 **Series (12-31, evening, public in 0.1.8):**
