@@ -28,6 +28,13 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
+**NOW (the user, 1-1): finish The Expanse (all nine novels), then The Wheel of Time (14), "to practice"; when both feel really good, Malazan, "the hardest".** One book at a time, each checked and corrected before the next builds on it. In `~/.cache/bookbuddy-work`:
+- `txt/exp3.json` to `exp9.json` are Abaddon's Gate to Leviathan Falls (chapters 125-179, 191-254, 261-313, 322-376, 384-437, 446-498, 503-558; no novellas: most people read only the novels).
+- `python3 seed.py <corrected state> <next name>`, then `setsid nohup ./series.sh <name> <first> <last> > <name>.log &` reads it and waits for midnight Pacific at the daily limit. It uses the rules in `moments-tree/lib`: copy `lib` there before a new book.
+- `python3 review.py <name>-state.json txt/<name>.json <from> <to> 60` prints each chapter's first and last words beside who is where. Corrections go in `fix_<name>.py` (see `fixlib.py`, `fix_exp3.py`), which writes `<name>-fixed.json`, the seed for the next.
+- Done: Abaddon's Gate (`exp3-fixed.json`). At the end `publish1.mts` exports each book and `joinbooks.py` joins them with the library's two. Ask before publishing.
+- Rules fixed on the way: people with two-letter names (Michio Pa) were never seen in a chapter.
+
 **Library and first book (1-1, public: website and Android 0.1.11).** The user: "users shouldnt have to have a github account", "free tier for everyone including me", "readers we are targeting, not devs. Mostly tired parents", "ideally im really the only one doing github stuff". `CLAUDE.md` ("Shared library") explains it: nothing of the reader's is replaced without asking, new readers start in the library, and sharing and problem reports go through a free Cloudflare Worker that a workflow empties every three hours. Tried for real: a book from the live site became a pull request, a report from the Android app an issue. Both were closed.
 - **Start each session with what readers sent:** `gh issue list --label "book request" --json number,title,comments`, `gh issue list --label "book problem"` and `gh pr list`. The user wants them picked up during development. Adding a book needs its file from the user.
 - After changing `server/library-inbox/worker.js`, run `scripts/setup-inbox.sh` again. It also makes a new key.
