@@ -75,6 +75,9 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 
 - `lib/confirm-deaths.ts` takes a second look when someone the reader knows is newly dead, with a small request about nothing else. A blow in the last words of a chapter is a cliffhanger, whatever the model says: they are "uncertain" until a later chapter tells. It works the other way too: `reportedDead` finds people still listed as living although the chapter speaks of their death ("the body of the old Baron"), in about one chapter of ten, and the same request tells a death from a threat, a rumor or a vision.
 
+- `lib/last-scene.ts` notices when somebody who speaks or acts in the last scene is listed apart from the others in it, and asks where each of them is when the chapter ends. Most really are elsewhere, on a radio or in the next room, so a rule can't tell. Someone is moved only to a listed place where another person of the scene is, in person. It asks in about one chapter of eight.
+- `keepTalkedAbout` also keeps the last known place of people whom the narrator names but who aren't there: the model then writes "Unknown" and "Mentioned by Soren", or that they sent a message.
+
 - `lib/narrator.ts` recognizes a story told by "I" and makes sure the narrator is listed. The model marks who it is in each chapter, because names are hardly ever in the text and some books change narrators. The mark isn't stored.
 
 ### Questions for the reader

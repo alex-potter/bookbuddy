@@ -19,6 +19,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
+import { apartAtTheEnd, joinLastScene, lastScenePrompt, type Seen } from './last-scene';
 import { addParents, addWhereabouts, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
@@ -28,7 +29,7 @@ import { waitIfNeeded, recordSuccess, recordRateLimit } from './rate-limiter';
 import type { ProviderType } from './rate-limiter';
 import { formatArcContext, formatCharContext, selectContextForText } from './retrieve-context';
 import { verifyFacts, type Claim } from './claims';
-import { ARCS_JSON, DELTA_JSON, FATES_JSON, MOMENTS_JSON, FULL_JSON } from './analysis-schemas';
+import { ARCS_JSON, DELTA_JSON, FATES_JSON, LAST_SCENE_JSON, MOMENTS_JSON, FULL_JSON } from './analysis-schemas';
 import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
@@ -559,6 +560,18 @@ export async function analyzeChapterClient(
     }
   };
 
+  const checkLastScene = async (after: AnalysisResult, here: Set<string>, text: string) => {
+    const scene = apartAtTheEnd(after, here, text);
+    if (!scene.length) return after;
+    try {
+      const { people } = parseAnalysisReply(await callAi(settings, lastScenePrompt(scene, after, here, text), SYSTEM_PROMPT, { maxTokens: 2048, json: LAST_SCENE_JSON })) as { people?: Seen[] };
+      return joinLastScene(after, scene, people);
+    } catch (err) {
+      console.warn('[analyze] Couldn\'t check who is where at the end:', err);
+      return after;
+    }
+  };
+
   for (const chunk of chunks) {
     const text = `=== ${chapter.title}${chunk.total > 1 ? ` (part ${chunk.index + 1} of ${chunk.total})` : ''} ===\n\n${chunk.text}`;
     const known: AnalysisResult = accumulated ?? { characters: [], summary: '' };
@@ -594,9 +607,12 @@ export async function analyzeChapterClient(
       }
     }
     const { after: merged, event, narrator } = merge(known, delta, chunk);
-    const after = await confirmDeaths(known, merged, chunk.text);
-    const statusOf = new Map(after.characters.map((c) => [c.name, c.status]));
-    event.characterSnapshots = event.characterSnapshots.map((c) => ({ ...c, status: statusOf.get(c.name) ?? c.status }));
+    const told = await confirmDeaths(known, merged, chunk.text);
+    // In a chapter read in parts, only the last one has its end.
+    const after = chunk.index === chunk.total - 1 ? await checkLastScene(told, new Set(event.characters), chunk.text) : told;
+    const now = new Map(after.characters.map((c) => [c.name, c]));
+    const moved = new Set(after.characters.filter((c, i) => c.currentLocation !== told.characters[i]?.currentLocation).map((c) => c.name));
+    event.characterSnapshots = event.characterSnapshots.map((c) => ({ ...c, status: now.get(c.name)?.status ?? c.status, ...(moved.has(c.name) && { currentLocation: now.get(c.name)!.currentLocation, stops: now.get(c.name)!.stops }) }));
     accumulated = after;
     if (onEvent) {
       const moments = await askForMoments(known, after, event, narrator, chunk.text);

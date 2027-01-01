@@ -27,3 +27,12 @@ describe('keepTalkedAbout', () => {
     expect([...talkedAbout]).toEqual(['Sam Gamgee', 'Boromir']);
   });
 });
+
+it('keeps the place of somebody who is only mentioned or sends word, unless they went away', () => {
+  const at = (recentEvents: string, currentLocation = 'Unknown') => keepTalkedAbout([{ name: 'Holden', importance: 'main', status: 'alive', currentLocation, recentEvents } as never], [{ name: 'Holden', importance: 'main', status: 'alive', currentLocation: 'Ganymede' } as never], 'Holden was on her mind.').characters[0].currentLocation;
+  expect(at('Mentioned by Soren as being on Ganymede.')).toBe('Ganymede');
+  expect(at('Contacted via terminal by Naomi while off-screen.')).toBe('Ganymede');
+  expect(at('Escapes from his cell, and is mentioned on the news.')).toBe('Unknown');
+  expect(at('Walks through a storm until he falls.')).toBe('Unknown');
+  expect(at('Mentioned by Soren.', 'Tycho Station')).toBe('Tycho Station');
+});
