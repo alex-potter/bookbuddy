@@ -6,7 +6,7 @@ Written 2026-12-30. Delete this file once the work below is done.
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is public: the website and library (`main`) and Android 0.1.9, with the accuracy round below and The Expanse read again. Publishing needs the user's OK each time. To try a release with the real library, push `main` first, open a book from the Library tab on the emulator, then publish the app. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
+**State:** everything is public: the website and library (`main`) and Android 0.1.10. Publishing needs the user's OK each time. To try a release with the real library, push `main` first, open a book from the Library tab on the emulator, then publish the app. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -28,12 +28,12 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
-**Library and first book (1-1, on `feat/character-map`, not public).** The user: "users shouldnt have to have a github account. but i want this all to be free tier for everyone including me". All three steps are built; `CLAUDE.md` ("Shared library") explains them:
-1. Nothing of the reader's is replaced without asking; "Update" keeps their place.
-2. New readers start in the library. The "Open a book" tab, the welcome box and the separate import button are gone.
-3. Sharing without an account, through a free Cloudflare Worker and a scheduled workflow. **The Worker is online** (`scripts/setup-inbox.sh` was run on 1-1; a book of 1.9 MB was sent, read back and deleted, and the rate limiter is part of the free plan). The workflow `library-inbox.yml` has never run on GitHub: it only does once it is on `main`. After publishing, share a book, start the workflow by hand (`gh workflow run library-inbox.yml`) and look at the pull request.
+**Library and first book (1-1, public: website and Android 0.1.10).** The user: "users shouldnt have to have a github account", "free tier for everyone including me", "readers we are targeting, not devs. Mostly tired parents", "ideally im really the only one doing github stuff". `CLAUDE.md` ("Shared library") explains it: nothing of the reader's is replaced without asking, new readers start in the library, and sharing and problem reports go through a free Cloudflare Worker that a workflow empties every three hours. Tried for real: a book from the live site became a pull request, a report from the Android app an issue. Both were closed.
+- After changing `server/library-inbox/worker.js`, run `scripts/setup-inbox.sh` again. It also makes a new key.
+- GitHub stops the schedule after 60 days without a commit.
+- The Cloudflare login on this computer may have to be renewed with `npx wrangler login`.
 
-Checks: `webkit/libserve.mjs <out folder>` serves a build at :8931 and the real Worker code in memory at :8932 (build with `NEXT_PUBLIC_LIBRARY_INBOX=http://127.0.0.1:8932`), and `library.js <out dir>` tries everything above in 10 seconds. `moments.js` and `events.js` fail since before this: they expect sentences of an older reading of Caliban's War. Not tried: the Android app, and a real iPhone.
+Checks: `webkit/libserve.mjs <out folder>` serves a build at :8931 and the real Worker code in memory at :8932 (build with `NEXT_PUBLIC_LIBRARY_INBOX=http://127.0.0.1:8932`), and `library.js <out dir>` tries everything above in 10 seconds. `moments.js` and `events.js` fail since before this: they expect sentences of an older reading of Caliban's War. `live-share.js` does it on the live site; close the pull request it makes. Not tried: a real iPhone.
 
 Ideas: when somebody opens a file of a book the library has, offer the library's before asking for a key.
 
