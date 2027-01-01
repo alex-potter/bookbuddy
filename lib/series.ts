@@ -1,4 +1,4 @@
-import type { BookDefinition, BookContainer, BookMeta, ParentArc, BookFilter } from '@/types';
+import type { BookDefinition, BookContainer, BookMeta, ParentArc } from '@/types';
 
 /** Build a BookContainer from parsed EPUB data. Always returns a container, even for single-book EPUBs. */
 export function buildContainer(
@@ -188,26 +188,4 @@ export function arcBookIndices(
     if (book) indices.add(book.index);
   }
   return [...indices].sort((a, b) => a - b);
-}
-
-export function getActiveParentArcs(
-  container: BookContainer,
-  filter: BookFilter,
-  fallbackParentArcs?: ParentArc[],
-): ParentArc[] {
-  if (filter.mode === 'all') {
-    return container.seriesArcs ?? fallbackParentArcs ?? [];
-  }
-  const result: ParentArc[] = [];
-  for (const b of container.books) {
-    if (b.excluded) continue;
-    if (filter.indices.includes(b.index) && b.parentArcs?.length) {
-      result.push(...b.parentArcs);
-    }
-  }
-  return result;
-}
-
-export function getStaleBooks(container: BookContainer): BookDefinition[] {
-  return container.books.filter(isBookArcStale);
 }

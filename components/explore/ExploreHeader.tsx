@@ -4,6 +4,8 @@ import { useRef, useState, useEffect } from 'react';
 
 interface ExploreHeaderProps {
   bookTitle: string;
+  /** Set for a series, where the title opens the choice of books. */
+  onChooseBooks?: () => void;
   onOpenWorkshop: () => void;
   onOpenChat: () => void;
   onOpenSettings: () => void;
@@ -17,6 +19,7 @@ interface ExploreHeaderProps {
 
 export default function ExploreHeader({
   bookTitle,
+  onChooseBooks,
   onOpenWorkshop,
   onOpenChat,
   onOpenSettings,
@@ -43,7 +46,12 @@ export default function ExploreHeader({
   return (
     <header className="bg-paper-raised border-b border-border pl-4 pr-1 py-1 flex items-center justify-between gap-2 flex-shrink-0 lg:pl-20">
       <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">
-        {bookTitle}
+        {onChooseBooks ? (
+          <button onClick={onChooseBooks} aria-label={`${bookTitle}. Choose books`} className="flex min-h-11 max-w-full items-center gap-1.5 text-left">
+            <span className="truncate">{bookTitle}</span>
+            <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 text-ink-soft"><path d="m3.5 6 4.5 4.5L12.5 6" /></svg>
+          </button>
+        ) : bookTitle}
       </h1>
 
       <div className="relative flex-shrink-0" ref={menuRef}>

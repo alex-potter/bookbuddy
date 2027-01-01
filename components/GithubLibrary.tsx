@@ -84,7 +84,7 @@ export default function GithubLibrary({ onFile }: Props) {
         {sharedError && <p role="alert" className="mb-2 text-[13px] text-danger">{sharedError}</p>}
         {!shared ? <p className="text-[13px] text-ink-soft">Loading…</p> : (
           <ul className="space-y-2">
-            {shared.map((b) => <BookRow key={b.path} title={b.title} author={b.author} note={busy?.id === b.path ? busy.note : undefined} disabled={!!busy} onClick={() => openShared(b)} />)}
+            {shared.map((b) => <BookRow key={b.path} title={b.title} author={b.books ? `${b.author} · ${b.books.length} books: ${b.books.join(', ')}` : b.author} note={busy?.id === b.path ? busy.note : undefined} disabled={!!busy} onClick={() => openShared(b)} />)}
           </ul>
         )}
       </section>

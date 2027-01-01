@@ -153,6 +153,10 @@ The model proposes merges every few chapters, and `possibleMerges` in `lib/recon
 
 `lib/series.ts` handles multi-book EPUBs with per-book chapter bounds, exclusion lists, and series-wide arc groupings. Staleness detection triggers re-grouping when bounds change.
 
+In a series, the title at the top opens `BookPicker`: look at one, some or all of the books the reader has begun (`StoredBookState.focusBooks`). `focusBooks` in `lib/focus-books.ts` leaves out who and what those books don't tell about, because everyone carries over. It is for showing only: the map, Look up and the chapter arrows take `shownSnapshots`, while anything saved, sent to a model or about one chapter takes `readSnapshots`. The bookmark never moves, "Next chapter" is only offered at it, and going to a chapter of another book brings that book into view (`followTo`, in `goTo`). Pass chapter titles through `titlesInSeries`, or there are two of "Chapter 5".
+
+The library holds a series as one file with several books, each read on from the one before; its row lists them (`books` in `library.json`).
+
 ### Context window management
 
 `lib/text-budget.ts` estimates tokens at 3.5 chars/token, sizes output budgets, and splits large chapters into overlapping chunks (up to 500 chars).

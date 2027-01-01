@@ -93,10 +93,6 @@ export interface BookContainer {
   unassignedChapters: number[];     // chapter orders not belonging to any book
 }
 
-export type BookFilter =
-  | { mode: 'all' }
-  | { mode: 'books'; indices: number[] };
-
 export interface AnalysisResult {
   characters: Character[];
   locations?: LocationInfo[];
@@ -174,6 +170,7 @@ export interface StoredBookState {
   bookMeta?: BookMeta;
   readingBookmark?: number;
   followed?: string[];        // characters the map is limited to; absent = everyone
+  focusBooks?: number[];      // books of a series to look at; absent = all (lib/focus-books.ts)
   readingPosition?: ReadingPosition;
   partway?: { index: number; moment: number }; // in the middle of the chapter after the bookmark (lib/partway.ts)
   answered?: string[];        // questions from lib/doubtful.ts the reader has settled

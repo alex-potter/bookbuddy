@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AnalysisResult, Character, PlaceSize, Snapshot } from '@/types';
 import { normalizeTitle, shortTitle } from '@/lib/normalize-title';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
@@ -107,7 +107,9 @@ export default function CharacterMap({
   }, [everyone, followed]);
   const map = useMemo(() => buildCharacterMap(allowed, aspect, group), [allowed, aspect, group]);
   const { frames, root, nodes, cast } = map;
-  const colors = useMemo(() => faceColors(allowed), [allowed]);
+  // The colors of the whole story, also when only some books of it are shown.
+  const given = useContext(FaceColors);
+  const colors = useMemo(() => (given.size ? given : faceColors(allowed)), [given, allowed]);
 
   // ── Chapter ────────────────────────────────────────────────────────────────
   // `step` is a stop within the chapter. Without one, the map shows how the chapter ends.

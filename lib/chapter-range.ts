@@ -13,8 +13,11 @@ const BACK = /^\s*(list\s+of\b|(foot)?notes\s*$|imprint\s*$|colophon|uncopyright
 
 // "Book Two: Darujhistan" with an epigraph: longer than a title page, but nothing happens in it.
 const PART = /^\s*(book|part|volume)\s+([\divxlc]+|[a-z]+)\b/i;
+// The heading of an untitled page is still in its text. In capitals, or a chapter could begin with such a word.
+const HEADED = /^\s*(INTRODUCTION|FOREWORD|PREFACE|AFTERWORD|CONTENTS|TABLE\s+OF\s+CONTENTS|ACKNOWLEDGE?MENTS?|DEDICATION|ABOUT\s+THE\s+AUTHORS?)(?![\p{L}\p{N}'’])/u;
 /** Untitled pages about the book itself, told by what they say, or notes with links back to the text. */
 const isAboutBook = (s: Section) => UNTITLED.test(s.title) && (
+  HEADED.test(s.text) ||
   (s.text.match(/\u21a9/g)?.length ?? 0) >= 2
   || (wordsIn(s) < 1500 && new Set(s.text.toLowerCase().match(/copyright|all rights reserved|isbn|public domain|e-?book|publish(?:ed|er|ing)|typeset|typefaces?|transcri(?:bed|ption)|proofread\w*|printed in|edition|cover (?:art|design)/g)).size >= 3));
 const wordsIn = (s: Section) => s.text.trim().split(/\s+/).length;
@@ -35,7 +38,7 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
     end = last;
     // An untitled prologue sits right before the first chapter, perhaps with a part page or a poem between.
     for (let i = first - 1; i >= 0 && (UNTITLED.test(sections[i].title) || isShort(sections[i])); i--) {
-      if (UNTITLED.test(sections[i].title) && wordsIn(sections[i]) >= 800) start = i;
+      if (UNTITLED.test(sections[i].title) && wordsIn(sections[i]) >= 800 && !isAboutBook(sections[i])) start = i;
     }
     for (let i = first - 1; i >= 0; i--) if (OPENING.test(sections[i].title)) start = i;
     for (let i = last + 1; i < sections.length; i++) if (CLOSING.test(sections[i].title)) end = i;

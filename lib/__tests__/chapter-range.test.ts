@@ -58,3 +58,11 @@ it('leaves out the pages between two books in one file', () => {
   const sections = [['Chapter 1', long], ['Chapter 2', long], ['About the Author', short], ['Copyright', short], ['Contents', short], ['Chapter 1', long], ['A Note from the King', long], ['Chapter 2', long]].map(([title, text]) => ({ title, text }));
   expect(detectChapterRange(sections)).toEqual({ start: 0, end: 7, skip: [2, 3, 4] });
 });
+
+it('leaves out an introduction that only says so in its text', () => {
+  const long = 'word '.repeat(1200);
+  const find = (...texts: string[]) => detectChapterRange(texts.map((text, i) => ({ title: `Section ${i + 1}`, text }))).start;
+  expect(find(`CONTENTS\nTitle Page ${long}`, `INTRODUCTION\n\nBY BRIAN HERBERT\n\n${long}`, long, long)).toBe(2);
+  // A story can begin with such a word.
+  expect(find(`Introduction to the Duke came first. ${long}`, long, long)).toBe(0);
+});

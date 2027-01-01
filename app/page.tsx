@@ -8,7 +8,7 @@ import { momentsOf, partialChapter } from '@/lib/partway';
 import { currentPlace, NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
-import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookFilter, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import { FaceColors } from '@/components/ui/Face';
 import { faceColors } from '@/lib/face-colors';
@@ -47,12 +47,14 @@ import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
 import BookStructureEditor from '@/components/BookStructureEditor';
 import { useDerivedEntities } from '@/lib/use-derived-entities';
-import { buildContainer, getActiveParentArcs, getStaleBooks, computeArcGroupingHash, getExcludedOrders, findBookForChapter } from '@/lib/series';
+import { booksBegun, focusBooks, focusOf, followTo, titlesInSeries } from '@/lib/focus-books';
+import { buildContainer, computeArcGroupingHash, getExcludedOrders, findBookForChapter } from '@/lib/series';
 import { generateParentArcs, generateSeriesArcs } from '@/lib/generate-arcs';
 import CharacterModal from '@/components/CharacterModal';
 import LocationModal from '@/components/LocationModal';
 import NarrativeArcModal from '@/components/NarrativeArcModal';
 import ExploreHeader from '@/components/explore/ExploreHeader';
+import BookPicker from '@/components/explore/BookPicker';
 import BottomNav, { type ExploreTab } from '@/components/explore/BottomNav';
 import ChapterBar, { type ChapterMoment } from '@/components/explore/ChapterBar';
 import ChapterTab from '@/components/explore/ChapterTab';
@@ -483,6 +485,9 @@ export default function Home() {
     const stored = storedRef.current;
     if (!stored || stored.lastAnalyzedIndex < 0) return;
     const place = placeAt(stored, index);
+    // Reading on into another book, or opening one of its chapters, brings that book into view.
+    const books = followTo(stored.focusBooks, stored.container, Math.max(0, place.index));
+    if (books !== stored.focusBooks) storedRef.current = { ...stored, focusBooks: books };
     setCurrentIndex(Math.max(0, place.index));
     setResult(place.result);
     setViewingSnapshotIndex(place.viewing);
@@ -512,36 +517,6 @@ export default function Home() {
     setCurrentIndex(position.chapterIndex);
     const snap = bestSnapshot(updated.snapshots, position.chapterIndex);
     if (snap) setResult(snap.result);
-  }
-
-  function handleUpdateParentArcs(parentArcs: ParentArc[]) {
-    if (!book || !storedRef.current) return;
-    const stored = storedRef.current;
-
-    if (stored.container && stored.container.books.length > 1 && bookFilter.mode === 'books' && bookFilter.indices.length === 1) {
-      // Save to the specific book's parentArcs
-      const bookIndex = bookFilter.indices[0];
-      const updatedBooks = stored.container.books.map((b) =>
-        b.index === bookIndex ? { ...b, parentArcs: parentArcs.length > 0 ? parentArcs : undefined } : b,
-      );
-      const updated = { ...stored, container: { ...stored.container, books: updatedBooks } };
-      storedRef.current = updated;
-      persistState(book.title, book.author, updated);
-    } else if (stored.container && stored.container.books.length > 1 && bookFilter.mode === 'all') {
-      // Save to series-level arcs
-      const updated = { ...stored, container: { ...stored.container, seriesArcs: parentArcs.length > 0 ? parentArcs : undefined } };
-      storedRef.current = updated;
-      persistState(book.title, book.author, updated);
-    } else {
-      // Single-book fallback: save parentArcs on the first book in the container
-      const updatedBooks = stored.container.books.map((b, i) =>
-        i === 0 ? { ...b, parentArcs: parentArcs.length > 0 ? parentArcs : undefined } : b
-      );
-      const updated = { ...stored, container: { ...stored.container, books: updatedBooks } };
-      storedRef.current = updated;
-      persistState(book.title, book.author, updated);
-    }
-    setParentArcsRev((r) => r + 1);
   }
 
   function handleSaveContainer(updatedContainer: BookContainer) {
@@ -590,6 +565,7 @@ export default function Home() {
     const updated: StoredBookState = {
       ...storedRef.current,
       container: updatedContainer,
+      focusBooks: undefined, // the books may have other numbers now
       bookMeta: updatedBookMeta,
       ...(newRange ? { chapterRange: newRange } : {}),
     };
@@ -805,7 +781,7 @@ export default function Home() {
   const [showBookStructureEditor, setShowBookStructureEditor] = useState(false);
   const [bookStructureMode, setBookStructureMode] = useState<'setup' | 'manage'>('setup');
   const [lockedBookIndices, setLockedBookIndices] = useState<Set<number> | undefined>(undefined);
-  const [bookFilter, setBookFilter] = useState<BookFilter>({ mode: 'all' });
+  const [choosingBooks, setChoosingBooks] = useState(false);
   /** Look up was opened from the map's search button. */
   const [searching, setSearching] = useState(false);
   const [searchEntity, setSearchEntity] = useState<{ type: 'character' | 'location' | 'arc'; name: string } | null>(null);
@@ -856,18 +832,15 @@ export default function Home() {
     void containerRev; // reactive trigger — containerRev increments on every container save
     const container = storedRef.current?.container;
     if (!container) return null;
-    const targetBooks = bookFilter.mode === 'all'
-      ? container.books
-      : container.books.filter((b) => bookFilter.indices.includes(b.index));
     const visible = new Set<number>();
-    for (const b of targetBooks) {
+    for (const b of container.books) {
       if (b.excluded) continue;
       for (let o = b.chapterStart; o <= b.chapterEnd; o++) {
         if (!b.excludedChapters.includes(o)) visible.add(o);
       }
     }
     return visible;
-  }, [containerRev, bookFilter]);
+  }, [containerRev]);
 
   const visibleSnapshots = useMemo(() => {
     const snaps = storedRef.current?.snapshots ?? [];
@@ -1145,7 +1118,7 @@ export default function Home() {
     setChapterRangeState(initialStored?.chapterRange ?? null);
     setBook(parsed);
     rememberOpenBook({ title: parsed.title, author: parsed.author });
-    setBookFilter({ mode: 'all' });
+    setChoosingBooks(false);
     if (initialStored && initialStored.lastAnalyzedIndex >= 0) {
       const bookmark = initialStored.readingBookmark;
       if (bookmark != null && bookmark < initialStored.lastAnalyzedIndex) {
@@ -1494,6 +1467,12 @@ export default function Home() {
   /** Chapters the reader has reached. Anything that shows or sends story content takes these, not every stored chapter. */
   const finishedSnapshots = useMemo(() => visibleSnapshots.filter((s) => s.index <= finishedIndex), [visibleSnapshots, finishedIndex]);
   const readSnapshots = useMemo(() => (partial ? [...finishedSnapshots, partial] : finishedSnapshots), [finishedSnapshots, partial]);
+  const begun = useMemo(() => booksBegun(storedRef.current?.container, readSnapshots), [readSnapshots]);
+  const focused = focusOf(storedRef.current?.focusBooks, begun);
+  const focusKey = focused?.join(',') ?? '';
+  /** What the map and Look up show, and the arrows go through: the chosen books of a series. Never for saving, or for a model. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shownSnapshots = useMemo(() => focusBooks(readSnapshots, storedRef.current?.container, focused), [readSnapshots, focusKey]);
   const colors = useMemo(() => faceColors(readSnapshots), [readSnapshots]);
   /** Half a chapter can't be corrected: saving it would replace the whole one. */
   const editResult = partial ? undefined : applyResultEdit;
@@ -1789,14 +1768,31 @@ export default function Home() {
   /** What happened in a chapter. */
   function showChapter(index: number) { goTo(index); setTab('chapter'); }
   // The chapter bar, the same on every tab.
-  const readIndices = readSnapshots.map((x) => x.index).sort((a, b) => a - b);
+  const titles = titlesInSeries(book.chapters, stored?.container);
+  const seriesBooks = (stored?.container?.books ?? []).filter((b) => !b.excluded).sort((a, b) => a.chapterStart - b.chapterStart);
+  const focusTitle = focused && (focused.length === 1 ? begun.find((b) => b.index === focused[0])!.title : `${focused.length} books of ${book.title}`);
+  function chooseBooks(chosen: number[]) {
+    setChoosingBooks(false);
+    if (!storedRef.current || !book) return;
+    const books = focusOf(chosen, begun);
+    const { focusBooks: _, ...rest } = storedRef.current;
+    storedRef.current = books ? { ...rest, focusBooks: books } : rest;
+    persistState(book.title, book.author, storedRef.current);
+    // Stay in the chapter if it is in one of them, or go to the last one read there.
+    const last = focusBooks(readSnapshots, rest.container, books).at(-1)?.index;
+    if (books && last !== undefined && !books.includes(findBookForChapter(rest.container, currentIndex)?.index ?? -1)) goTo(last);
+    setContainerRev((r) => r + 1); // stored state lives in a ref, so ask for a redraw
+  }
+  const readIndices = shownSnapshots.map((x) => x.index).sort((a, b) => a - b);
+  /** The end of the chosen books, with the bookmark further on. "Next chapter" would move that. */
+  const beforeBookmark = readSnapshots.some((x) => x.index > currentIndex);
   const earlier = readIndices.findLast((i) => i < currentIndex), later = readIndices.find((i) => i > currentIndex);
   const partwayNote = (place?: string) => (place ? `Up to ${place}` : 'You are partway through');
-  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (partial ? partwayNote(momentsOf(stored!.snapshots.find((x) => x.index === partial.index)!)[partway!.moment]?.place) : next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(book.chapters[currentChapterIndex]?.title ?? '')}”`;
+  const barNote = notStarted ? (next ? `First: ${normalizeTitle(book.chapters[next.target].title)}` : '') : later === undefined ? (beforeBookmark ? `End of ${focused?.length === 1 ? focusTitle : 'these books'}` : partial ? partwayNote(momentsOf(stored!.snapshots.find((x) => x.index === partial.index)!)[partway!.moment]?.place) : next ? 'You are here' : 'You have read it all') : `Looking back from “${shortTitle(titles[currentChapterIndex] ?? '')}”`;
   const chapterBar = (at: ChapterMoment) => (
     <ChapterBar
       {...at} {...(notStarted && { title: 'Not started yet', note: barNote, onBack: undefined, onForward: undefined })} onList={() => setShowWorkshop(true)}
-      next={next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
+      next={beforeBookmark && !notStarted ? null : next && { title: book.chapters[next.target].title, count: next.toAnalyze, needsText: next.needsText }}
       onNext={() => void readNext()} isPartway={!!partial}
       progress={busy ? rebuildProgress ?? { current: 0, total: 1 } : null} onStop={stopReading}
       waiting={waiting} stopping={stopping}
@@ -1819,7 +1815,7 @@ export default function Home() {
       {/* Modals — unchanged */}
       {showDoubts && stored && (
         <DoubtSheet
-          doubts={doubtful} chapterTitles={book.chapters.map((ch) => ch.title)} placesFor={(d) => otherPlaces(stored, d)}
+          doubts={doubtful} chapterTitles={titles} placesFor={(d) => otherPlaces(stored, d)}
           onAnswer={settleDoubt} onClose={() => setShowDoubts(false)}
           answers={knownAnswers()} onUndo={takeBack} startWithAnswers={showDoubts === 'answers'}
         />
@@ -1830,6 +1826,7 @@ export default function Home() {
           onFinish={() => finishChapter(asking)} onStop={(m) => stopAt(asking, m)} onClose={() => setAsking(null)}
         />
       )}
+      {choosingBooks && <BookPicker books={seriesBooks} begun={begun.map((b) => b.index)} chosen={focused ?? []} onDone={chooseBooks} onClose={() => setChoosingBooks(false)} />}
       {showReport && <ReportSheet book={book} onClose={() => setShowReport(false)} />}
       {showMore && <ReadMoreSheet onClose={() => setShowMore(false)} onReady={() => { setShowMore(false); setAnalyzeError(null); }} />}
       {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
@@ -1923,7 +1920,8 @@ export default function Home() {
 
       {/* ExploreHeader */}
       <ExploreHeader
-        bookTitle={book.title}
+        bookTitle={focusTitle ?? book.title}
+        onChooseBooks={begun.length > 1 ? () => setChoosingBooks(true) : undefined}
         onOpenWorkshop={() => setShowWorkshop(true)}
         onAnswers={stored?.answered?.length ? () => setShowDoubts('answers') : undefined}
         onReport={() => setShowReport(true)}
@@ -2032,7 +2030,7 @@ export default function Home() {
             )}
             {tab === 'lookup' && (
               <LookUpTab
-                snapshots={readSnapshots} chapterIndex={currentIndex} chapterTitles={book.chapters.map((ch) => ch.title)}
+                snapshots={shownSnapshots} chapterIndex={currentIndex} chapterTitles={titles}
                 onOpen={openEntity} searching={searching}
               />
             )}
@@ -2047,18 +2045,19 @@ export default function Home() {
 
       {showMap && (
         <CharacterMap
+          key={focusKey}
           characters={result.characters}
-          snapshots={readSnapshots}
+          snapshots={shownSnapshots}
           lastChapter={currentChapterIndex}
           chapterIndex={currentIndex}
-          chapterTitles={book.chapters.map((ch) => ch.title)}
+          chapterTitles={titles}
           onChapterChange={handleChapterChange}
           currentResult={result}
           onResultEdit={editResult}
           onSearch={() => { setSearching(true); setTab('lookup'); }}
           onRecap={showChapter}
           bar={({ title, stop, ...step }) => chapterBar({ title, note: [stop, barNote].filter(Boolean).join(' · '), ...step })}
-          onShare={finished ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
+          onShare={finished && !focused ? () => setSubmitBook({ title: book.title, author: book.author }) : undefined}
           bookTitle={book.title}
           checks={doubtful.length}
           onCheck={() => setShowDoubts('questions')}
@@ -2074,7 +2073,7 @@ export default function Home() {
 
       {/* On the map this is part of the map, which goes through a chapter stop by stop. */}
       {!showMap && hasStoredState && chapterBar({
-        title: normalizeTitle(book.chapters[currentIndex]?.title ?? ''), note: barNote,
+        title: normalizeTitle(titles[currentIndex] ?? ''), note: barNote,
         onBack: earlier === undefined ? undefined : () => handleChapterChange(earlier),
         onForward: later === undefined ? undefined : () => handleChapterChange(later),
       })}
@@ -2107,7 +2106,7 @@ export default function Home() {
           <CharacterModal
             character={char}
             snapshots={readSnapshots}
-            chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
+            chapterTitles={titles}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
@@ -2125,7 +2124,7 @@ export default function Home() {
           <LocationModal
             locationName={searchEntity.name}
             snapshots={readSnapshots}
-            chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
+            chapterTitles={titles}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
@@ -2142,7 +2141,7 @@ export default function Home() {
           <NarrativeArcModal
             arcName={searchEntity.name}
             snapshots={readSnapshots}
-            chapterTitles={book?.chapters.map((ch) => ch.title) ?? []}
+            chapterTitles={titles}
             currentResult={inCurrent ? result ?? undefined : undefined}
             onResultEdit={inCurrent ? editResult : undefined}
             currentChapterIndex={currentChapterIndex}
