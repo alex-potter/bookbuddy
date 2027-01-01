@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { applyFates, newlyDead } from '../confirm-deaths';
+import { applyFates, newlyDead, applyReports, reportedDead } from '../confirm-deaths';
 
 const person = (name: string, status: string, more: Partial<Character> = {}) => ({ name, aliases: [], importance: 'main', status, currentLocation: '', ...more }) as unknown as Character;
 const result = (...characters: Character[]): AnalysisResult => ({ characters, summary: '' });
@@ -37,4 +37,24 @@ it('leaves the dead alone, even if a living relative is called the same', () => 
 it('keeps the dead dead when others wonder about them, but lets them return', () => {
   const status = (now: string) => mergeDelta(result(person('Leto', 'dead')), { updatedCharacters: [person('Leto', now)] }).characters[0].status;
   expect(['uncertain', 'unknown', 'dead', 'alive'].map(status)).toEqual(['dead', 'dead', 'dead', 'alive']);
+});
+
+describe('deaths the analysis missed', () => {
+  const people = (...list: Array<[string, string?, string?]>) => ({ summary: '', characters: list.map(([name, alias, status = 'alive']) => ({ name, status, importance: 'secondary', aliases: alias ? [alias] : undefined })) }) as unknown as AnalysisResult;
+  const names = (r: AnalysisResult, text: string) => reportedDead(r, text).map((c) => c.name);
+  it('notices when the text speaks of one', () => {
+    const r = people(['Baron Vladimir Harkonnen', 'Baron'], ['Rabban'], ['Feyd-Rautha Harkonnen'], ['Stilgar']);
+    expect(names(r, '“You’ve found the body of the old Baron,” Paul said.')).toEqual(['Baron Vladimir Harkonnen']);
+    expect(names(r, 'Stilgar cleared his throat, said: “Rabban, too, is dead.”')).toEqual(['Rabban']);
+    expect(names(r, 'Stilgar killed time. Rabban is deadly.')).toEqual([]);
+    // Two are called Harkonnen.
+    expect(names(r, 'Harkonnen is dead.')).toEqual([]);
+  });
+  it('takes only a plain answer with words from the chapter', () => {
+    const r = people(['Rabban']), text = 'He said: “Rabban, too, is dead.”', answer = (fate: string, quote: string) => applyReports(r, r.characters, [{ name: 'Rabban', fate, quote }], text).characters[0].status;
+    expect(answer('dead', 'Rabban, too, is dead.')).toBe('dead');
+    expect(answer('unclear', 'Rabban, too, is dead.')).toBe('alive');
+    expect(answer('dead', 'Rabban was killed by the crowd.')).toBe('alive');
+    expect(answer('dead', 'He said')).toBe('alive');
+  });
 });

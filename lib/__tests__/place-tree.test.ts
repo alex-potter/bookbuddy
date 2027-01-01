@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { linkCharacters, nameLate, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { linkCharacters, nameLate, placeInside, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -386,4 +386,15 @@ it('forgets a clearing where somebody was seen long ago', () => {
   const aliases = (recent?: string[]) => forgetShortNames(r, 'Rand thought of Selene in the clearing.', recent).locations![1].aliases;
   expect(aliases(['43 A Plan'])).toEqual([]);
   expect(aliases(['19 Beneath the Dagger'])).toEqual(['clearing']);
+});
+
+it('never puts one planet on another, but a level in its dungeon', () => {
+  const inside = (inner: string, outer: string) => {
+    const [a, b] = [inner, outer].map((name) => ({ name, description: '', size: 'world' }) as LocationInfo);
+    placeInside(a, b, [a, b], 'a quote');
+    return a.parentLocation;
+  };
+  expect(inside('Caladan', 'Arrakis')).toBeUndefined();
+  expect(inside('dungeon floor 3', 'World Dungeon')).toBe('World Dungeon');
+  expect(inside('Io surface', 'Io')).toBe('Io');
 });

@@ -76,9 +76,13 @@ export function placesAround(place: LocationInfo, places: LocationInfo[]): Locat
 const rank = (p: LocationInfo) => (p.size ? PLACE_SIZES.indexOf(p.size) : -1);
 /** True only when both sizes are known. */
 const isSmaller = (a: LocationInfo, b: LocationInfo) => rank(a) >= 0 && rank(b) >= 0 && rank(a) > rank(b);
+/** "Io surface" is named for Io. */
+const isNamedFor = (name: string, other: string) => ` ${key(name)} `.includes(` ${key(other)} `);
+/** Two planets. A quote that names both once put Caladan on Arrakis. The levels of a dungeon do lie in something. */
+const areWorlds = (a: LocationInfo, b: LocationInfo) => a.size === 'world' && b.size === 'world' && !isLevel(a.name) && !isLevel(b.name) && !isNamedFor(a.name, b.name) && !isNamedFor(b.name, a.name);
 
 function canContain(outer: LocationInfo, inner: LocationInfo, places: LocationInfo[]): boolean {
-  return outer !== inner && !isSmaller(outer, inner) && !placesAround(outer, places).includes(inner);
+  return outer !== inner && !isSmaller(outer, inner) && !areWorlds(outer, inner) && !placesAround(outer, places).includes(inner);
 }
 
 /**

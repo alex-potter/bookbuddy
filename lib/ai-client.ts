@@ -16,7 +16,7 @@ import { askForMissing,
 } from './ai-shared';
 import { arcPrompt, peopleWithoutArc } from './missing-arcs';
 import { groundMoments, momentsPrompt, type RawMoment } from './moments';
-import { applyFates, deathPrompt, newlyDead } from './confirm-deaths';
+import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { addParents, addWhereabouts, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
@@ -543,13 +543,13 @@ export async function analyzeChapterClient(
   };
 
   const confirmDeaths = async (before: AnalysisResult, after: AnalysisResult, text: string) => {
-    const dead = newlyDead(before, after);
-    if (!dead.length) return after;
+    const dead = newlyDead(before, after), reported = reportedDead(after, text), asked = [...dead, ...reported];
+    if (!asked.length) return after;
     try {
-      const { fates } = parseAnalysisReply(await callAi(settings, deathPrompt(dead, text), SYSTEM_PROMPT, { maxTokens: 2048, json: FATES_JSON })) as { fates?: Array<{ name?: string; fate?: string; quote?: string }> };
-      return applyFates(after, dead, fates, before, text);
+      const { fates } = parseAnalysisReply(await callAi(settings, deathPrompt(asked, text, reported.length > 0), SYSTEM_PROMPT, { maxTokens: 2048, json: FATES_JSON })) as { fates?: Array<{ name?: string; fate?: string; quote?: string }> };
+      return applyReports(applyFates(after, dead, fates, before, text), reported, fates, text);
     } catch (err) {
-      console.warn(`[analyze] Couldn't check whether ${dead.map((c) => c.name).join(', ')} died:`, err);
+      console.warn(`[analyze] Couldn't check whether ${asked.map((c) => c.name).join(', ')} died:`, err);
       return after;
     }
   };

@@ -71,7 +71,7 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 - `lib/talked-about.ts` finds people named only inside dialogue. They keep their last known place and don't count as being in the chapter.
 - `lib/missing-arcs.ts` notices a cast that belongs to no active arc, and asks for storylines with a small request that doesn't include the chapter.
 
-- `lib/confirm-deaths.ts` takes a second look when someone the reader knows is newly dead, with a small request about nothing else. A blow in the last words of a chapter is a cliffhanger, whatever the model says: they are "uncertain" until a later chapter tells.
+- `lib/confirm-deaths.ts` takes a second look when someone the reader knows is newly dead, with a small request about nothing else. A blow in the last words of a chapter is a cliffhanger, whatever the model says: they are "uncertain" until a later chapter tells. It works the other way too: `reportedDead` finds people still listed as living although the chapter speaks of their death ("the body of the old Baron"), in about one chapter of ten, and the same request tells a death from a threat, a rumor or a vision.
 
 - `lib/narrator.ts` recognizes a story told by "I" and makes sure the narrator is listed. The model marks who it is in each chapter, because names are hardly ever in the text and some books change narrators. The mark isn't stored.
 
