@@ -22,4 +22,7 @@ it('joins who is there in person, and leaves those on a radio or alone somewhere
   expect(at('in person', 'cockpit')[0]).toBe('Io surface');
   expect(at('in person', 'a place nobody listed')[0]).toBe('Io surface');
   expect(joinLastScene(left, scene, undefined)).toBe(left);
+  // Everybody somewhere else than they were listed.
+  const moved = joinLastScene(left, scene, ['Amos', 'Prax', 'Bobbie'].map((name) => ({ name, how: 'in person', place: 'cockpit' })));
+  expect(moved).toBe(left);
 });

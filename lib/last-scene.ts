@@ -63,8 +63,9 @@ export function joinLastScene(after: AnalysisResult, scene: Character[], answers
   });
   const moved = new Map(inPerson.flatMap(({ c, at }) => {
     const now = around(c.currentLocation, places);
-    // "In the house" says less than "in its garden", and a place nobody else is in may be a slip.
-    const isNews = isRealPlace(c.currentLocation) && !now.includes(at), hasCompany = inPerson.some((o) => o.c !== c && o.at === at);
+    // "In the house" says less than "in its garden". And they join somebody who was there all along: an answer
+    // that moves the whole group somewhere else is one guess against another.
+    const isNews = isRealPlace(c.currentLocation) && !now.includes(at), hasCompany = inPerson.some((o) => o.c !== c && o.at === at && around(o.c.currentLocation, places).includes(at));
     return isNews && hasCompany ? [[c.name, at.name] as const] : [];
   }));
   if (!moved.size) return after;
