@@ -197,11 +197,13 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   const mentions = mentionsIn(text);
   // A scene can spend pages in a city's streets without naming the city again, but
   // for a whole region the quote alone proves little: it is often just about the region.
-  const isSupported = (name: string, parent: string, size?: PlaceSize) => {
+  // So it is for a town, if the quote doesn't name what it is in: Fal Dara was once in the Blight.
+  const isSupported = (name: string, parent: string, size?: PlaceSize, quote = '') => {
     // "You are on the ninth floor" is about "dungeon floor 9".
     if (isLevel(parent) && namesLevel(text, parent)) return true;
     const at = mentions(parent);
     if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
+    if (size === 'settlement' && mentions(name).length && !mentionsIn(quote)(parent).length) return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
     return at.length > 0 || size === 'room' || (size === 'site' && isListed(parent));
   };
   /** "Side hallway" is what the model calls it. The text may only say "this hall" and "to the side". */
@@ -222,7 +224,7 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
     ...(size && PLACE_SIZES.includes(size) ? { size } : {}),
     ...(moves && size !== 'room' ? { moves } : {}), // a cabin goes where its ship goes
     ...(parentLocation?.trim() && key(parentLocation) !== key(place.name) && isProven(parentLocation, parentQuote, size)
-      && isSupported(place.name, parentLocation, size)
+      && isSupported(place.name, parentLocation, size, parentQuote)
       ? { parentLocation: parentLocation.trim(), parentQuote }
       : {}),
   }));

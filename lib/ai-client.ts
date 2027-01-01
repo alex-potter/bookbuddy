@@ -14,7 +14,7 @@ import { askForMissing,
   extractObjectsFromArray,
   sanitizeEntityNames,
 } from './ai-shared';
-import { arcPrompt, peopleWithoutArc } from './missing-arcs';
+import { arcPrompt, openArcs, peopleWithoutArc } from './missing-arcs';
 import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
@@ -529,7 +529,7 @@ export async function analyzeChapterClient(
       selectContextForText('character', known.characters, chunkText, entityBudget),
     );
     const { fullBlock: arcBlock } = formatArcContext(
-      selectContextForText('arc', known.arcs ?? [], chunkText, entityBudget),
+      selectContextForText('arc', openArcs(known.arcs ?? []), chunkText, entityBudget),
     );
     const placeBlock = [formatPlaces(known, chunkText, entityBudget - arcBlock.length, recent), levelNote(known, chunkText)].filter(Boolean).join('\n');
     return buildUpdatePromptTiered(bookTitle, bookAuthor, chapter.title, fullBlock, sketchBlock, arcBlock, placeBlock, text);

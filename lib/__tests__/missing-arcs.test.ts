@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
-import { peopleWithoutArc } from '../missing-arcs';
+import { openArcs, peopleWithoutArc } from '../missing-arcs';
 
 const person = (name: string, importance: Character['importance'] = 'main', aliases: string[] = []) => ({ name, importance, aliases }) as unknown as Character;
 const arc = (status: 'active' | 'resolved', ...characters: string[]) => ({ name: characters.join(), status, characters, summary: '' });
@@ -18,4 +18,9 @@ describe('peopleWithoutArc', () => {
     expect(names('Kruppe', 'Innkeeper')).toEqual([]);
     expect(peopleWithoutArc({ ...result, arcs: [arc('active', 'crokus')] }, new Set(['Crokus Younghand', 'Kruppe']))).toEqual([]);
   });
+});
+
+it('forgets storylines that ended long ago, and no others', () => {
+  const arcs = [arc('resolved', 'old'), arc('active', 'open'), ...['a', 'b', 'c', 'd', 'e'].map((n) => arc('resolved', n))];
+  expect(openArcs(arcs).map((a) => a.name)).toEqual(['open', 'a', 'b', 'c', 'd', 'e']);
 });

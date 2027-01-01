@@ -2,6 +2,18 @@
 
 import type { AnalysisResult, Character, NarrativeArc } from '@/types';
 
+/** An ended storyline may turn out not to be over, but not one that ended long ago. */
+const LATEST = 5;
+
+/**
+ * The storylines a chapter can go on with. Shown all those of a series, a model filed the fifth book under
+ * the first one's, which ended four books ago.
+ */
+export function openArcs(arcs: NarrativeArc[]): NarrativeArc[] {
+  const ended = new Set(arcs.filter((a) => a.status === 'resolved').slice(0, -LATEST));
+  return arcs.filter((a) => !ended.has(a));
+}
+
 /** People who matter in this chapter, if hardly any of them are in an active arc. Otherwise nobody. */
 export function peopleWithoutArc(result: AnalysisResult, present: Set<string>): Character[] {
   const people = result.characters.filter((c) => present.has(c.name) && c.importance !== 'minor');
