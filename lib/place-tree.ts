@@ -407,6 +407,31 @@ export function roomsIndoors(places: LocationInfo[]): LocationInfo[] {
 const LEADS_THERE = / (roads?|highway|route|path|railway|train|carriage|coach|ship|shuttle|express|border|orbit|outskirts)$/;
 const HOME = /^(?:the )?(.+['’]s (?:house|home|apartment|flat|cottage|mansion|villa|farm|hut|cabin|ship|shop|palace))\s+(\S.*)$/i;
 
+const OUTER = /^(.*\p{L}.*?)[’']?s? (?:exterior|outside|fa[cç]ade|front (?:steps|door|gate)|doorstep|(?:landing |front |main )?entrance)$/iu;
+/**
+ * The outside of a building isn't what its rooms are in. Whoever arrives first sees "Hogwarts castle exterior",
+ * and then the Great Hall was in that. The building gets an entry of its own, around both.
+ */
+export function buildingsNotOutsides(places: LocationInfo[], known: LocationInfo[]): LocationInfo[] {
+  const all = [...places, ...known], added = new Map<string, LocationInfo>();
+  const inside = (name: string | undefined): string | undefined => {
+    const building = name && OUTER.exec(name.trim())?.[1]?.replace(/^the /i, '').trim();
+    return building && (nameParts(building).length || / /.test(building)) ? building : undefined;
+  };
+  const result = places.map((p) => {
+    const building = p.size === 'room' || ROOM_WORD.test(p.name) ? inside(p.parentLocation) : undefined;
+    if (!building || key(p.name) === key(building)) return p;
+    const outer = findPlace(all, p.parentLocation), entry = findPlace(all, building);
+    if (!entry) {
+      const around = outer?.parentLocation;
+      added.set(key(building), { name: building, description: '', size: 'site', ...(around && { parentLocation: around, ...(outer?.parentQuote && { parentQuote: outer.parentQuote }) }) });
+    }
+    if (outer && !outer.placedByReader) added.set(key(outer.name), { ...outer, parentLocation: entry?.name ?? building, parentQuote: p.parentQuote });
+    return { ...p, parentLocation: entry?.name ?? building };
+  });
+  return added.size ? [...result.filter((p) => !added.has(key(p.name))), ...added.values()] : result;
+}
+
 /**
  * Some names say where a place is: "Avasarala's house kitchen", or "Somnambulist galley" and "Ganymede
  * hospital" when that ship or moon is known. "London Bridge" has a name of its own, and a "Caemlyn road"

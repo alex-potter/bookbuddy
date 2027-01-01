@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character, LocationInfo } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { linkCharacters, nameLate, placeInside, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
+import { buildingsNotOutsides, linkCharacters, nameLate, placeInside, setSail, forgetShortNames, placeByName, isSamePlace, nameInside, placeAliases, renameRooms, addParents, addWhereabouts, checkPlaces, dropTitles, formatPlaces, nameRooms, placesAround, relinkPlaces, roomsIndoors } from '../place-tree';
 
 const place = (name: string, size?: LocationInfo['size'], parentLocation?: string, extra: Partial<LocationInfo> = {}): LocationInfo =>
   ({ name, description: '', ...(size && { size }), ...(parentLocation && { parentLocation }), ...extra });
@@ -415,4 +415,12 @@ it('offers a place for its own words, not for the planet in its name', () => {
   const names = (text: string) => formatPlaces(known, text, 9999).split('\n').map((l) => l.replace(/^- ([^,(]+).*$/, '$1').trim());
   expect(names('She woke up in a hospital on Ganymede, with no specific memory.')).toEqual(['Ganymede']);
   expect(names('They ran down the corridors of Ganymede Station.')).toEqual(['Ganymede', 'Ganymede station corridors']);
+});
+
+it('puts rooms in the building, not in its outside', () => {
+  const outside = { name: 'Hogwarts castle exterior', description: '', parentLocation: 'Scotland' };
+  const tree = (places: LocationInfo[], known: LocationInfo[] = []) => buildingsNotOutsides(places, known).map((p) => `${p.name} < ${p.parentLocation ?? '-'}`);
+  expect(tree([{ name: 'Great Hall', description: '', size: 'room', parentLocation: 'Hogwarts castle exterior' }], [outside])).toEqual(['Great Hall < Hogwarts castle', 'Hogwarts castle < Scotland', 'Hogwarts castle exterior < Hogwarts castle']);
+  // The yard is outside, and an entrance hall is a room.
+  expect(tree([{ name: 'flower bed', description: '', size: 'site', parentLocation: 'Hogwarts castle exterior' }, { name: 'coat rack', description: '', size: 'room', parentLocation: 'entrance hall' }])).toEqual(['flower bed < Hogwarts castle exterior', 'coat rack < entrance hall']);
 });

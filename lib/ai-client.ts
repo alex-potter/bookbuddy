@@ -21,7 +21,7 @@ import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { spellPlaces } from './spelling';
 import { apartAtTheEnd, joinLastScene, lastScenePrompt, type Seen } from './last-scene';
-import { addParents, addWhereabouts, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
+import { addParents, addWhereabouts, buildingsNotOutsides, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
 import { isFirstPerson, NARRATOR, nameNarrator, narratorOf } from './narrator';
 import { dropRemarks, separateListed, separateUnproven, useCommonNames } from './unproven-names';
@@ -439,7 +439,7 @@ function groundInText(reply: ChapterDelta, title: string, text: string, before: 
   const known = before.locations ?? [];
   const delta = spellPlaces(reply, known, text);
   const { places: listed, around } = dropTitles(checkPlaces(fixCapitals(validateLocationsAgainstText(sanitizeEntityNames(delta.updatedLocations), text).validated, known, text), text), title);
-  const { places, renamed } = nameRooms(roomsIndoors(placeByName(onThisLevel(listed, before, text), known)));
+  const { places, renamed } = nameRooms(roomsIndoors(placeByName(onThisLevel(buildingsNotOutsides(listed, known), before, text), known)));
   const listedPeople = dropRemarks(sanitizeEntityNames(delta.updatedCharacters), before.characters, text);
   const teller = isFirstPerson(text) ? narratorOf(listedPeople, text) : undefined;
   const named = separateListed(validateCharactersAgainstText(listedPeople.filter((c) => c !== teller), text).validated);
