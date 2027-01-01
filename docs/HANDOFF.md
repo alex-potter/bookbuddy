@@ -2,7 +2,7 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 21:50 Pacific)
+## START HERE (2027-01-01, night)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
@@ -27,6 +27,14 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 - Copyright pages between the books of one file aren't chapters.
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
+
+**Accuracy round (1-1, on the branch, not public).** The user: "keep iterating on accuracy as long as you can without my input", "these apply to parsing any book". Publishing still needs the OK.
+- **Answer key:** `cal-key.py <state> -v` scores who is where at the end of each chapter of Caliban's War, whatever places are called, made from the text. The published copy, corrected by hand, has 79%; a new reading 81%; with the rules below replayed 86%. Use it, not the old copy, as the truth. `moves.py <state> <book> <from> <to>` prints paths beside the sentences where people move.
+- **New rules:** `lib/last-scene.ts` (a question about the last scene when somebody is listed apart, in 1 of 8 chapters), `keepTalkedAbout` (the last known place instead of "Unknown" for people who don't act in the chapter), `reportedDead`, `setSail` with the chapter's text (a ship that "took off"), `relevantPlaces` (a place is offered for its own words), `isFirstPerson` for the present tense, chapters called "ONE", and `RefusedError` (Google's filter refuses chapter 7 of Caliban's War every time; for the library it is added by hand, from `cal18-read1.json` index 72).
+- **Tried and dropped:** taking a scene out of a known place the chapter doesn't name (mostly right places: Rocinante, Privet Drive); a rule for voices on a radio (most are in the room by the end); asking who is where in every chapter (171 instead of about 172 of 196, for one more request each); counting people as present only by a name of their own (no change).
+- **Storage and retrieval, a graph?** Looked into for the user. The snapshots already are one: people, places inside places, relationships, chapter by chapter, and `relevantPlaces` walks it. What the AI needs was nearly always offered (137 of 138); the trouble was too much else. So better filtering helps (57 to 64 of 72 in a live test on 20 chapters) and a graph database or embeddings wouldn't. The `entity-graph` store in IndexedDB is written after every chapter and never read (`retrieveContext` has no caller): remove it, with the user's OK.
+- **Never tuned on:** Dark Matter (`dark1`, `dark2`), until the two fixes it led to (present tense, "ONE"). Take another unknown book next, such as Salammbô from `eval/chapters/cache`. Sanderson's folder is empty.
+- **Running:** `cal19.sh` reads Caliban's War with all of it, and waits for midnight when the free requests are used up. Then: `cal-key.py cal19-state.json -v`, correct by hand, `publish1.mts`, `joinbooks.py` for The Expanse. Leviathan Wakes has no key yet, and deserves the same.
 
 **Series (12-31, evening, public in 0.1.8):**
 - The title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it).
