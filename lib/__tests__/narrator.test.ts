@@ -41,3 +41,9 @@ it('works out who the narrator is when the reply does not say', () => {
   const inn = 'I sat down. The man they called Black Dog was there. Black Dog again! Then Black Dog left, and I stood up.';
   expect(narratorOf([person('Black Dog')], inn)).toBeUndefined();
 });
+
+it('hears a narrator who tells in the present, but not somebody’s thoughts', () => {
+  const filler = 'The light is low and the corridor is long. ';
+  expect(isFirstPerson(`I open my eyes. ${filler}I sit up and look around. I reach for the wall. ${filler}“I want to go,” she says. I nod. I follow her out.`)).toBe(true);
+  expect(isFirstPerson(`Paul sat still. I must not fear, he thought. ${filler.repeat(20)}I know this place. I see it now. ${filler.repeat(20)}He rose and left.`)).toBe(false);
+});

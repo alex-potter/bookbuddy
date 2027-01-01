@@ -78,7 +78,7 @@ Models skip people and misplace them, and code can often tell. All of this runs 
 - `lib/last-scene.ts` notices when somebody who speaks or acts in the last scene is listed apart from the others in it, and asks where each of them is when the chapter ends. Most really are elsewhere, on a radio or in the next room, so a rule can't tell. Someone is moved only to a listed place where another person of the scene is, in person. It asks in about one chapter of eight.
 - `keepTalkedAbout` also keeps the last known place of people whom the narrator names but who aren't there: the model then writes "Unknown" and "Mentioned by Soren", or that they sent a message.
 
-- `lib/narrator.ts` recognizes a story told by "I" and makes sure the narrator is listed. The model marks who it is in each chapter, because names are hardly ever in the text and some books change narrators. The mark isn't stored.
+- `lib/narrator.ts` recognizes a story told by "I" and makes sure the narrator is listed. The model marks who it is in each chapter, because names are hardly ever in the text and some books change narrators. The mark isn't stored. `isFirstPerson` knows narrators who tell in the past and in the present ("I open my eyes"): without that, they were left out of their own chapters.
 
 ### Questions for the reader
 

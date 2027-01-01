@@ -66,3 +66,10 @@ it('leaves out an introduction that only says so in its text', () => {
   // A story can begin with such a word.
   expect(find(`Introduction to the Duke came first. ${long}`, long, long)).toBe(0);
 });
+
+it('knows chapters called ONE, TWO and Twenty-One', () => {
+  const long = 'word '.repeat(1200), blurb = 'Are you happy with your life? '.repeat(30);
+  const find = (titles: string[]) => { const { start, end } = detectChapterRange(titles.map((title, i) => ({ title, text: i ? long : blurb }))); return titles.slice(start, end + 1); };
+  expect(find(['Section 1', 'ONE', 'TWO', 'THREE', 'Acknowledgments'])).toEqual(['ONE', 'TWO', 'THREE']);
+  expect(find(['Praise', 'Twenty', 'Twenty-One', 'Twenty-Two'])).toEqual(['Twenty', 'Twenty-One', 'Twenty-Two']);
+});

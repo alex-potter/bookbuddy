@@ -4,7 +4,11 @@ interface Section { title: string; text: string }
 
 // A title page or part heading, not worth a request to the AI.
 const SHORT = 500;
+const COUNT = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?)';
+/** A chapter called "ONE". "One Evening" is a title. */
+const SPELLED = new RegExp(`^\\s*${COUNT}\\s*[.:]?\\s*$`, 'i');
 const NUMBERED = /^\s*((chapter|ch\.)\s*[\divxlc]+\b|chapter\s+[a-z]+|\d{1,3}\s*([.:)—–-]|$)|\d{1,3}\s+(?=\D))/i;
+const isNumbered = (title: string) => NUMBERED.test(title) || SPELLED.test(title);
 const UNTITLED = /^section\s+\d+$/i;
 const OPENING = /^\s*(prologue|prelude)\b/i;
 const CLOSING = /^\s*(epilogue|coda|postlude)\b/i;
@@ -26,7 +30,7 @@ const isShort = (s: Section) => s.text.trim().length < SHORT || (PART.test(s.tit
 
 /** First and last story section, and the ones between them to skip. All count from 0. */
 export function detectChapterRange(sections: Section[]): { start: number; end: number; skip: number[] } {
-  const numbered = sections.flatMap((s, i) => (NUMBERED.test(s.title) && !isShort(s) ? [i] : []));
+  const numbered = sections.flatMap((s, i) => (isNumbered(s.title) && !isShort(s) ? [i] : []));
   const length = (from: number, to: number) => sections.slice(from, to + 1).reduce((n, s) => n + s.text.length, 0);
   let start = 0;
   let end = sections.length - 1;
@@ -57,6 +61,6 @@ export function detectChapterRange(sections: Section[]): { start: number; end: n
   const skip: number[] = [];
   // Between two books of one file: the copyright page, the author, and what else there is to buy.
   const isMatter = (s: Section) => !UNTITLED.test(s.title) && (FRONT.test(s.title) || BACK.test(s.title)) && wordsIn(s) < 400;
-  for (let i = start + 1; i < end; i++) if ((isShort(sections[i]) || wordsIn(sections[i]) < epigraph || isMatter(sections[i])) && !NUMBERED.test(sections[i].title) && !OPENING.test(sections[i].title) && !CLOSING.test(sections[i].title)) skip.push(i);
+  for (let i = start + 1; i < end; i++) if ((isShort(sections[i]) || wordsIn(sections[i]) < epigraph || isMatter(sections[i])) && !isNumbered(sections[i].title) && !OPENING.test(sections[i].title) && !CLOSING.test(sections[i].title)) skip.push(i);
   return { start, end, skip };
 }

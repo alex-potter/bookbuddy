@@ -11,18 +11,24 @@ import { countCapitalized, nameParts } from './names';
 /** A narrator tells in the past: "I walked", "I was". Characters who think in someone else's story do it in the present: "I must not fear". */
 const TELLS = /\bI (?:\p{Ll}{2,}ed|was|wasn['’]t|had|hadn['’]t|did|didn['’]t|could|couldn['’]t|said|told|shook|sat|stood|ran|went|came|took|gave|held|drew|put|felt|saw|heard|found|woke|slept|got|knew|thought|made|left|began|spoke|kept|let|caught|fell|threw|rose|led|met|brought|spent|read)(?![\p{L}])/gu;
 
+/** Or in the present, as many newer books do: "I open my eyes". Without "I think" and "I know", which are thoughts in any book. */
+const TELLS_NOW = /\bI (?:(?:just|slowly|quickly|then|finally|still|almost|suddenly|carefully) )?(?:open|close|shut|walk|run|turn|look|glance|stare|watch|see|hear|smell|say|ask|tell|answer|reply|whisper|shout|step|climb|reach|grab|take|pull|push|lift|drop|hold|sit|stand|lean|lie|kneel|nod|shake|shrug|smile|laugh|sigh|swallow|breathe|follow|head|move|cross|enter|leave|stop|start|begin|wake|get|put|set|pick|point|press|slide|slip|wait|listen|notice|check|touch|kiss|eat|drink|drive|stumble|crawl|race|rush|arrive|find|manage|try|feel)\b/g;
+
 /** The text without what people say. A quotation that isn't closed goes on to the end of its paragraph. British books use ‘single’ marks. */
 const withoutSpeech = (text: string) => text.split(/\n\s*\n/).map((p) => p.replace(/[“"][^”"]*(?:[”"]|$)/g, ' ').replace(/(^|[\s—–(])‘(?:[^’]|’(?=\p{L}))*(?:’|$)/gu, '$1')).join('\n');
 
 /** How often in 1000 words. In 12 series, chapters told by "I" had 8 to 70 and nearly all others less than 4. */
 const LEAST = 7;
+/** The same for the present: 14 to 20 in a book told that way, and at most 3 in 2900 chapters of others. */
+const LEAST_NOW = 6;
 
 /** Whether the text is told in the first person: the narrator acts, outside of what people say. */
 export function isFirstPerson(text: string): boolean {
   const told = withoutSpeech(text);
   const words = told.split(/\s+/).length;
   const tells = told.match(TELLS)?.length ?? 0;
-  return tells >= 4 && (tells * 1000) / words >= LEAST;
+  const now = told.match(TELLS_NOW)?.length ?? 0;
+  return (tells >= 4 && (tells * 1000) / words >= LEAST) || (now >= 4 && (now * 1000) / words >= LEAST_NOW);
 }
 
 export const NARRATOR = 'Narrator';
