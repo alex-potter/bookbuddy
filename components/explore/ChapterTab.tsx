@@ -25,10 +25,12 @@ export default function ChapterTab({ snapshots, chapterIndex, chapterTitles, onO
   const focus = useMemo(() => chapterFocus(snapshots, chapterIndex), [snapshots, chapterIndex]);
   if (!focus) return <p className="p-8 text-center text-ink-soft">When you have read a chapter, what happened in it is here.</p>;
   const { summary, people, places, arcs } = focus;
+  const isRefused = snapshots.find((s) => s.index === focus.index)?.refused;
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-2 px-1 text-lg font-semibold leading-snug text-ink">{normalizeTitle(chapterTitles[focus.index] ?? '')}</h1>
       {isPartway && <p className="mb-3 px-1 text-[15px] leading-relaxed text-ink-soft">{summary.length ? 'You are partway through. This is what you remember so far.' : 'You are partway through. What happened appears here when you finish the chapter.'}</p>}
+      {isRefused && <p className="mb-7 px-1 text-[15px] leading-relaxed text-ink-soft">Google’s safety filter wouldn’t read this chapter, so nothing is known about it. Everyone is shown where they were before. You can try again under Chapters: tap the chapter, then “Analyze again”.</p>}
       {summary.map((s) => <p key={s} className="mb-3 px-1 text-[15px] leading-relaxed text-ink">{s}</p>)}
       {places.here.length > 0 && (
         <ul aria-label="Places in this chapter" className="mb-7 mt-4 flex flex-wrap gap-2">

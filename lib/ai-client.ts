@@ -33,7 +33,7 @@ import {
   chooseOllamaContext, computeTextBudget, resolveMaxOutputTokens, splitChapterText, type OllamaShowResponse,
 } from './text-budget';
 import {
-  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, ProviderUnavailableError, DailyLimitError, OutOfCreditError,
+  cloudTimeoutMs, DEFAULT_GEMINI_MODEL, geminiChat, ollamaChat, ollamaRoot, openAICompatibleChat, ProviderUnavailableError, DailyLimitError, OutOfCreditError, RefusedError,
   resolveGeminiModel, withRetry, type ChatTurn, type JsonFormat, type LLMReply, type LLMRequest, type PostJson,
 } from './llm-requests';
 
@@ -238,10 +238,11 @@ let latestModel: string | undefined;
 /** The model that really answered last, which may be the backup. */
 export const modelInUse = (): string => latestModel ?? loadAiSettings().model;
 
-/** When a model's free requests for today are used up, go on with the next one. */
+/** When a model's free requests for today are used up, or its filter refuses a text, go on with the next one. */
 async function geminiWithBackup(req: LLMRequest, settings: AiSettings): Promise<LLMReply> {
   const chosen = resolveGeminiModel(settings.model);
   const models = modelsToTry(chosen);
+  let refusal: RefusedError | undefined;
   for (const [i, model] of models.entries()) {
     try {
       const reply = await geminiChat({ ...req, model }, settings.geminiKey, postJson());
@@ -252,6 +253,10 @@ async function geminiWithBackup(req: LLMRequest, settings: AiSettings): Promise<
       return reply;
     } catch (err) {
       if (err instanceof OutOfCreditError) markCreditGone();
+      // Each model has a filter of its own. If all refuse, that is the answer: the text isn't changed to get past them.
+      if (err instanceof RefusedError) refusal = err;
+      if (refusal && i === models.length - 1) throw refusal;
+      if (err instanceof RefusedError) { console.warn(`[llm] ${model} refused this text, asking ${models[i + 1]}`); continue; }
       if (!(err instanceof DailyLimitError)) throw err;
       markUsedUp(model);
       if (i === models.length - 1) throw err;

@@ -42,6 +42,8 @@ export class ProviderUnavailableError extends Error {}
 export class DailyLimitError extends ProviderUnavailableError {}
 /** The reader's prepaid credit is used up, which stops their key until they add more. */
 export class OutOfCreditError extends ProviderUnavailableError {}
+/** The provider's own filter won't read this text, and asking again gives the same answer. */
+export class RefusedError extends Error {}
 
 /** Told how long a retry is waiting, and 0 when it goes ahead, so the screen doesn't look frozen. */
 let onWait: ((ms: number) => void) | undefined;
@@ -176,11 +178,14 @@ export async function geminiChat(req: LLMRequest, apiKey: string, post: PostJson
   if (!res.ok) throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
 
   const data = await res.json() as {
+    promptFeedback?: { blockReason?: string };
     candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; finishReason?: string }>;
     usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
   };
   const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+  const refused = data.promptFeedback?.blockReason ?? (/^(SAFETY|PROHIBITED_CONTENT|BLOCKLIST|RECITATION|SPII)$/.test(candidate?.finishReason ?? '') ? candidate!.finishReason : undefined);
+  if (!text && refused) throw new RefusedError(`Google’s safety filter won’t read this text (${refused}).`);
   if (!text) throw new Error(`No text in Gemini response${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
   const used = data.usageMetadata;
   const tokens = used && { input: used.promptTokenCount ?? 0, output: (used.candidatesTokenCount ?? 0) + (used.thoughtsTokenCount ?? 0) };

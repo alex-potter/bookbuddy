@@ -121,6 +121,7 @@ export interface ReadingPosition {
 }
 
 export interface Snapshot {
+  refused?: true;             // the AI's filter wouldn't read this chapter, so nothing is known about it
   index: number;         // chapter index (0-based)
   result: AnalysisResult;
   events?: ChapterEvent[];

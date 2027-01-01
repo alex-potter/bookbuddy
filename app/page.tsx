@@ -129,9 +129,9 @@ function bestSnapshot(snapshots: Snapshot[], targetIndex: number): Snapshot | nu
 }
 
 /** Add/replace a snapshot for this index */
-function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisResult, model?: string, appVersion?: string, events?: ChapterEvent[]): Snapshot[] {
+function upsertSnapshot(snapshots: Snapshot[], index: number, result: AnalysisResult, model?: string, appVersion?: string, events?: ChapterEvent[], refused?: true): Snapshot[] {
   const without = snapshots.filter((s) => s.index !== index);
-  return shareUnchanged([...without, { index, result, analyzedAt: today(), ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}) }]);
+  return shareUnchanged([...without, { index, result, analyzedAt: today(), ...(model ? { model } : {}), ...(appVersion ? { appVersion } : {}), ...(events?.length ? { events } : {}), ...(refused && { refused }) }]);
 }
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -149,10 +149,18 @@ async function analyzeChapter(
   previousResult: AnalysisResult | null,
   chapterOrder: number,
   chapters: Array<{ title: string }>,
-): Promise<{ result: AnalysisResult; model: string; events?: ChapterEvent[] }> {
+): Promise<{ result: AnalysisResult; model?: string; events?: ChapterEvent[]; refused?: true }> {
   const { analyzeChapterClient, modelInUse, RECENT } = await import('@/lib/ai-client');
+  const { RefusedError } = await import('@/lib/llm-requests');
   const events: ChapterEvent[] = [];
-  const result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev), chapters.slice(Math.max(0, chapterOrder - RECENT), chapterOrder).map((c) => c.title));
+  let result: AnalysisResult;
+  try {
+    result = await analyzeChapterClient(bookTitle, bookAuthor, chapter, previousResult, (ev) => events.push(ev), chapters.slice(Math.max(0, chapterOrder - RECENT), chapterOrder).map((c) => c.title));
+  } catch (err) {
+    // One chapter that the AI won't read mustn't be the end of the book. Everyone stays where they were.
+    if (!(err instanceof RefusedError)) throw err;
+    return { result: { ...(previousResult ?? { characters: [] }), summary: '' }, refused: true };
+  }
   const model = modelInUse() || 'unknown';
 
   // Update the entity graph so future chapters see who was last mentioned when
@@ -997,11 +1005,11 @@ export default function Home() {
             continue;
           }
 
-          const { result: chResult, model: chModel, events: chEvents } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i, chapters);
+          const { result: chResult, model: chModel, events: chEvents, refused: chRefused } = await analyzeChapter(title, author, { title: ch.title, text: ch.text }, accumulated, i, chapters);
           accumulated = chResult;
           recentText += `\n=== ${ch.title} ===\n${ch.text}`;
           if (recentText.length > MAX_RECENT_TEXT) recentText = recentText.slice(-MAX_RECENT_TEXT);
-          snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
+          snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents, chRefused);
           latestStored = { ...latestStored, lastAnalyzedIndex: i, result: accumulated, snapshots };
           persistState(title, author, latestStored);
 
@@ -1020,7 +1028,7 @@ export default function Home() {
               : j));
             try {
               accumulated = await reconcileResult(title, author, accumulated, recentText);
-              snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents);
+              snapshots = upsertSnapshot(snapshots, i, accumulated, chModel, APP_VERSION, chEvents, chRefused);
               latestStored = { ...latestStored, result: accumulated, snapshots };
               persistState(title, author, latestStored);
               if (bookRef.current?.title === title && bookRef.current?.author === author) {
@@ -1358,9 +1366,10 @@ export default function Home() {
         const i = toAnalyze[step];
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total, chapterTitle: ch.title, chapterIndex: i });
-        const { result: chapterResult, model: chapterModel, events: chapterEvents } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
+        const { result: chapterResult, model: chapterModel, events: chapterEvents, refused } = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
         accumulated = chapterResult;
-        snapshots = upsertSnapshot(snapshots, i, accumulated, chapterModel, APP_VERSION, chapterEvents);
+        snapshots = upsertSnapshot(snapshots, i, accumulated, chapterModel, APP_VERSION, chapterEvents, refused);
+        if (refused) setAnalyzeError(`Google’s safety filter won’t read “${normalizeTitle(ch.title)}”, so nothing is known about it. Everyone stays where they were, and the next chapters work as usual.`);
         // The reader may have moved the bookmark or chosen a group in the meantime.
         const partial: StoredBookState = { ...(storedRef.current ?? analyzeBase), lastAnalyzedIndex: i, result: accumulated, snapshots };
         storedRef.current = partial;
@@ -1420,6 +1429,8 @@ export default function Home() {
         const ch = book.chapters[i];
         setRebuildProgress({ current: step + 1, total: chapters.length, chapterTitle: ch.title, chapterIndex: i });
         const again = await analyzeChapter(book.title, book.author, { title: ch.title, text: ch.text }, accumulated, i, book.chapters);
+        // What was known about it before is better than nothing.
+        if (again.refused) continue;
         accumulated = again.result;
         if ((step + 1) % TIDY_EVERY === 0) {
           try { accumulated = await reconcileResult(book.title, book.author, accumulated, ch.text); } catch (err) { console.warn('[analyze] Duplicate check failed, continuing:', err); }

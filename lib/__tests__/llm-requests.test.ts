@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  ContextOverflowError, DEFAULT_GEMINI_MODEL, freeRequestsReturn, geminiChat, ollamaChat, ProviderUnavailableError, resolveGeminiModel, withRetry, type MinimalResponse,
+  ContextOverflowError, DEFAULT_GEMINI_MODEL, freeRequestsReturn, geminiChat, ollamaChat, ProviderUnavailableError, RefusedError, resolveGeminiModel, withRetry, type MinimalResponse,
 } from '../llm-requests';
 
 type Sent = { url: string; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -130,4 +130,12 @@ describe('freeRequestsReturn', () => {
     expect(freeRequestsReturn(new Date('2026-12-30T20:15:00Z'))).toBe(local('2026-12-31T08:00:00Z'));
     expect(freeRequestsReturn(new Date('2026-07-01T06:59:00Z'))).toBe(local('2026-07-01T07:00:00Z'));
   });
+});
+
+it('tells a text that Gemini’s filter refuses from an empty answer', async () => {
+  const ask = (reply: unknown) => geminiChat(req, 'key', transport([200, reply]).post);
+  await expect(ask({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } })).rejects.toBeInstanceOf(RefusedError);
+  await expect(ask({ candidates: [{ finishReason: 'SAFETY' }] })).rejects.toBeInstanceOf(RefusedError);
+  await expect(ask({ candidates: [{ finishReason: 'STOP' }] })).rejects.toThrow('No text in Gemini response (STOP)');
+  await expect(ask({ candidates: [{ finishReason: 'STOP' }] })).rejects.not.toBeInstanceOf(RefusedError);
 });
