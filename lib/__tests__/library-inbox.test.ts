@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { buildReport } from '@/lib/report';
+import { buildReport, buildRequest } from '@/lib/report';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker, { MAX_BYTES, MAX_WAITING } from '../../server/library-inbox/worker.js';
 import { checkSubmission, clean, readReport } from '../../scripts/library-submission.js';
@@ -35,6 +35,11 @@ describe('a report', () => {
     const sent = JSON.stringify(buildReport({ title: 'T', author: 'A', chapters }, 'Wrong'));
     expect(new TextEncoder().encode(sent).length).toBeLessThan(20_000);
   });
+});
+
+it('a book request says which book, on one line', () => {
+  expect(buildRequest(' The  Blade\nItself ', 'Joe Abercrombie').title).toBe('[Book request] The Blade Itself — Joe Abercrombie');
+  expect(readReport(Buffer.from(JSON.stringify(buildRequest('Dune', '')))).title).toBe('[Book request] Dune');
 });
 
 describe('the inbox', () => {

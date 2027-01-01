@@ -12,6 +12,8 @@ const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
+/** Assigned to everything, so GitHub tells them. */
+const OWNER = 'alex-potter';
 const MAX_UNPACKED = 80 * 1024 * 1024;
 /** More wait for the next run, so nobody can flood the repository. */
 const MAX_PER_RUN = 5;
@@ -74,6 +76,7 @@ function checkSubmission(bytes, library) {
 
   // Files write an author in many ways, and a second spelling mustn't make a second entry.
   const before = library.find((b) => plain(b.title) === plain(book.title) && words(b.author).some((w) => words(book.author).includes(w)));
+  if (!before) warnings.push('After merging, put its title on a shelf in `books/shelves.json`.');
   if (before) {
     Object.assign(book, { title: before.title, author: before.author });
     if (book.snapshots.length < (before.madeWith?.chapters ?? 0)) warnings.push('It has fewer chapters than the one in the library.');
@@ -105,7 +108,7 @@ function openPullRequest({ book, target, before, warnings }, id) {
     `- **Made with:** ${made(book.madeWith)}`, ...(before ? [`- **Now in the library:** ${made(before.madeWith)}`] : []),
     ...warnings.map((w) => `\n> **Check:** ${w}`), '', 'Sent from the app by a reader. Merging publishes it.',
   ].join('\n');
-  return run('gh', 'pr', 'create', '--title', title, '--body', body, '--head', branch, '--base', 'main');
+  return run('gh', 'pr', 'create', '--title', title, '--body', body, '--head', branch, '--base', 'main', '--assignee', OWNER);
 }
 
 /** A report, as text that can't hold links or mention people. */
@@ -114,6 +117,19 @@ function readReport(bytes) {
   if (typeof title !== 'string' || typeof body !== 'string' || !body.trim()) throw new Error('it isn’t a report');
   const fence = '`'.repeat(Math.max(3, ...[...body.matchAll(/`+/g)].map((m) => m[0].length + 1)));
   return { title: clean(title).replace(/@/g, '').slice(0, 150) || 'Problem', body: `${fence}text\n${body.slice(0, 20000)}\n${fence}` };
+}
+
+const REQUEST = '[Book request] ';
+/** The title alone: the author is written in many ways, or left out. */
+const wanted = (title) => plain(title.slice(REQUEST.length).split(' — ')[0]);
+
+/** Opens an issue. A book that was asked for before gets a comment, so the most wanted have the most. */
+function openIssue({ title, body }) {
+  if (!title.startsWith(REQUEST)) return run('gh', 'issue', 'create', '--title', title, '--body', body, '--assignee', OWNER);
+  const open = JSON.parse(run('gh', 'issue', 'list', '--label', 'book request', '--state', 'open', '--limit', '500', '--json', 'number,title'));
+  const same = open.find((i) => i.title.startsWith(REQUEST) && wanted(i.title) === wanted(title));
+  if (same) return run('gh', 'issue', 'comment', String(same.number), '--body', `Another reader asked for this.\n\n${body}`);
+  return run('gh', 'issue', 'create', '--title', title, '--body', body, '--label', 'book request', '--assignee', OWNER);
 }
 
 async function collect(check) {
@@ -141,7 +157,7 @@ async function collect(check) {
     }
     if (check) { console.log(`${id}: ${checked.target ?? checked.title}`, checked.warnings ?? ''); continue; }
     // If GitHub fails, the book stays in the inbox for the next run.
-    try { console.log(`${id}: ${isReport ? run('gh', 'issue', 'create', '--title', checked.title, '--body', checked.body) : openPullRequest(checked, id.slice(-12)) ?? 'the library has it already'}`); await ask(at, 'DELETE'); } catch (err) { failed = true; console.error(`${id}: ${err.message}`); }
+    try { console.log(`${id}: ${isReport ? openIssue(checked) : openPullRequest(checked, id.slice(-12)) ?? 'the library has it already'}`); await ask(at, 'DELETE'); } catch (err) { failed = true; console.error(`${id}: ${err.message}`); }
   }
   if (failed) process.exitCode = 1;
 }

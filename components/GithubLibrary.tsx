@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
 import { hasUpdate, ownCopy } from '@/lib/library-copy';
+import { findBooks } from '@/lib/find-books';
 import { downloadPublicBook, searchPublicBooks, STARTERS, type PublicBook } from '@/lib/public-books';
 import { installPrompt } from '@/lib/pwa/install-prompt';
 import { isShared, sharedBooks, type SharedBook } from '@/lib/shared-library';
 import type { SavedBookEntry } from '@/types';
+import AskForBook from './AskForBook';
 import OpenFile from './OpenFile';
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
   onOpen: (mine: SavedBookEntry) => void;
 }
 
+const CLASSICS = 'Classics';
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'That didn’t work. Try again in a moment.');
 
 function BookRow({ title, author, note, disabled, onClick, onUpdate }: { title: string; author: string; note?: string; disabled: boolean; onClick: () => void; onUpdate?: () => void }) {
@@ -37,9 +40,10 @@ function BookRow({ title, author, note, disabled, onClick, onUpdate }: { title: 
 export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen }: Props) {
   const [shared, setShared] = useState<SharedBook[] | null>(null);
   const [sharedError, setSharedError] = useState('');
-  const own = useRef<HTMLElement>(null);
+  /** The chosen shelf, or '' for all. */
+  const [shelf, setShelf] = useState('');
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<PublicBook[] | null>(null);
+  const [found, setFound] = useState<PublicBook[]>([]);
   const [searching, setSearching] = useState(false);
   const [publicError, setPublicError] = useState('');
   /** What is downloading, and what to say about it. */
@@ -93,19 +97,27 @@ export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen
     }
   }
 
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
+  const asked = query.trim();
+  // The classics are searched online, where only about ten searches a minute are free: wait for a pause in the typing.
+  useEffect(() => {
+    setFound([]);
     setPublicError('');
-    if (!query.trim()) return setFound(null);
-    setSearching(true);
-    try {
-      setFound(await searchPublicBooks(query));
-    } catch (err) {
-      setPublicError(messageOf(err));
-    } finally {
-      setSearching(false);
-    }
-  }
+    setSearching(asked.length > 2);
+    if (asked.length < 3) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchPublicBooks(asked).then((books) => { if (current) setFound(books); }, (err) => { if (current) setPublicError(messageOf(err)); })
+        .finally(() => { if (current) setSearching(false); });
+    }, 900);
+    return () => { current = false; clearTimeout(timer); };
+  }, [asked]);
+
+  const shelves = [...new Set(shared?.flatMap((b) => b.shelf ?? []))].sort();
+  const ready = asked ? findBooks(asked, shared ?? [], (b) => [b.title, b.author, ...(b.books ?? [])].join(' ')) : (shared ?? []).filter((b) => !shelf || b.shelf === shelf);
+  const starters = findBooks(asked, STARTERS, (b) => `${b.title} ${b.author}`);
+  const classics = (asked ? [...starters, ...found.filter((b) => !starters.some((s) => s.repo === b.repo))] : !shelf || shelf === CLASSICS ? STARTERS : [])
+    .filter((b) => !shared || !isShared(b.title, shared));
+  const nothing = !!asked && !!shared && !searching && !ready.length && !classics.length;
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -115,16 +127,33 @@ export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen
           <p className="mt-1 text-[15px] text-ink-soft">Pick it, say how far you’ve read, and nothing after that is shown.</p>
         </div>
       )}
-      <section>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-ink">Ready to explore</h2>
-          <button onClick={() => own.current?.scrollIntoView({ behavior: 'smooth' })} className="-my-1 min-h-11 text-sm font-semibold text-rust">My book isn’t here</button>
-        </div>
+      <div className="space-y-3">
+        <form role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+          <input
+            type="search" value={query} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off"
+            aria-label="Search for a book" placeholder="Which book are you reading?"
+            className="min-h-12 w-full rounded-xl border border-border bg-paper-raised px-4 text-base text-ink placeholder:text-ink-dim"
+          />
+        </form>
+        {!asked && shelves.length > 0 && (
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
+            {['', ...shelves, CLASSICS].map((s) => (
+              <button
+                key={s} onClick={() => setShelf(s)} aria-pressed={shelf === s}
+                className={`min-h-11 flex-shrink-0 rounded-full border px-4 text-sm font-medium ${shelf === s ? 'border-rust bg-rust text-white' : 'border-border text-ink'}`}
+              >{s || 'All'}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {sharedError && <p role="alert" className="text-[13px] text-danger">{sharedError}</p>}
+      {!shared && <p className="text-[13px] text-ink-soft">Loading…</p>}
+      {ready.length > 0 && <section>
+        <h2 className="text-base font-semibold text-ink">Ready to explore</h2>
         <p className="mb-3 text-[13px] text-ink-soft">Shared by other readers, free, with nothing to set up.</p>
-        {sharedError && <p role="alert" className="mb-2 text-[13px] text-danger">{sharedError}</p>}
-        {!shared ? <p className="text-[13px] text-ink-soft">Loading…</p> : (
           <ul className="space-y-2">
-            {shared.map((b) => {
+            {ready.map((b) => {
               const mine = ownCopy(b, saved);
               const about = b.books ? `${b.author} · ${b.books.length} books: ${b.books.join(', ')}` : b.author;
               return (
@@ -135,38 +164,32 @@ export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen
               );
             })}
           </ul>
-        )}
+      </section>}
+
+      {(classics.length > 0 || publicError) && <section>
+        <h2 className="text-base font-semibold text-ink">Free classics</h2>
+        <p className="mb-3 text-[13px] text-ink-soft">The whole book, from Standard Ebooks. Google’s AI reads along with you, which takes a free key.</p>
+        {publicError && <p role="alert" className="mb-2 text-[13px] text-danger">{publicError}</p>}
+        <ul className="space-y-2">
+          {classics.map((b) => (
+            <BookRow key={b.repo} title={b.title} author={b.author} disabled={!!busy || parsing} onClick={() => openPublic(b)} note={busy?.id === b.repo ? busy.note : undefined} />
+          ))}
+        </ul>
+      </section>}
+      {asked && searching && <p role="status" className="text-[13px] text-ink-soft">Looking in the classics…</p>}
+
+      <section>
+        <h2 className="text-base font-semibold text-ink">{nothing ? `“${asked}” isn’t here yet` : 'Is yours missing?'}</h2>
+        <p className="mb-3 text-[13px] text-ink-soft">Tell us what you’re reading. The most wanted books come first.</p>
+        <AskForBook searched={nothing ? asked : ''} shared={shared ?? []} onOpen={(b) => { const mine = ownCopy(b, saved); if (mine) onOpen(mine); else void download(b); }} />
       </section>
 
-      <section ref={own}>
+      <section>
         <h2 className="text-base font-semibold text-ink">Open your own book</h2>
         <p className="mb-3 text-[13px] text-ink-soft">You need the book as a file, such as an EPUB. Most books bought for Kindle or borrowed in a library app are locked and can’t be opened. Google’s AI then reads along with you, for free, and never past where you are.</p>
         <OpenFile onFile={onFile} parsing={parsing} />
       </section>
 
-      <section>
-        <h2 className="text-base font-semibold text-ink">Public books to read</h2>
-        <p className="mb-3 text-[13px] text-ink-soft">Free classics from Standard Ebooks. They are mapped as you read.</p>
-        <form onSubmit={search} className="mb-3 flex gap-2">
-          <input
-            type="search" value={query} aria-label="Search by title or author" placeholder="Title or author"
-            onChange={(e) => { setQuery(e.target.value); if (!e.target.value) setFound(null); }}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-paper-raised px-3 text-base text-ink placeholder:text-ink-dim"
-          />
-          <button type="submit" disabled={searching} className="min-h-11 rounded-lg bg-rust px-4 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Searching…' : 'Search'}</button>
-        </form>
-        {publicError && <p role="alert" className="mb-2 text-[13px] text-danger">{publicError}</p>}
-        {found?.length === 0 ? <p className="text-[13px] text-ink-soft">No public book matches that.</p> : (
-          <ul className="space-y-2">
-            {(found ?? STARTERS).map((b) => (
-              <BookRow
-                key={b.repo} title={b.title} author={b.author} disabled={!!busy || parsing} onClick={() => openPublic(b)}
-                note={busy?.id === b.repo ? busy.note : shared && isShared(b.title, shared) ? `${b.author} · already in the list above` : undefined}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

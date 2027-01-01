@@ -17,3 +17,9 @@ export function buildReport(book: { title: string; author: string; chapters: Arr
   }
   return { title: `[Problem] ${book.title}`, body: (head + lines.join('\n')).slice(0, MOST) };
 }
+
+/** A book somebody would like to have in the library. The collecting script knows it by how the title starts. */
+export function buildRequest(title: string, author: string): Report {
+  const line = (s: string) => s.replace(/\s+/g, ' ').trim();
+  return { title: `[Book request] ${line(title)}${line(author) ? ` — ${line(author)}` : ''}`, body: `Title: ${line(title)}\nAuthor: ${line(author) || 'not given'}` };
+}

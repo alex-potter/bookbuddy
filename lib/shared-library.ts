@@ -5,7 +5,7 @@ import type { MadeWith } from '@/types';
 const REPO = 'alex-potter/cast-atlas';
 const BRANCH = 'main';
 
-export interface SharedBook { path: string; /** Changes with the file. */ sha: string; title: string; author: string; downloadUrl: string; madeWith?: MadeWith; /** The books of a series that is shared as one. */ books?: string[] }
+export interface SharedBook { path: string; /** Changes with the file. */ sha: string; title: string; author: string; downloadUrl: string; madeWith?: MadeWith; /** The books of a series that is shared as one. */ books?: string[]; /** Such as "Fantasy" (books/shelves.json). */ shelf?: string }
 
 /** Made by scripts/library-index.js when the website is built. */
 const DETAILS = 'https://alex-potter.github.io/cast-atlas/library.json';
@@ -16,7 +16,7 @@ let listing: Promise<SharedBook[]> | undefined;
 /** The list is fetched once per visit, unless that failed. */
 export function sharedBooks(): Promise<SharedBook[]> {
   // Without the details the list still works; the app just can't tell which book is better.
-  const details: Promise<Record<string, MadeWith & { books?: string[] }>> = listing ? Promise.resolve({}) : fetch(DETAILS).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const details: Promise<Record<string, MadeWith & { books?: string[]; shelf?: string }>> = listing ? Promise.resolve({}) : fetch(DETAILS).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   listing ??= fetch(`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`)
     .then((r) => { if (!r.ok) throw new Error('The library couldn’t be loaded. Try again in a moment.'); return r.json(); })
     .then(async (data: { tree: Array<{ path: string; type: string; sha: string }> }) => { const made = await details; return data.tree
@@ -25,7 +25,7 @@ export function sharedBooks(): Promise<SharedBook[]> {
         const parts = path.split('/');
         const author = parts.length > 2 ? parts[parts.length - 2] : 'Unknown';
         const file = parts[parts.length - 1].replace(/\.\w+$/, '');
-        return { path, sha, author, madeWith: made[path], books: made[path]?.books, title: file.replace(` — ${author}`, ''), downloadUrl: `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${path.split('/').map(encodeURIComponent).join('/')}?v=${sha}` };
+        return { path, sha, author, madeWith: made[path], books: made[path]?.books, shelf: made[path]?.shelf, title: file.replace(` — ${author}`, ''), downloadUrl: `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${path.split('/').map(encodeURIComponent).join('/')}?v=${sha}` };
       }); });
   listing.catch(() => { listing = undefined; });
   return listing;

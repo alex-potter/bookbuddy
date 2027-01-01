@@ -29,6 +29,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
 **Library and first book (1-1, public: website and Android 0.1.10).** The user: "users shouldnt have to have a github account", "free tier for everyone including me", "readers we are targeting, not devs. Mostly tired parents", "ideally im really the only one doing github stuff". `CLAUDE.md` ("Shared library") explains it: nothing of the reader's is replaced without asking, new readers start in the library, and sharing and problem reports go through a free Cloudflare Worker that a workflow empties every three hours. Tried for real: a book from the live site became a pull request, a report from the Android app an issue. Both were closed.
+- **Start each session with the book requests** (`gh issue list --label "book request" --json number,title,comments`): the user wants them picked up during development. Adding a book needs its file from the user.
 - After changing `server/library-inbox/worker.js`, run `scripts/setup-inbox.sh` again. It also makes a new key.
 - GitHub stops the schedule after 60 days without a commit.
 - The Cloudflare login on this computer may have to be renewed with `npx wrangler login`.
