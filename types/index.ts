@@ -177,14 +177,21 @@ export interface StoredBookState {
   answered?: string[];        // questions from lib/doubtful.ts the reader has settled
   answers?: AnswerRecord[];   // what those answers changed, to take them back (lib/answer-doubt.ts)
   chapterRange?: { start: number; end: number };
+  library?: LibraryVersion;   // the library's file this came from
   container: BookContainer;
 }
+
+/** One version of a file in the shared library. */
+export interface LibraryVersion { path: string; sha: string }
 
 export interface SavedBookEntry {
   title: string;
   author: string;
   lastAnalyzedIndex: number;
   chapterCount?: number;
+  /** The last chapter read; -1 = not started. Shared books are analyzed to the end from the start. */
+  read?: number;
+  library?: LibraryVersion;
 }
 
 /** What a shared book was made with (lib/made-with.ts). */

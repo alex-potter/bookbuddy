@@ -34,7 +34,7 @@ The fastest way to see Cast Atlas in action is to open a book someone else has a
 
 **[Open the live app →](https://alex-potter.github.io/cast-atlas/)**
 
-On the start screen, switch to the **Library** tab. Pick any title — it loads in seconds with the full analysis baked in. Step through the chapters; the dashboard rewinds and fast-forwards with you, no AI key required.
+The app starts in the **Library**. Pick any title — it loads in seconds with the full analysis baked in. Step through the chapters; the dashboard rewinds and fast-forwards with you, no AI key required.
 
 The community library lives in [`books/`](books/) in this repo. To add to it, see [Submit a book](#5-submit-it-back-to-the-library) below.
 
@@ -46,7 +46,7 @@ Five steps. The first three you do once; the fourth runs in the background.
 
 ### 1. Open your book
 
-On the start screen, tap to choose a file. Cast Atlas reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
+In the **Library** tab, under *Open your own book*, choose a file. Cast Atlas reads EPUB, Kindle (MOBI, AZW, AZW3), FB2, HTML and plain text, as long as the file isn't copy-protected. It is read entirely in your browser. PDFs aren't supported.
 
 No book at hand? The **Library** tab finds public-domain classics from [Standard Ebooks](https://standardebooks.org/) and opens them with one tap. Files from [Project Gutenberg](https://www.gutenberg.org/) work too.
 
@@ -97,9 +97,8 @@ As you advance the chapter selector, characters move across the map, new places 
 Finished a book? Share the analysis so other readers can skip steps 1–3.
 
 1. When you reach the end, tap **Share** on the map (or open **My Books** and tap **Share**)
-2. Confirm in the dialog
-3. Download the generated ZIP and drop it onto the GitHub issue that auto-opens
-4. A maintainer turns the issue into a pull request
+2. Tap **Share it**. You don't need an account
+3. Somebody checks it, then it appears in the library
 
 Behind the scenes, Cast Atlas generates a `.castatlas` file: pure JSON with only the analysis (characters, locations, arcs, snapshots), written in the model's own words. It contains **none of the book's text**.
 

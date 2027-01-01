@@ -1,0 +1,26 @@
+name: Library inbox
+# Collects the books that readers sent from the app, and opens a pull request for each.
+# GitHub stops the schedule after 60 days without a commit, and says so by email.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: library
+
+jobs:
+  collect:
+    if: vars.LIBRARY_INBOX != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/library-submission.js --inbox
+        env:
+          LIBRARY_INBOX: ${{ vars.LIBRARY_INBOX }}
+          LIBRARY_INBOX_KEY: ${{ secrets.LIBRARY_INBOX_KEY }}
+          GH_TOKEN: ${{ github.token }}

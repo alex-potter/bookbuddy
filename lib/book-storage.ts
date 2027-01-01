@@ -8,6 +8,7 @@
  */
 
 import { keepCopy, listCopies, readCopy, removeCopy } from './book-copy';
+import { spoilerCeiling } from './reading-place';
 import { shareUnchanged } from './share-unchanged';
 import type { StoredBookState, SavedBookEntry } from '@/types';
 
@@ -64,10 +65,11 @@ function writeIndex(entries: SavedBookEntry[]) {
   try { localStorage.setItem(INDEX_KEY, JSON.stringify(entries)); } catch { /* index is tiny */ }
 }
 
-function updateIndex(title: string, author: string, lastAnalyzedIndex: number, chapterCount?: number) {
+function updateIndex(title: string, author: string, state: StoredBookState) {
+  const { lastAnalyzedIndex, bookMeta, library } = state;
   const entries = readIndex();
   const idx = entries.findIndex((e) => e.title === title && e.author === author);
-  const entry: SavedBookEntry = { title, author, lastAnalyzedIndex, chapterCount };
+  const entry: SavedBookEntry = { title, author, lastAnalyzedIndex, chapterCount: bookMeta?.chapters.length, read: spoilerCeiling(state), ...(library && { library }) };
   if (idx >= 0) entries[idx] = entry; else entries.push(entry);
   writeIndex(entries);
 }
@@ -143,7 +145,7 @@ export async function restoreIndex(): Promise<number> {
     // One that can't be read mustn't keep the others off the list.
     const state = at > 0 ? await loadBookState(title, author).catch(() => null) : null;
     if (!state) continue;
-    updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
+    updateIndex(title, author, state);
     found++;
   }
   return found;
@@ -196,7 +198,7 @@ export async function saveBookState(title: string, author: string, state: Stored
     const tx = db.transaction(STATE_STORE, 'readwrite', { durability: 'strict' });
     tx.objectStore(STATE_STORE).put({ ...state, snapshots: shareUnchanged(state.snapshots ?? []) }, dbKey(title, author));
     tx.oncomplete = () => {
-      updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
+      updateIndex(title, author, state);
       keepBooks();
       keepCopy(dbKey(title, author), state);
       syncChannel?.postMessage({ type: 'state', title, author });
@@ -276,7 +278,7 @@ export async function migrateFromLocalStorage(): Promise<void> {
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
-      updateIndex(title, author, state.lastAnalyzedIndex, state.bookMeta?.chapters.length);
+      updateIndex(title, author, state);
       localStorage.removeItem(key);
     } catch { /* skip corrupted entries */ }
   }

@@ -12,13 +12,16 @@ const KEY = 'bookbuddy::install-first-dismissed';
 export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
   const [show, setShow] = useState(false);
   useEffect(() => { setShow(isAppleTouch() && !installPrompt.isStandalone() && !localStorage.getItem(KEY)); }, []);
+  const [how, setHow] = useState(false);
   if (!show) return null;
   return (
-    <section aria-labelledby="install-first" className="mx-auto mb-6 max-w-sm rounded-2xl border border-rust/40 bg-paper-raised p-4">
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="install-first" className="pt-2.5 text-base font-semibold text-ink">Add Cast Atlas to your Home Screen first</h2>
-        <button onClick={() => { localStorage.setItem(KEY, '1'); setShow(false); }} aria-label="Dismiss" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
+    <section aria-labelledby="install-first" className="mx-auto mb-5 max-w-2xl rounded-xl border border-rust/40 bg-paper-raised pl-4 pr-1">
+      <div className="flex items-center gap-1">
+        <p id="install-first" className="min-w-0 flex-1 py-2 text-[13px] leading-snug text-ink">Add Cast Atlas to your Home Screen first. Books opened in Safari stay in Safari.</p>
+        <button onClick={() => setHow(!how)} aria-expanded={how} className="min-h-11 flex-shrink-0 px-2 text-sm font-semibold text-rust">{how ? 'Hide' : 'How?'}</button>
+        <button onClick={() => { localStorage.setItem(KEY, '1'); setShow(false); }} aria-label="Dismiss" className="h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
       </div>
+      {how && <div className="pb-3 pr-3">
       <ol className="my-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink marker:text-ink-dim">
         <li>
           Tap Share{' '}
@@ -33,6 +36,7 @@ export default function InstallFirst({ hasBooks }: { hasBooks: boolean }) {
           ? 'Books you opened here stay in Safari. To take one along, export it in My Books, then import it in the app.'
           : 'Books you open in Safari don’t move to the app, and Safari may delete them if you don’t visit for a week.'}
       </p>
+      </div>}
     </section>
   );
 }

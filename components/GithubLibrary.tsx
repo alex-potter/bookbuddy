@@ -1,30 +1,43 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { loadBookState } from '@/lib/book-storage';
+import { hasUpdate, ownCopy } from '@/lib/library-copy';
 import { downloadPublicBook, searchPublicBooks, STARTERS, type PublicBook } from '@/lib/public-books';
 import { installPrompt } from '@/lib/pwa/install-prompt';
 import { isShared, sharedBooks, type SharedBook } from '@/lib/shared-library';
+import type { SavedBookEntry } from '@/types';
+import OpenFile from './OpenFile';
 
 interface Props {
+  /** The reader's own books. */
+  saved: SavedBookEntry[];
+  /** An ebook, or an export. */
   onFile: (file: File) => void | Promise<void>;
+  parsing: boolean;
+  /** A book of the library was downloaded: a new one, or an update of `mine`. */
+  onShared: (file: File, entry: SharedBook, mine?: SavedBookEntry) => void | Promise<void>;
+  onOpen: (mine: SavedBookEntry) => void;
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'That didn’t work. Try again in a moment.');
 
-function BookRow({ title, author, note, disabled, onClick }: { title: string; author: string; note?: string; disabled: boolean; onClick: () => void }) {
+function BookRow({ title, author, note, disabled, onClick, onUpdate }: { title: string; author: string; note?: string; disabled: boolean; onClick: () => void; onUpdate?: () => void }) {
   return (
-    <li>
-      <button onClick={onClick} disabled={disabled} className="block min-h-14 w-full rounded-xl border border-border bg-paper-raised px-4 py-2.5 text-left disabled:opacity-50">
+    <li className="flex items-stretch overflow-hidden rounded-xl border border-border bg-paper-raised">
+      <button onClick={onClick} disabled={disabled} className="block min-h-14 min-w-0 flex-1 px-4 py-2.5 text-left disabled:opacity-50">
         <span className="block text-base font-medium leading-snug text-ink">{title}</span>
         <span className="block text-[13px] text-ink-soft" aria-live="polite">{note ?? author}</span>
       </button>
+      {onUpdate && <button onClick={onUpdate} disabled={disabled} aria-label={`Update ${title}`} className="flex-shrink-0 border-l border-border px-4 text-sm font-semibold text-rust disabled:opacity-50">Update</button>}
     </li>
   );
 }
 
-export default function GithubLibrary({ onFile }: Props) {
+export default function GithubLibrary({ saved, onFile, parsing, onShared, onOpen }: Props) {
   const [shared, setShared] = useState<SharedBook[] | null>(null);
   const [sharedError, setSharedError] = useState('');
+  const own = useRef<HTMLElement>(null);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<PublicBook[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -34,14 +47,32 @@ export default function GithubLibrary({ onFile }: Props) {
 
   useEffect(() => { sharedBooks().then(setShared, (e) => { setShared([]); setSharedError(messageOf(e)); }); }, []);
 
-  async function openShared(entry: SharedBook) {
+  // Which of the reader's copies the library has something newer for. Only books in both are looked at.
+  const [updates, setUpdates] = useState<Set<string>>(new Set());
+  const copies = shared?.flatMap((entry) => { const mine = ownCopy(entry, saved); return mine ? [{ entry, mine }] : []; }) ?? [];
+  const copiesKey = copies.map(({ entry, mine }) => `${entry.path} ${entry.sha} ${mine.title} ${mine.library?.sha ?? ''} ${mine.lastAnalyzedIndex}`).join('\n');
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      const found = new Set<string>();
+      for (const { entry, mine } of copies) {
+        const state = await loadBookState(mine.title, mine.author).catch(() => null);
+        if (state && hasUpdate(entry, state)) found.add(entry.path);
+      }
+      if (current) setUpdates(found);
+    })();
+    return () => { current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copiesKey]);
+
+  async function download(entry: SharedBook, mine?: SavedBookEntry) {
     installPrompt.maybeShow('book-tap');
     setBusy({ id: entry.path, note: 'Downloading…' });
     setSharedError('');
     try {
       const res = await fetch(entry.downloadUrl);
       if (!res.ok) throw new Error(`“${entry.title}” couldn’t be downloaded. Try again in a moment.`);
-      await onFile(new File([await res.blob()], `${entry.title}.castatlas`, { type: 'application/json' }));
+      await onShared(new File([await res.blob()], `${entry.title}.castatlas`, { type: 'application/json' }), entry, mine);
     } catch (e) {
       setSharedError(messageOf(e));
     } finally {
@@ -78,15 +109,39 @@ export default function GithubLibrary({ onFile }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
+      {!saved.length && (
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Know where everyone is in your book</h1>
+          <p className="mt-1 text-[15px] text-ink-soft">Pick it, say how far you’ve read, and nothing after that is shown.</p>
+        </div>
+      )}
       <section>
-        <h2 className="text-base font-semibold text-ink">Ready to explore</h2>
-        <p className="mb-3 text-[13px] text-ink-soft">Finished and shared by other readers. No AI key needed.</p>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">Ready to explore</h2>
+          <button onClick={() => own.current?.scrollIntoView({ behavior: 'smooth' })} className="-my-1 min-h-11 text-sm font-semibold text-rust">My book isn’t here</button>
+        </div>
+        <p className="mb-3 text-[13px] text-ink-soft">Shared by other readers, free, with nothing to set up.</p>
         {sharedError && <p role="alert" className="mb-2 text-[13px] text-danger">{sharedError}</p>}
         {!shared ? <p className="text-[13px] text-ink-soft">Loading…</p> : (
           <ul className="space-y-2">
-            {shared.map((b) => <BookRow key={b.path} title={b.title} author={b.books ? `${b.author} · ${b.books.length} books: ${b.books.join(', ')}` : b.author} note={busy?.id === b.path ? busy.note : undefined} disabled={!!busy} onClick={() => openShared(b)} />)}
+            {shared.map((b) => {
+              const mine = ownCopy(b, saved);
+              const about = b.books ? `${b.author} · ${b.books.length} books: ${b.books.join(', ')}` : b.author;
+              return (
+                <BookRow
+                  key={b.path} title={b.title} author={mine ? `${about} · in My Books` : about} note={busy?.id === b.path ? busy.note : undefined} disabled={!!busy || parsing}
+                  onClick={() => (mine ? onOpen(mine) : download(b))} onUpdate={mine && updates.has(b.path) ? () => download(b, mine) : undefined}
+                />
+              );
+            })}
           </ul>
         )}
+      </section>
+
+      <section ref={own}>
+        <h2 className="text-base font-semibold text-ink">Open your own book</h2>
+        <p className="mb-3 text-[13px] text-ink-soft">EPUB, Kindle, FB2, HTML or text, without copy protection. An AI reads along with you, using a free Google key. Only chapters you’ve read are sent to it.</p>
+        <OpenFile onFile={onFile} parsing={parsing} />
       </section>
 
       <section>
@@ -105,7 +160,7 @@ export default function GithubLibrary({ onFile }: Props) {
           <ul className="space-y-2">
             {(found ?? STARTERS).map((b) => (
               <BookRow
-                key={b.repo} title={b.title} author={b.author} disabled={!!busy} onClick={() => openPublic(b)}
+                key={b.repo} title={b.title} author={b.author} disabled={!!busy || parsing} onClick={() => openPublic(b)}
                 note={busy?.id === b.repo ? busy.note : shared && isShared(b.title, shared) ? `${b.author} · already in the list above` : undefined}
               />
             ))}

@@ -1,28 +1,13 @@
-# Shared Book Files
+# Shared books
 
-Pre-analyzed book files for [BookBuddy](../).
-Import any `.bookbuddy` or `.etbook` file directly into the app — no book file or AI model required.
-
-## How to import
-
-- **Web:** drag and drop the `.bookbuddy` file onto the upload area, or click to browse
-- **Android:** use the "Import .etbook" button in the My Books tab
+The books in the **Library** tab of [Cast Atlas](../). Each `.castatlas` file holds the characters, places and summaries of every chapter, and **none of the book's text**.
 
 ## How to contribute
 
-### From the app (recommended)
-1. Analyze a book fully in BookBuddy
-2. Open the **My Books** tab
-3. Click the **↑** button next to the book
-4. Follow the prompts — download the ZIP, attach it to the GitHub issue
-5. A pull request will be created automatically for review
+1. Finish a book in Cast Atlas, and settle anything the map asks you to check
+2. Tap **Share** on the map, or in **My Books**. You don't need an account
+3. It is checked, then it appears in the library
 
-### Manual (developers)
-1. Export the book (↓ button)
-2. Fork this repo, add the file to `books/AuthorName/`, and open a PR
+Only finished books go in, so nobody's map stops halfway. Books of a series that were read one after the other belong in one file. Never add the book itself.
 
-Settle anything the map asks you to check first. Please share finished books, so nobody's map stops halfway. Never add the book itself.
-
-## File format
-
-`.bookbuddy` and `.etbook` files are JSON containing character data, locations, and chapter summaries for each chapter. They contain **none of the book's text**, only the analysis.
+Developers can also open a pull request that adds an exported file to `books/Author Name/`. Check it first with `node scripts/library-submission.js <file> --check`.

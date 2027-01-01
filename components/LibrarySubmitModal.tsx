@@ -5,9 +5,12 @@ import { useEffect, useState } from 'react';
 import { loadBookState } from '@/lib/book-storage';
 import { isAppleTouch } from '@/lib/pwa/install-prompt';
 import { madeWith, modelName } from '@/lib/made-with';
+import { checkShare, type ShareCheck } from '@/lib/library-copy';
+import { INBOX, sendToLibrary } from '@/lib/library-inbox';
+import { sharedBooks } from '@/lib/shared-library';
 import { saveFile } from '@/lib/save-file';
 import { withoutBookText } from '@/lib/share-book';
-import type { StoredBookState } from '@/types';
+import type { BookExport, StoredBookState } from '@/types';
 
 interface Props {
   title: string;
@@ -15,41 +18,41 @@ interface Props {
   onClose: () => void;
 }
 
-interface Stats {
-  made: ReturnType<typeof madeWith>;
-  chaptersAnalyzed: number;
-  characters: number;
-  locations: number;
-  arcs: number;
-}
-
-function extractStats(state: StoredBookState): Stats {
-  return {
-    made: madeWith(state.snapshots),
-    chaptersAnalyzed: state.snapshots.length,
-    characters: state.result?.characters?.length ?? 0,
-    locations: state.result?.locations?.length ?? 0,
-    arcs: state.result?.arcs?.length ?? 0,
-  };
-}
+/** What can be said before sending, and whether it can be sent. */
+const ABOUT: Record<ShareCheck['kind'], { says: (series: string) => string; send?: string }> = {
+  new: { says: () => 'Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included.', send: 'Share it' },
+  better: { says: () => 'The library has this book, and yours is better: it has more chapters, or comes from a stronger AI model. None of the book’s text is included.', send: 'Share mine' },
+  same: { says: () => 'The library has this book already. Send yours only if you corrected mistakes in it.', send: 'Send my corrections' },
+  unfinished: { says: () => 'Only finished books go in the library, so nobody’s map stops halfway. You can share this one when its last chapter is analyzed.' },
+  shorter: { says: () => 'The library has this book already, with more chapters than yours.' },
+  part: { says: (series) => `The library has this book as part of “${series}”, where each book goes on from the one before. A single one doesn’t fit in.` },
+};
 
 export default function LibrarySubmitModal({ title, author, onClose }: Props) {
   useBackToClose(onClose);
-  const [submitted, setSubmitted] = useState(false);
+  const [state, setState] = useState<StoredBookState | null>(null);
+  const [check, setCheck] = useState<ShareCheck | null>(null);
+  const [step, setStep] = useState<'ask' | 'sending' | 'sent' | 'github'>('ask');
   const [folder, setFolder] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [github, setGithub] = useState('');
-  const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
-    loadBookState(title, author).then((state) => {
-      if (state) setStats(extractStats(state));
-    });
+    void (async () => {
+      const own = await loadBookState(title, author).catch(() => null);
+      if (!own) return setProblem('This book can’t be read from this device’s storage.');
+      // Without the list it can still be sent: whoever checks it sees what the library has.
+      setCheck(checkShare(title, author, own, await sharedBooks().catch(() => [])));
+      setState(own);
+    })();
   }, [title, author]);
 
+  const made = state && madeWith(state.snapshots);
+
   async function handleSubmit() {
-    const state = await loadBookState(title, author);
     if (!state) return;
+    setProblem('');
+    setStep('sending');
     const payload = withoutBookText({
       version: 3,
       title,
@@ -59,126 +62,71 @@ export default function LibrarySubmitModal({ title, author, onClose }: Props) {
       snapshots: state.snapshots,
       result: state.result,
     });
+    try {
+      if (INBOX) {
+        await sendToLibrary(payload);
+        setStep('sent');
+      } else await throughGithub(payload);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'That didn’t work. Try again in a moment.');
+      setStep('ask');
+    }
+  }
 
-    // Create .zip containing the .castatlas file
+  /** Until the inbox is online. Needs an account there. */
+  async function throughGithub(payload: BookExport) {
     const JSZip = (await import('jszip')).default;
     const zip = new JSZip();
-    const filename = `${title} — ${author}.castatlas`;
-    zip.file(filename, JSON.stringify(payload));
-    const blob = await zip.generateAsync({ type: 'blob' });
-
-    try {
-      setFolder(await saveFile(`${title} — ${author}.zip`, blob));
-    } catch (err) {
-      return setProblem(err instanceof Error ? err.message : 'The file couldn’t be saved.');
-    }
-
+    zip.file(`${title} — ${author}.castatlas`, JSON.stringify(payload));
+    setFolder(await saveFile(`${title} — ${author}.zip`, await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })));
     // Open pre-filled GitHub issue
     const params = new URLSearchParams({
       title: `[Library] ${title} — ${author}`,
-      body: `## Book Submission
-
-- **Title:** ${title}
-- **Author:** ${author}
-- **Chapters analyzed:** ${stats?.chaptersAnalyzed ?? 'unknown'}
-- **Characters:** ${stats?.characters ?? 'unknown'}
-- **Locations:** ${stats?.locations ?? 'unknown'}
-- **Model:** ${stats?.made.model ?? 'unknown'}
-- **Analyzed:** ${stats?.made.to ?? 'unknown'}
-
-## Attach File
-
-Please drag and drop the downloaded \`.zip\` file into this text area,
-or click **Attach files** below.
-
----
-*Submitted via Cast Atlas*`,
+      body: `Please attach the saved \`.zip\` file here, then submit.\n\n- **Model:** ${made?.model ?? 'unknown'}\n- **Chapters:** ${made?.chapters}`,
     });
     const url = `https://github.com/alex-potter/cast-atlas/issues/new?${params.toString()}`;
     setGithub(url);
     // iPhones block a page that opens this long after the tap, so there is a button too.
     if (!isAppleTouch()) window.open(url, '_blank');
 
-    setSubmitted(true);
+    setStep('github');
   }
 
+  const button = 'min-h-12 w-full rounded-xl text-[15px] font-semibold';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
-      <div
-        className="bg-paper-raised border border-border rounded-2xl w-full max-w-md p-6 space-y-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold text-ink text-base">Share with other readers</h2>
-          <button onClick={onClose} className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink transition-colors text-lg ">✕</button>
+    <div className="safe-screen fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()} className="mx-4 max-h-full w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-border bg-paper-raised p-5">
+        <div className="flex items-start justify-between gap-2">
+          <h2 id="share-title" className="pt-2 text-lg font-semibold leading-snug text-ink">{step === 'sent' ? 'Thank you!' : 'Share with other readers'}</h2>
+          <button onClick={onClose} aria-label="Close" className="-mr-2 h-11 w-11 flex-shrink-0 text-ink-soft">✕</button>
         </div>
 
-        {!submitted ? (
+        {step === 'sent' ? (
+          <p className="text-[15px] leading-relaxed text-ink">“{title}” was sent. Somebody looks at it first, then it appears in the library.</p>
+        ) : step === 'github' ? (
           <>
-            <div>
-              <p className="text-sm font-medium text-ink">{title}</p>
-              <p className="text-xs text-ink-soft">{author}</p>
-              {stats?.made.model && <p className="mt-1 text-xs text-ink-soft">Made with {modelName(stats.made.model)}{stats.made.to ? `, ${new Date(`${stats.made.to}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>}
-            </div>
-
-            {stats && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-paper-raised rounded-lg px-3 py-2">
-                  <p className="text-xs text-ink-soft">Chapters analyzed</p>
-                  <p className="text-sm font-medium text-ink">{stats.chaptersAnalyzed}</p>
-                </div>
-                <div className="bg-paper-raised rounded-lg px-3 py-2">
-                  <p className="text-xs text-ink-soft">Characters</p>
-                  <p className="text-sm font-medium text-ink">{stats.characters}</p>
-                </div>
-                <div className="bg-paper-raised rounded-lg px-3 py-2">
-                  <p className="text-xs text-ink-soft">Locations</p>
-                  <p className="text-sm font-medium text-ink">{stats.locations}</p>
-                </div>
-                <div className="bg-paper-raised rounded-lg px-3 py-2">
-                  <p className="text-xs text-ink-soft">Story arcs</p>
-                  <p className="text-sm font-medium text-ink">{stats.arcs}</p>
-                </div>
-              </div>
-            )}
-
-            <p className="text-xs text-ink-soft">Your map, characters and recaps go in the public library, for anyone to open. None of the book’s text is included. You need a free GitHub account, and your name there will be visible.</p>
-
-            {problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
-            <button
-              onClick={handleSubmit}
-              className="w-full py-2.5 rounded-lg text-sm font-semibold bg-rust text-white hover:bg-rust transition-colors"
-            >
-              Make the file and open GitHub
-            </button>
+            <ol className="list-decimal space-y-1.5 pl-5 text-[15px] leading-relaxed text-ink">
+              <li>A .zip file was saved to {folder ?? 'your device'}.</li>
+              <li>Attach it on the GitHub page, then submit that.</li>
+            </ol>
+            <a href={github} target="_blank" rel="noopener noreferrer" className={`${button} flex items-center justify-center bg-rust text-white`}>Open the GitHub page</a>
           </>
         ) : (
           <>
-            <div className="text-center space-y-2">
-              <p className="text-2xl">✓</p>
-              <h3 className="font-semibold text-ink">Almost there!</h3>
+            <div>
+              <p className="text-[15px] font-medium text-ink">{title}</p>
+              <p className="text-[13px] text-ink-soft">{author}</p>
+              {made?.model && <p className="text-[13px] text-ink-soft">Made with {modelName(made.model)}{made.to ? `, ${new Date(`${made.to}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>}
             </div>
-
-            <ol className="space-y-3 text-sm text-ink-soft">
-              <li className="flex gap-2">
-                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">1</span>
-                <span>A <code className="text-xs bg-paper-dark px-1 rounded">.zip</code> file was saved to {folder ?? 'your device'}</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-rust/15 text-rust text-xs font-bold flex items-center justify-center">2</span>
-                <span>Attach the zip file to the GitHub page, then submit it</span>
-              </li>
-            </ol>
-
-            <a href={github} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center rounded-lg bg-rust text-sm font-semibold text-white">Open the GitHub page</a>
-            <button
-              onClick={onClose}
-              className="min-h-11 w-full rounded-lg text-sm text-ink-soft"
-            >
-              Done
-            </button>
+            {check ? <p className="text-[15px] leading-relaxed text-ink">{ABOUT[check.kind].says(check.kind === 'part' ? check.series : '')}</p> : !problem && <p className="text-[15px] text-ink-soft">Looking in the library…</p>}
+            {check && ABOUT[check.kind].send && <p className="text-[13px] text-ink-soft">{INBOX ? 'No account needed, and nothing about you is sent.' : 'You need a free GitHub account, and your name there will be visible.'}</p>}
+            {problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
+            {check && ABOUT[check.kind].send && (
+              <button onClick={handleSubmit} disabled={step === 'sending'} className={`${button} bg-rust text-white disabled:opacity-50`}>{step === 'sending' ? 'Sending…' : ABOUT[check.kind].send}</button>
+            )}
           </>
         )}
+        {(step === 'sent' || (check && !ABOUT[check.kind].send)) && <button onClick={onClose} className={`${button} border border-border text-ink`}>Done</button>}
       </div>
     </div>
   );

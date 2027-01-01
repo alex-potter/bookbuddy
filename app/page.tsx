@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BOOK_FILES, isBookFile, useAccept } from '@/lib/file-types';
+import { isBookFile, useAccept } from '@/lib/file-types';
 import { BOOK_TYPES, parseBook } from '@/lib/book-parser';
 import MomentSheet from '@/components/explore/MomentSheet';
 import { momentsOf, partialChapter } from '@/lib/partway';
 import { currentPlace, NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
 import { withoutBookText } from '@/lib/share-book';
-import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookMeta, ChapterEvent, Character, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
+import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookMeta, ChapterEvent, Character, LibraryVersion, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
 import { FaceColors } from '@/components/ui/Face';
 import { faceColors } from '@/lib/face-colors';
@@ -29,7 +29,9 @@ import SeriesPicker from '@/components/SeriesPicker';
 import SettingsModal from '@/components/SettingsModal';
 import GeminiKeySetup from '@/components/GeminiKeySetup';
 import GithubLibrary from '@/components/GithubLibrary';
-import UploadZone from '@/components/UploadZone';
+import OpenFile from '@/components/OpenFile';
+import ReplaceSheet from '@/components/ReplaceSheet';
+import { readBookFile, replaceAnalysis, type ArrivedBook } from '@/lib/library-copy';
 import { saveChapters, loadChapters } from '@/lib/chapter-storage';
 import { lastOpenBook, rememberOpenBook, listSavedBooks, loadBookState, openBookState, saveBookState, deleteBookState, migrateFromLocalStorage, onCrossTabSync, restoreIndex } from '@/lib/book-storage';
 import ProcessingQueue from '@/components/ProcessingQueue';
@@ -37,7 +39,6 @@ import ChatPanel from '@/components/ChatPanel';
 import { buildShareMarkdown, shareReadingContext } from '@/lib/share-context';
 import type { SnapshotTransform } from '@/lib/propagate-edit';
 import StoryTimeline from '@/components/StoryTimeline';
-import WelcomeBanner from '@/components/WelcomeBanner';
 import DoubtSheet, { questionFor } from '@/components/DoubtSheet';
 import ReportSheet from '@/components/ReportSheet';
 import UpdateNotice from '@/components/UpdateNotice';
@@ -64,60 +65,6 @@ import WorkshopScreen from '@/components/workshop/WorkshopScreen';
 /** Chapters between checks for duplicate people and places while reading along. Each check takes two requests. */
 const TIDY_EVERY = 5;
 
-
-async function importBookFile(file: File): Promise<{ title: string; author: string }> {
-  const text = await file.text();
-  const payload = JSON.parse(text) as { version?: number; title?: string; author?: string } & Record<string, unknown>;
-  if (!payload.title || !payload.author) {
-    throw new Error('Invalid book file: missing title or author.');
-  }
-
-  let state: StoredBookState;
-
-  if (payload.version === 3) {
-    const v3 = payload as unknown as BookExport;
-    state = {
-      lastAnalyzedIndex: v3.snapshots?.length ? Math.max(...v3.snapshots.map((s) => s.index)) : -2,
-      result: v3.result ?? { characters: [], summary: '' },
-      snapshots: v3.snapshots ?? [],
-      bookMeta: v3.bookMeta,
-      chapterRange: undefined,
-      container: v3.container,
-    };
-  } else if (payload.version === 2 && payload.state && typeof payload.state === 'object') {
-    // Legacy v2 export (still produced by some library submissions). Migrate to v3 shape.
-    const s = payload.state as Partial<StoredBookState> & {
-      excludedChapters?: number[];
-      parentArcs?: ParentArc[];
-    };
-    const chapterCount = s.bookMeta?.chapters?.length ?? 0;
-    const container: BookContainer = s.container ?? {
-      books: [{
-        index: 0,
-        title: payload.title,
-        chapterStart: 0,
-        chapterEnd: Math.max(0, chapterCount - 1),
-        excludedChapters: s.excludedChapters ?? [],
-        confirmed: false,
-        ...(s.parentArcs ? { parentArcs: s.parentArcs } : {}),
-      }],
-      unassignedChapters: [],
-    };
-    state = {
-      lastAnalyzedIndex: s.lastAnalyzedIndex ?? (s.snapshots?.length ? Math.max(...s.snapshots.map((sn) => sn.index)) : -2),
-      result: s.result ?? { characters: [], summary: '' },
-      snapshots: s.snapshots ?? [],
-      bookMeta: s.bookMeta,
-      chapterRange: undefined,
-      container,
-    };
-  } else {
-    throw new Error('This isn’t a Cast Atlas book file.');
-  }
-
-  await saveBookState(payload.title, payload.author, state);
-  return { title: payload.title, author: payload.author };
-}
 
 /** Find the snapshot with the highest index ≤ targetIndex */
 function bestSnapshot(snapshots: Snapshot[], targetIndex: number): Snapshot | null {
@@ -344,14 +291,14 @@ export default function Home() {
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [showMore, setShowMore] = useState(false);
   const bookTypes = useAccept(BOOK_TYPES);
-  const sharedTypes = useAccept(BOOK_FILES);
   const [savedNote, setSavedNote] = useState('');
   const [showDoubts, setShowDoubts] = useState<false | 'questions' | 'answers'>(false);
   const [showReport, setShowReport] = useState(false);
   const [doubtful, setDoubtful] = useState<Doubtful[]>([]);
 
-  const [uploadTab, setUploadTab] = useState<'file' | 'mybooks' | 'library'>('file');
-  const [importError, setImportError] = useState<string | null>(null);
+  const [uploadTab, setUploadTab] = useState<'mybooks' | 'library'>('library');
+  /** A book that arrived although the reader has it, with their copy's name. */
+  const [arrived, setArrived] = useState<{ book: ArrivedBook; mine: { title: string; author: string }; replaced: ReturnType<typeof replaceAnalysis> } | null>(null);
   const [myBooksRev, setMyBooksRev] = useState(0);
   const [parentArcsRev, setParentArcsRev] = useState(0);
   const [containerRev, setContainerRev] = useState(0);
@@ -379,14 +326,50 @@ export default function Home() {
     }
   }
 
-  async function handleImport(file: File) {
-    setImportError(null);
+  /** A book file, from the library or an export. `mine` is the reader's own copy, if it goes by another name. */
+  async function handleImport(file: File, library?: LibraryVersion, mine?: { title: string; author: string }) {
+    setParseError(null);
+    // Another app may send one while a book is open, and the question is asked on the first screen.
+    setBook(null);
+    setResult(null);
+    storedRef.current = null;
+    seriesBaseRef.current = null;
     try {
-      const { title, author } = await importBookFile(file);
-      loadBookFromMeta(title, author);
+      const arrivedBook = readBookFile(await file.text());
+      if (library) arrivedBook.state.library = library;
+      const { title, author, state } = arrivedBook;
+      const own = mine ?? { title, author };
+      const existing = await openBookState(own.title, own.author);
+      if (existing) {
+        setArrived({ book: arrivedBook, mine: own, replaced: replaceAnalysis(existing, state) });
+        return;
+      }
+      await saveBookState(title, author, state);
+      await loadBookFromMeta(title, author);
       setShowBookmarkModal(true);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Import failed.');
+      setParseError(err instanceof Error ? err.message : 'That file couldn’t be opened.');
+    }
+  }
+
+  async function replaceMine() {
+    if (!arrived) return;
+    const { mine: { title, author }, book: { state } } = arrived;
+    setArrived(null);
+    try {
+      if (queue.some((j) => j.title === title && j.author === author && (j.status === 'waiting' || j.status === 'running'))) {
+        throw new Error(`“${title}” is being analyzed. Stop that in My Books first, then update it.`);
+      }
+      // Read again, since the book may have changed while the question was open.
+      const existing = await openBookState(title, author);
+      const replaced = existing && replaceAnalysis(existing, state);
+      if (!replaced || typeof replaced === 'string') throw new Error('Your copy has changed, so it was left as it is.');
+      await saveBookState(title, author, replaced);
+      await loadBookFromMeta(title, author);
+      // Somebody who had only opened the file hasn't said where they are.
+      if (existing.readingBookmark == null && existing.lastAnalyzedIndex < 0) setShowBookmarkModal(true);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Your copy couldn’t be updated.');
     }
   }
 
@@ -1169,11 +1152,11 @@ export default function Home() {
     if (!stored) {
       // The browser can lose what it stored. Say so, or the app would seem to have forgotten everything.
       rememberOpenBook(null);
-      setImportError(`“${title}” can’t be read from this device’s storage any more. If you have an export of it, import that. Otherwise open the book’s file again.`);
+      setParseError(`“${title}” can’t be read from this device’s storage any more. If you have an export of it, import that. Otherwise open the book’s file again.`);
       setUploadTab('mybooks');
       return;
     }
-    setImportError(null);
+    setParseError(null);
 
     // Try to restore chapter texts from IndexedDB
     let textMap: Map<string, string> | null = null;
@@ -1222,6 +1205,9 @@ export default function Home() {
       const parsed = await parseBook(file);
       const ownStored = await loadBookState(parsed.title, parsed.author);
       if (ownStored) {
+        if (ownStored.snapshots.length && ownStored.bookMeta && !isSameBook(ownStored.bookMeta.chapters, parsed.chapters)) {
+          throw new Error(`You already have “${parsed.title}”, and this file has different chapters. To start over with it, delete your copy in My Books first.`);
+        }
         activateBook(parsed, ownStored);
         return;
       }
@@ -1252,7 +1238,7 @@ export default function Home() {
     setShowWorkshop(false);
     fetchBook(incomingUrl).then(handleFile, (err: Error) => {
       setBook(null);
-      setUploadTab('file');
+      setUploadTab('library');
       setParseError(err.message);
     });
   }, [incomingUrl, migrationDone, analyzing, rebuilding, handleFile]);
@@ -1563,11 +1549,18 @@ export default function Home() {
         <UpdateNotice />
         {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
         {submitBook && <LibrarySubmitModal title={submitBook.title} author={submitBook.author} onClose={() => setSubmitBook(null)} />}
+        {arrived && (
+          <ReplaceSheet
+            title={arrived.mine.title} fromLibrary={!!arrived.book.state.library}
+            obstacle={typeof arrived.replaced === 'string' ? arrived.replaced : undefined}
+            onReplace={replaceMine} onClose={() => setArrived(null)}
+            onKeep={() => { const { title, author } = arrived.mine; setArrived(null); void loadBookFromMeta(title, author); }}
+          />
+        )}
         <div className="flex items-end border-b border-border px-2 sm:px-6 pt-4 sm:pt-6 overflow-x-auto scrollbar-none">
           {([
-            { key: 'file', label: 'Open a book' },
-            { key: 'mybooks', label: `My Books${savedBooks.length > 0 ? ` (${savedBooks.length})` : ''}` },
             { key: 'library', label: 'Library' },
+            { key: 'mybooks', label: `My Books${savedBooks.length > 0 ? ` (${savedBooks.length})` : ''}` },
           ] as const).map(({ key, label }) => (
             <button
               key={key}
@@ -1599,43 +1592,24 @@ export default function Home() {
           </div>
         </div>
         <div className="flex-1 p-4 sm:p-6">
-          {uploadTab === 'file' ? (
+          {parseError && <p role="alert" className="mx-auto mb-4 max-w-2xl rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{parseError}</p>}
+          {!migrationDone ? null : uploadTab === 'library' ? (
             <>
               <InstallFirst hasBooks={savedBooks.length > 0} />
-              <WelcomeBanner />
-              {parseError && <p role="alert" className="mx-auto mb-4 max-w-sm rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{parseError}</p>}
-              <UploadZone onFile={handleFile} parsing={parsing} />
+              <GithubLibrary
+                saved={savedBooks} onFile={handleFile} parsing={parsing}
+                onShared={(file, { path, sha }, mine) => handleImport(file, { path, sha }, mine)}
+                onOpen={({ title, author }) => loadBookFromMeta(title, author)}
+              />
             </>
-          ) : uploadTab === 'library' ? (
-            <GithubLibrary onFile={handleFile} />
           ) : (
             /* My Books */
             <div className="max-w-2xl">
-              {/* Import */}
-              <div className="mb-5 flex items-center gap-3">
-                <label
-                  htmlFor="book-file-import"
-                  className="flex min-h-11 items-center px-3.5 bg-paper-dark text-ink text-[13px] font-medium rounded-lg cursor-pointer hover:bg-paper-dark/80 transition-colors border border-border"
-                >
-                  Import .castatlas
-                </label>
-                <input
-                  id="book-file-import"
-                  type="file"
-                  accept={sharedTypes}
-                  className="sr-only"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ''; }}
-                />
-                {importError && <p className="text-xs text-danger">{importError}</p>}
-              </div>
+              <div className="mb-5"><OpenFile onFile={handleFile} parsing={parsing} /></div>
               {savedNote && <p role="status" className="mb-4 rounded-xl border border-border bg-paper-raised p-3 text-[13px] text-ink">{savedNote}</p>}
 
               {savedBooks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center min-h-[30vh] gap-3 text-center">
-                  <span className="text-4xl opacity-30">📚</span>
-                  <p className="text-ink-soft font-medium">No books yet</p>
-                  <p className="text-sm text-ink-dim">Books you open will appear here for quick access.</p>
-                </div>
+                <p className="text-sm text-ink-soft">No books yet. The ones you open will be here.</p>
               ) : (
                 <>
                   <div className="flex items-center justify-between mb-3">
@@ -1646,6 +1620,7 @@ export default function Home() {
                   <ul className="space-y-2">
                     {savedBooks.map((entry) => {
                       const analyzed = entry.lastAnalyzedIndex >= 0;
+                      const read = entry.read ?? entry.lastAnalyzedIndex;
                       const queuedJob = queue.find((j) => j.title === entry.title && j.author === entry.author && (j.status === 'waiting' || j.status === 'running'));
                       const fullyProcessed = entry.chapterCount != null && entry.lastAnalyzedIndex >= entry.chapterCount - 1;
                       return (
@@ -1653,7 +1628,7 @@ export default function Home() {
                           <button onClick={() => loadBookFromMeta(entry.title, entry.author)} className="block w-full px-4 pb-1 pt-3 text-left">
                             <span className="block text-base font-medium leading-snug text-ink">{entry.title}</span>
                             <span className="mt-0.5 block text-[13px] text-ink-soft">
-                              {entry.author} · {!analyzed ? 'Not started' : entry.chapterCount ? `${Math.min(100, Math.round(((entry.lastAnalyzedIndex + 1) / entry.chapterCount) * 100))}% read` : 'Started'}
+                              {entry.author} · {read < 0 ? 'Not started' : entry.chapterCount ? `${Math.min(100, Math.round(((read + 1) / entry.chapterCount) * 100))}% read` : 'Started'}
                             </span>
                           </button>
                           <div className="flex flex-wrap items-center px-2 pb-1 text-[13px] text-ink-soft">
