@@ -10,6 +10,7 @@ it('spells a new place as the chapter does', () => {
   // Other words, plurals, and names the reader knows.
   expect(['clock tower', 'hallways', 'Old gallerie'].map(fix)).toEqual(['clock tower', 'hallways', 'Old gallerie']);
   expect(spellAsIn('One galley.', [])('gallery')).toBe('gallery');
+  expect(['Rocinante gallery', 'Rocinate ops deck'].map(spellAsIn('One galley.', ['Rocinante galley']))).toEqual(['Rocinante galley', 'Rocinante ops deck']);
 });
 
 it('follows the name wherever people are', () => {

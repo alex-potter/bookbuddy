@@ -14,7 +14,7 @@ const isSlip = (a: string, b: string) => a[0] === b[0] && (levenshtein(a, b) ===
 /** As often as this, the chapter means it. */
 const OFTEN = 3;
 
-/** Corrects the words of new names that the text never uses, but all but uses. `known` names stay as they are. */
+/** Corrects the words of new names that the text never uses, but nearly does. `known` names stay as they are. */
 export function spellAsIn(text: string, known: string[]): (name: string) => string {
   const counts = new Map<string, number>();
   for (const [w] of text.matchAll(WORD)) counts.set(plain(w), (counts.get(plain(w)) ?? 0) + 1);
@@ -23,9 +23,10 @@ export function spellAsIn(text: string, known: string[]): (name: string) => stri
     const w = plain(word);
     // "Hallways" when the text has one hallway isn't a slip.
     if (counts.has(w) || knownWords.has(w) || counts.has(`${w}s`) || counts.has(w.replace(/e?s$/, ''))) return word;
-    const meant = [...counts].filter(([x, n]) => n >= OFTEN && isSlip(w, x));
+    // Known places say how their words are spelled, too: the chapter may name the galley only once.
+    const meant = [...new Set([...[...counts].filter(([, n]) => n >= OFTEN).map(([x]) => x), ...knownWords])].filter((x) => isSlip(w, x));
     if (meant.length !== 1) return word;
-    const right = meant[0][0];
+    const [right] = meant;
     return (/^\p{Lu}/u.test(word) ? right[0].toUpperCase() + right.slice(1) : right) + (/['’]s$/.exec(word)?.[0] ?? '');
   }));
 }
