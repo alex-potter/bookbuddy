@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2026-12-31, 20:30 Pacific)
+## START HERE (2026-12-31, 21:50 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is public: the website and library (`main`) and Android 0.1.7, with The Great Hunt as the eighth library book, and the fixes for unnamed places, "Alpha Carl" and floors spelled out. Publishing needs the user's OK each time. The user's phone had a build of 12-30 that calls itself 0.1.3, so it should offer the update. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
+**State:** everything is public: the website and library (`main`) and Android 0.1.8, with the choice of books in a series, Dune Messiah, and one library entry for each series. Publishing needs the user's OK each time. To try a release with the real library, push `main` first, open a book from the Library tab on the emulator, then publish the app. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -28,7 +28,7 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
-**Series (12-31, evening, on the branch, NOT public, the user hasn't been asked for the OK yet):**
+**Series (12-31, evening, public in 0.1.8):**
 - The title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it).
 - The library holds one file per series: Dune Chronicles (Dune and Dune Messiah), The Wheel of Time, The Expanse. `joinbooks.py <out> <series> <book1> <book2>` joins finished books that were read one after the other. The single files are in `single/` of the tools folder, for the checks that want Caliban's War.
 - Dune and Dune Messiah were read again with 3.5 as one story (`dune18-read1.json`, `dune18-read2.json`) and corrected by hand: `fixdune18.py`, then `fixmessiah.py`, give `dunes.json`. Messiah's chapters have no names, so we number them. The next books are in `txt/dune.json` too; go on from `dunes.json`.
