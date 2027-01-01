@@ -13,5 +13,5 @@ export function findBooks<T>(query: string, books: T[], textOf: (book: T) => str
   const matching = (fits: (asked: string, word: string) => boolean) => books.filter((_, i) => asked.every((a) => texts[i].some((w) => fits(a, w))));
   const exact = matching((a, w) => w.startsWith(a));
   // Two swapped letters count as two changes.
-  return exact.length ? exact : matching((a, w) => w.startsWith(a) || (a.length > 3 && a[0] === w[0] && levenshtein(a, w) <= (a.length > 5 ? 2 : 1)));
+  return exact.length ? exact : matching((a, w) => w.startsWith(a) || (a.length > 2 && a[0] === w[0] && levenshtein(a, w) <= (a.length > 5 ? 2 : 1)));
 }

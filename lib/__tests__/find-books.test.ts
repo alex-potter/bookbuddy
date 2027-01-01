@@ -14,6 +14,7 @@ it('finds a book by title, author or a book of its series, while it is being typ
 });
 it('forgives a slip, but doesn’t make things up', () => {
   expect(find('tolkein')).toEqual([1]);
+  expect(find('calibans wor')).toEqual([0]);
   expect(find('leviathon wakes')).toEqual([0]);
   expect(find('the blade itself')).toEqual([]);
   expect(find('the name of the wind')).toEqual([]);
