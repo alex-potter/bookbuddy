@@ -24,7 +24,7 @@ export function namedByNarrator(text: string): (c: Pick<Character, 'name' | 'ali
 
 /** What the model itself says of somebody who isn't there. */
 const MENTIONED = /^(?:(?:is|was|are|were|has been|gets?) )?(?:only |briefly |indirectly |also )?(?:mention(?:ed|s)|referred to|referenced|discussed|talked about|remembered|recalled|quoted|described|spoken of|named|listed)\b/i;
-const FROM_AFAR = /\b(?:messag(?:es?|ed|ing)|communicat(?:es?|ed|ing)|coordinat\w*|chats?|contact(?:s|ed)|checks in|calls?|called|speaks?|spoke|talks?|sends?|sent|warns?|warned|reports?|reported|advises|appears?|provides?)\b.{0,60}?\b(?:chat|comms?|terminal|radio|video|screen|message|messages|messaging|recap|recording|link|off-screen|remotely)\b|^(?:\p{Lu}[\p{L}'’.-]*\s){0,3}(?:messag|communicat)(?:es|ed)\b/iu;
+const FROM_AFAR = /\b(?:messag(?:es?|ed|ing)|communicat(?:es?|ed|ing)|coordinat\w*|chats?|contact(?:s|ed)|checks in|calls?|called|speaks?|spoke|talks?|sends?|sent|warns?|warned|reports?|reported|advises|appears?|provides?|hosts?)\b.{0,60}?\b(?:chat|comms?|terminal|radio|video|screen|message|messages|messaging|recap|recording|broadcast|transmission|connection|link|off-screen|remotely)\b|^(?:\p{Lu}[\p{L}'’.-]*\s){0,3}(?:messag|communicat)(?:es|ed)\b/iu;
 const LEFT = /\b(?:leaves?|left|leaving|depart\w*|escap\w*|fle(?:es|d|eing)|vanish\w*|disappear\w*|abduct\w*|kidnap\w*|taken|takes? off|missing|lost|captured|gone|abandon\w*|runs? away|ran away|sets? (?:off|out)|travel\w*)\b/i;
 /** What they do comes first in the note: "prepares the ship for an emergency departure" isn't leaving. */
 const hasLeft = (c: Character) => LEFT.test((c.recentEvents ?? '').split(/[,;.]| and | before | while /)[0]);
