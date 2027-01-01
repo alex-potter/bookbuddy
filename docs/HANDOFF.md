@@ -34,7 +34,11 @@ Tried and dropped: naming hills, forests and villages after what they are in, as
 - **Tried and dropped:** taking a scene out of a known place the chapter doesn't name (mostly right places: Rocinante, Privet Drive); a rule for voices on a radio (most are in the room by the end); asking who is where in every chapter (171 instead of about 172 of 196, for one more request each); counting people as present only by a name of their own (no change).
 - **Storage and retrieval, a graph?** Looked into for the user. The snapshots already are one: people, places inside places, relationships, chapter by chapter, and `relevantPlaces` walks it. What the AI needs was nearly always offered (137 of 138); the trouble was too much else. So better filtering helps (57 to 64 of 72 in a live test on 20 chapters) and a graph database or embeddings wouldn't. The `entity-graph` store in IndexedDB is written after every chapter and never read (`retrieveContext` has no caller): remove it, with the user's OK.
 - **Never tuned on:** Dark Matter (`dark1`, `dark2`), until the two fixes it led to (present tense, "ONE"). Take another unknown book next, such as Salammbô from `eval/chapters/cache`. Sanderson's folder is empty.
-- **Running:** `cal19.sh` reads Caliban's War with all of it, and waits for midnight when the free requests are used up. Then: `cal-key.py cal19-state.json -v`, correct by hand, `publish1.mts`, `joinbooks.py` for The Expanse. Leviathan Wakes has no key yet, and deserves the same.
+- **Caliban's War is done** (`cal19-read1.json`, then `fixcal19.py`): 90% right by the key from the machine alone, against 82% for the published copy, and corrected by hand since. `fixlw2.py` marks the crews of the Canterbury and the Donnager as dead. The Expanse on the branch has both, all with 3.5.
+- **`lib/spelling.ts`:** new places are spelled as the chapter spells them ("gallery" for the galley, "Amirlyn").
+- **Salammbô** (`salam`), never tuned on: all deaths right, nobody doubled, the armies followed.
+- **Running:** Harry Potter again (`hp19`), the last library book made with 3.1. Then compare with `single`-style copy in `books/` and correct by hand (`fixbook.py` has the old corrections).
+- **Waiting for the user's OK:** publish the branch (website, library) and Android 0.1.9.
 
 **Series (12-31, evening, public in 0.1.8):**
 - The title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it).
