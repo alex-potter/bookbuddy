@@ -50,7 +50,7 @@ export function reportedDead(after: AnalysisResult, text: string): Character[] {
     if (c.status === 'dead' || c.importance === 'minor') return false;
     // A surname that several share says nothing about which of them it was.
     const own = [...partsOf(c)].filter((w) => owners.get(w) === 1).map((w) => w.replace(/[^\p{L}\p{N}'’-]/gu, ''));
-    return own.some((w) => { const name = `${w[0]?.toUpperCase()}${w.slice(1)}`; return w.length > 2 && text.includes(name) && reports(name).some((r) => r.test(text)); });
+    return own.some((w) => { const name = `${w[0]?.toUpperCase()}${w.slice(1)}`; return w.length > 1 && text.includes(name) && reports(name).some((r) => r.test(text)); });
   });
 }
 

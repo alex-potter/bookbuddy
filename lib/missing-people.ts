@@ -60,7 +60,7 @@ export function missingPeople(text: string, returned: Character[], known: Charac
   const isPlace = new Set(places.flatMap((p) => nameParts(p.name)));
   const people = new Map<string, number>();
   for (const [key, { word, acts }] of actors(text)) {
-    if (key.length < 3 || accounted.has(key) || TITLES.has(key) || NOT_NAMES.has(key)) continue;
+    if (!nameParts(word).length || accounted.has(key) || TITLES.has(key) || NOT_NAMES.has(key)) continue;
     const owners = known.filter((c) => partsOf(c).includes(key));
     // Several people share it, like a surname, so there's no telling who is meant.
     if (owners.length > 1 || (!owners.length && isPlace.has(key))) continue;

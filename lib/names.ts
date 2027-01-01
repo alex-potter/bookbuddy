@@ -7,12 +7,16 @@ export const TITLES = new Set((
 
 const plain = (word: string) => word.toLowerCase().replace(/[’‘]/g, "'").replace(/'s$/, '');
 
+const SHORT_WORDS = new Set('ah al am an as at be by da de di do du eh el go ha he hi hm if in is it jr la le lo me mr ms my no of oh ok on or so sr st to um up us va we ye'.split(' '));
+/** Two letters are enough for a name, such as Michio Pa, Bo or Io, but not "UN", or "He" at the start of a sentence. */
+const isShortName = (word: string) => /^\p{Lu}\p{Ll}(?:['’]s)?$/u.test(word) && !SHORT_WORDS.has(plain(word));
+
 /** The parts of a name that point to a person or place: "Rand al'Thor" gives "rand" and "al'thor". */
 export function nameParts(name: string): string[] {
   return (name.match(/[\p{L}\p{N}][\p{L}\p{N}'’‘-]*/gu) ?? [])
-    .filter((w) => /\p{Lu}/u.test(w))
+    .filter((w) => /\p{Lu}/u.test(w) && (plain(w).length >= 3 || isShortName(w)))
     .map(plain)
-    .filter((w) => w.length >= 3 && !TITLES.has(w));
+    .filter((w) => !TITLES.has(w));
 }
 
 /** Two names with a part in common, such as "Tyrion" and "Tyrion Lannister". */
