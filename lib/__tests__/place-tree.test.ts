@@ -398,3 +398,21 @@ it('never puts one planet on another, but a level in its dungeon', () => {
   expect(inside('dungeon floor 3', 'World Dungeon')).toBe('World Dungeon');
   expect(inside('Io surface', 'Io')).toBe('Io');
 });
+
+it('lets a ship go when the narrator says it took off and nobody is left ashore', () => {
+  const person = (name: string, currentLocation: string, stops?: string[]) => ({ name, currentLocation, ...(stops && { stops }) }) as unknown as Character;
+  const port = (text: string, ...people: Character[]) => setSail({ summary: '', characters: people, locations: [{ name: 'Harbor town', description: '' }, { name: 'the Grey Gull', description: '', moves: true, parentLocation: 'Harbor town' }] } as AnalysisResult, new Set(people.map((p) => p.name)), new Set(['grey gull']), text).locations?.[1].parentLocation;
+  const aboard = person('Ana', 'the Grey Gull', ['Harbor town', 'the Grey Gull']);
+  expect(port('They ran up the plank, and the Gull cast off.', aboard)).toBeUndefined();
+  expect(port('They ran up the plank and sat down.', aboard)).toBe('Harbor town');
+  expect(port('“Has the Gull cast off?” she asked.', aboard)).toBe('Harbor town');
+  expect(port('The Gull cast off.', aboard, person('Tom', 'Harbor town'))).toBe('Harbor town');
+});
+
+it('offers a place for its own words, not for the planet in its name', () => {
+  const place = (name: string, parentLocation?: string) => ({ name, description: '', ...(parentLocation && { parentLocation }) });
+  const known = { characters: [], locations: [place('Ganymede'), place('Ganymede special hospital area', 'Ganymede'), place('Ganymede station corridors', 'Ganymede')] };
+  const names = (text: string) => formatPlaces(known, text, 9999).split('\n').map((l) => l.replace(/^- ([^,(]+).*$/, '$1').trim());
+  expect(names('She woke up in a hospital on Ganymede, with no specific memory.')).toEqual(['Ganymede']);
+  expect(names('They ran down the corridors of Ganymede Station.')).toEqual(['Ganymede', 'Ganymede station corridors']);
+});

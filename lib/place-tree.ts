@@ -7,6 +7,7 @@
 
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
+import { narration } from './narration';
 import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, levelNumber, nameParts, namesLevel, numberedKey } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
@@ -560,24 +561,33 @@ export function forgetShortNames(r: AnalysisResult, text: string, recent?: strin
   };
 }
 
+const TOOK_OFF = '(?:(?:had |slowly |finally )?(?:blasted|lifted|took|rocketed|pushed|cast) off|launched|undocked|set sail|(?:pulled|sailed|slid|moved) (?:away|out)|rose into|got under way|left (?:the )?(?:dock|port|harbou?r|station|orbit|ground))';
 /**
  * Take ships that have left out of port. The text says when one arrives, but seldom that it isn't there
  * any more. When people are aboard, nobody is ashore, and the chapter (`placed`) doesn't put the ship
  * there again, it is under way. Call before `finishStops`, with everyone in the chapter.
  */
-export function setSail(r: AnalysisResult, present: Set<string>, placed: Set<string>): AnalysisResult {
+export function setSail(r: AnalysisResult, present: Set<string>, placed: Set<string>, text = ''): AnalysisResult {
   const places = (r.locations ?? []).map((p) => ({ ...p }));
   const visited = r.characters.filter((c) => present.has(c.name))
     .flatMap((c) => [...(c.stops ?? []), c.currentLocation])
     .flatMap((at) => findPlace(places, at) ?? []);
   let left = false;
+  const told = text && narration(text);
+  /** "The Roci blasted off of Ganymede": said of this ship, and everybody who was ashore has come aboard. */
+  const tookOff = (ship: LocationInfo, port: LocationInfo) => {
+    const names = namesOf(ship).flatMap((n) => nameParts(n)).filter((w) => w.length > 3).map((w) => w.replace(/[^\p{L}\p{N}'-]/gu, '')).map((w) => `${w[0].toUpperCase()}${w.slice(1, 4)}\\p{L}*`); // "the Roci" for the Rocinante
+    if (!told || !names.length || !new RegExp(`(?<!\\p{L})(?:${names.join('|')})(?:['’]s \\p{L}+)? ${TOOK_OFF}`, 'u').test(told)) return false;
+    const ends = r.characters.filter((c) => present.has(c.name)).flatMap((c) => { const at = findPlace(places, c.currentLocation); return at ? [[at, ...placesAround(at, places)]] : []; });
+    return ends.some((a) => a.includes(ship)) && !ends.some((a) => a.includes(port) && !a.includes(ship));
+  };
   for (let again = true; again;) {
     again = false;
     for (const ship of places) {
-      const port = ship.moves && !ship.placedByReader && !placed.has(key(ship.name)) ? findPlace(places, ship.parentLocation) : undefined;
-      if (!port) continue;
+      const port = ship.moves && !ship.placedByReader ? findPlace(places, ship.parentLocation) : undefined;
+      if (!port || (placed.has(key(ship.name)) && !tookOff(ship, port))) continue;
       const around = visited.map((at) => [at, ...placesAround(at, places)]);
-      if (!around.some((a) => a.includes(ship)) || around.some((a) => a.includes(port) && !a.includes(ship))) continue;
+      if (!around.some((a) => a.includes(ship)) || (around.some((a) => a.includes(port) && !a.includes(ship)) && !tookOff(ship, port))) continue;
       delete ship.parentLocation;
       delete ship.parentQuote;
       // A ship aboard a station that also leaves is looked at again.
@@ -616,26 +626,39 @@ export function renameWhereabouts(c: Character, rename: (name: string) => string
 /** The biggest building a place is in: the ship of a cabin, or the place itself. */
 const buildingOf = (p: LocationInfo, places: LocationInfo[]) => [p, ...placesAround(p, places)].filter((o) => o.size === 'room' || o.size === 'site').pop() ?? p;
 
+const wordsOf = (name: string) => key(name).replace(/['’]s\b/g, '').split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+/** Says what sort of place it is, not which. */
+const PLAIN_ROOM = /^(?:rooms?|areas?|sections?|sector|spaces?|places?|sites?|main|near|outside|inside|above|below|behind|beneath|unnamed|small|large|with|from)$/;
 /**
  * The places a chapter can be about: those it names, and those its people were in when it began, with
  * what they are inside and the rooms of those buildings. Someone not seen in the `recent` chapters may
  * be anywhere by now, so their last place doesn't count.
  */
-function relevantPlaces(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string, recent?: string[]): Set<LocationInfo> {
+export function relevantPlaces(r: Pick<AnalysisResult, 'characters' | 'locations'>, text: string, recent?: string[]): Set<LocationInfo> {
   const places = r.locations ?? [];
   const haystack = ` ${key(text).replace(/[^\p{L}\p{N}']+/gu, ' ')} `;
-const inText = capitalizedWords(text);
+  const inText = capitalizedWords(text);
+  const initials = (name: string) => (name.match(/\p{Lu}[\p{L}'’]*(?:\s+\p{Lu}[\p{L}'’]*)+/gu) ?? []).map((run) => run.split(/\s+/).map((w) => w[0]).join('').toLowerCase());
   const says = (name: string) => {
     const n = key(name).replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
     if (n.length > 2 && haystack.includes(` ${n}`)) return true;
     // By part of its name, or its initials: "the Hague" and "the UN" for the "United Nations complex in the Hague".
-    const initials = (name.match(/\p{Lu}[\p{L}'’]*(?:\s+\p{Lu}[\p{L}'’]*)+/gu) ?? []).map((run) => run.split(/\s+/).map((w) => w[0]).join('').toLowerCase());
-    return nameParts(name).some((w) => inText.has(w)) || initials.some((w) => inText.has(w));
+    return nameParts(name).some((w) => inText.has(w)) || initials(name).some((w) => inText.has(w));
   };
   const isHere = (c: Character) => [c.name, ...(c.aliases ?? [])].some((n) => nameParts(n).some((w) => inText.has(w)));
   const isLeft = leftBehind(r, text);
+  /**
+   * Whether the chapter has the words that set a place apart from what it is in. Names of rooms begin with their
+   * planet's, so "Ganymede" alone once offered every place there, and a hospital became the lab two chapters before.
+   */
+  const isMeant = (name: string, p: LocationInfo) => {
+    const theirs = new Set(placesAround(p, places).flatMap((o) => wordsOf(o.name)));
+    // A name of its own is enough: "the UN" for the United Nations complex.
+    if (nameParts(name).some((w) => !theirs.has(w) && inText.has(w)) || initials(name).some((w) => inText.has(w))) return true;
+    return wordsOf(name).filter((w) => w.length > 3 && !theirs.has(w) && !PLAIN_ROOM.test(w)).every((w) => haystack.includes(` ${w.replace(/(?:ies|es|s|y)$/, '')}`));
+  };
   const start = [
-    ...places.filter((p) => namesOf(p).some(says)),
+    ...places.filter((p) => namesOf(p).some((n) => says(n) && isMeant(n, p))),
     ...r.characters.filter((c) => isHere(c) && (!recent || recent.includes(c.lastSeen))).flatMap((c) => findPlace(places, c.currentLocation) ?? []),
   ].filter((p) => !isLeft(p) || levelOf(p, places) === p);
   const buildings = new Set(start.map((p) => buildingOf(p, places)).filter((b) => b.size === 'site' || b.size === 'room'));

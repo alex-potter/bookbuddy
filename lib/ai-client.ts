@@ -619,7 +619,7 @@ export async function analyzeChapterClient(
       onEvent({ ...event, ...(moments.length && { moments }) });
     }
   }
-  accumulated = comeAlong(setSail(accumulated!, present, placed), previousResult, present);
+  accumulated = comeAlong(setSail(accumulated!, present, placed, chapter.text), previousResult, present);
   const loose = peopleWithoutArc(accumulated!, present);
   if (loose.length) {
     try {
