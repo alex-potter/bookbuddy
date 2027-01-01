@@ -2,11 +2,11 @@
 
 Written 2026-12-30. Delete this file once the work below is done.
 
-## START HERE (2027-01-01, night)
+## START HERE (2027-01-01, 05:00 Pacific)
 
 **The goal, in the user's words:** "simple and reliable", "reliability and accuracy". General engine improvements matter more than polishing single books. The library is analyzed again once the engine stops improving. Always write this handoff before the last 5% of context, then stop.
 
-**State:** everything is public: the website and library (`main`) and Android 0.1.8, with the choice of books in a series, Dune Messiah, and one library entry for each series. Publishing needs the user's OK each time. To try a release with the real library, push `main` first, open a book from the Library tab on the emulator, then publish the app. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
+**State:** everything is public: the website and library (`main`) and Android 0.1.9, with the accuracy round below and The Expanse read again. Publishing needs the user's OK each time. To try a release with the real library, push `main` first, open a book from the Library tab on the emulator, then publish the app. When building for Android with `next build` directly, delete `sw.js`, `manifest.json`, `_pwa-meta.html`, `library.json` and `workbox-*` from `out/` before `cap sync`, and compare the file list with the last release.
 
 **New today:** the app is called Cast Atlas (repository, site `/cast-atlas/`, Android ID `app.castatlas`; local folders keep the old name). No spoilers past the bookmark, and none before starting. Three tabs (Map, Chapter, Look up), one chapter bar, one chapter list, "Do you remember this?" to stop partway through a chapter. Exports say model and date, and the library asks for books made with a better model. `CLAUDE.md` explains each.
 
@@ -28,7 +28,13 @@ Two requests per chapter: the user said yes on 12-31, because people read chapte
 
 Tried and dropped: naming hills, forests and villages after what they are in, as for houses. It listed the forbidden forest twice.
 
-**Accuracy round (1-1, on the branch, not public).** The user: "keep iterating on accuracy as long as you can without my input", "these apply to parsing any book". Publishing still needs the OK.
+**NEXT (the user, 1-1): "a big sticking point is still the interaction with the library (sharing, updating existing entries etc), and the initial onboarding -> first book. Do we start in the library?"** Looked into, nothing built, the user hasn't chosen yet. Facts, on the live site (`webkit/firstrun.js <out>`):
+- **Opening a library book again wipes the reader's copy without asking:** the bookmark, corrections, and chapters they analyzed beyond it (`importBookFile` in `app/page.tsx` saves over it). Bookmark 19 became none. Fix this first. The library list also doesn't say which books the reader has, or that a newer version exists.
+- **First screen:** "Open a book", with an install box and a four-step "Getting started" above the button, so on an iPhone the button is below the fold. It needs a file without copy protection, then a Gemini key, before anything is seen. The library needs neither, and is the third tab.
+- **Sharing:** makes a .zip, opens GitHub, and the reader has to attach the file there, with an account. `library-submission.yml` then makes a pull request. All submissions so far are the user's own. A book of a series (only Caliban's War) would become an entry beside The Expanse.
+- **Recommended:** (1) never overwrite: "Open" goes on where they were, "Update" replaces the analysis and keeps the bookmark; (2) new readers start in the library, with "My book isn't here" for a file; (3) simpler sharing, which needs a small server or form to take the file without a GitHub account: the user's decision.
+
+**Accuracy round (1-1, public in 0.1.9).** The user: "keep iterating on accuracy as long as you can without my input", "these apply to parsing any book". Publishing still needs the OK.
 - **Answer key:** `cal-key.py <state> -v` scores who is where at the end of each chapter of Caliban's War, whatever places are called, made from the text. The published copy, corrected by hand, has 79%; a new reading 81%; with the rules below replayed 86%. Use it, not the old copy, as the truth. `moves.py <state> <book> <from> <to>` prints paths beside the sentences where people move.
 - **New rules:** `lib/last-scene.ts` (a question about the last scene when somebody is listed apart, in 1 of 8 chapters), `keepTalkedAbout` (the last known place instead of "Unknown" for people who don't act in the chapter), `reportedDead`, `setSail` with the chapter's text (a ship that "took off"), `relevantPlaces` (a place is offered for its own words), `isFirstPerson` for the present tense, chapters called "ONE", and `RefusedError` (Google's filter refuses chapter 7 of Caliban's War every time; for the library it is added by hand, from `cal18-read1.json` index 72).
 - **Tried and dropped:** taking a scene out of a known place the chapter doesn't name (mostly right places: Rocinante, Privet Drive); a rule for voices on a radio (most are in the room by the end); asking who is where in every chapter (171 instead of about 172 of 196, for one more request each); counting people as present only by a name of their own (no change).
@@ -39,7 +45,6 @@ Tried and dropped: naming hills, forests and villages after what they are in, as
 - **Salammbô** (`salam`), never tuned on: all deaths right, nobody doubled, the armies followed.
 - **Harry Potter** was read again (`hp20`) and compared (`cmpbook.py <state> <first> <library file>`): not better than the library's copy, which is 13 of 17 chapters from 3.5 and corrected by hand. Kept as it is. It did show that rooms ended up in "Hogwarts castle exterior": `buildingsNotOutsides`.
 - **Next ideas:** an answer key for Leviathan Wakes and for Dune Messiah's chapter ends, in the way of `cal-key.py`; The Dragon Reborn or Abaddon's Gate for the library; people aboard a ship that is destroyed (only the captain was marked dead on the Canterbury).
-- **Waiting for the user's OK:** publish the branch (website, library) and Android 0.1.9.
 
 **Series (12-31, evening, public in 0.1.8):**
 - The title opens a choice of books (`BookPicker`, `lib/focus-books.ts`; `webkit/series.js` checks it).
