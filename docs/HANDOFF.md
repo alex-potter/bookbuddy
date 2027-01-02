@@ -42,7 +42,9 @@ Tried and dropped: naming hills, forests and villages after what they are in, as
 **The Wheel of Time is being read.** Same steps as for The Expanse, in `~/.cache/bookbuddy-work`:
 - `txt/wot3.json` to `wot14.json` are The Dragon Reborn to A Memory of Light (chapters 150-206, 209-266, 269-325, 329-385, 388-429, 434-465, 469-504, 507-538, 541-579, 585-636, 640-698, 701-751). New Spring is left out: it is a prequel.
 - The Great Hunt is corrected again (`fix_wot2.py`, `wot2-fixed.json`): Ingtar, Bornhald's hills, Aginor, Basil Gill. The library still has the older copy, so join from `wot2-fixed.json`.
-- `series.sh wot3 150 206` started on 1-2 at 00:39. About three books a day fit into the free requests.
+- **The Dragon Reborn is read and corrected** (`fix_wot3.py`, `wot3-fixed.json`). The Shadow Rising started on 1-2 at 01:00: `series.sh wot4 209 266`, state `wot4-state.json`, rules with the fix for borders. A book takes 11 to 20 minutes, and about three a day fit into the free requests.
+- Before the corrections run `unlisted.py <state> <from> <to>`: those places go in `PLACES`. New in `fixlib.py`: `SPLIT` (an unnamed inn or camp taken for one in another town) and `KEEP` (people who are only mentioned or dreamed of).
+- The mistake seen most: with several groups in a chapter, the model uses one group's known stable, inn or street for the other's. It writes the wrong name itself. Rules against that did more harm than good before, see "Tried and dropped".
 - **Old aliases (Timothy): no rule.** In 11 readings it would fire 14 times and be right twice, and each mistake splits a main character in two. `flags.py` now says "a secret?" instead: check those by hand.
 
 **Faster checks:** `release-build.sh` builds the website and the signed app side by side in under a minute, and `webkit/all.sh <site> <out>` runs all phone-size checks at once in 70 seconds. `moments.js` and `events.js` are expected to fail (see below); `shared.js` checks the same feature. `series.js` and `shared.js` can't read version 4 files: give them Dune.
