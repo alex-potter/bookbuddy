@@ -9,6 +9,7 @@ import { askForMissing,
   SYSTEM_PROMPT,
   buildFullPrompt,
   buildUpdatePromptTiered,
+  knownNames,
   mergeDelta,
   recoverPartialJson,
   extractObjectsFromArray,
@@ -505,14 +506,17 @@ export async function analyzeChapterClient(
     const { narrator: _, ...teller } = narrator ?? ({} as Character);
     const updated = narrator ? [teller as Character, ...told] : told;
     grounded.updatedCharacters = updated;
-    const characters = updated.filter((c) => !talkedAbout.has(c.name));
-    for (const c of characters) present.add(c.name);
     const locations = grounded.updatedLocations ?? [];
     for (const l of locations) if (l.parentLocation) placed.add(placeKey(l.name));
-    const after = mergeDelta(base, grounded);
+    const joined = mergeDelta(base, grounded);
+    // The reader knows "James Holden" as "Jim Holden", so the chapter calls him that, too.
+    const called = knownNames(joined.characters);
+    const after = { ...joined, arcs: joined.arcs?.map((a) => ({ ...a, characters: [...new Set((a.characters ?? []).map(called))] })) };
+    const characters = updated.filter((c) => !talkedAbout.has(c.name)).map((c) => ({ ...c, name: called(c.name) }));
+    for (const c of characters) present.add(c.name);
     const event: ChapterEvent = {
       summary: grounded.summary ?? '',
-      characters: characters.map((c) => c.name),
+      characters: [...new Set(characters.map((c) => c.name))],
       locations: locations.map((l) => l.name),
       characterSnapshots: characters,
       locationSnapshots: locations,

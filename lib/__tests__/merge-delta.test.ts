@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult } from '@/types';
-import { mergeDelta } from '../ai-shared';
+import { mergeDelta, knownNames } from '../ai-shared';
 
 type Character = AnalysisResult['characters'][number];
 const person = (name: string, aliases: string[] = []) => ({ name, aliases, importance: 'minor', status: 'alive' }) as unknown as Character;
@@ -87,4 +87,15 @@ it('keeps two people with one first name apart when both have a family, but not 
   expect(merge(...court, person('Robert Arryn'))).toEqual(['Renly Baratheon', 'Jon Arryn', 'Robert', 'Robert Arryn']);
   expect(merge(...court, person('Robert Baratheon'))).toHaveLength(3);
   expect(merge(person('Viserys Targaryen'), person('Daenerys', ['Daenerys Stormborn']), person('Daenerys Targaryen'))).toHaveLength(2);
+});
+
+it('keeps the first name the reader knows', () => {
+  const before = { characters: [{ name: 'Jim Holden', aliases: ['James Holden'] }], locations: [], arcs: [], summary: '' } as unknown as Parameters<typeof mergeDelta>[0];
+  const after = mergeDelta(before, { updatedCharacters: [{ name: 'James Holden', aliases: [] }] as unknown as typeof before.characters });
+  expect(after.characters.map((c) => c.name)).toEqual(['Jim Holden']);
+});
+
+it('finds what someone is listed as, unless two share the name', () => {
+  const called = knownNames([{ name: 'Jim Holden', aliases: ['James Holden', 'Captain'] }, { name: 'Michio Pa', aliases: ['Captain'] }]);
+  expect(['James Holden', 'Captain', 'Michio Pa', 'Nobody'].map(called)).toEqual(['Jim Holden', 'Captain', 'Michio Pa', 'Nobody']);
 });

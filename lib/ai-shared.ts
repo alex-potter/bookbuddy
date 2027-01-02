@@ -396,8 +396,22 @@ const IMPORTANCE_ORDER: Record<string, number> = { main: 3, secondary: 2, minor:
 
 /** The longer form of one name. Of two different names, the new one ("Strider" becomes "Aragorn"), unless the old one is fuller. */
 function betterName(old: string, now: string): string {
+  // "James Holden" is no fuller than "Jim Holden", whom the reader knows by that name.
+  const [before, after] = [nameParts(old), nameParts(now)];
+  if (shareParts(old, now) && before.length > 1 && before.length === after.length && before[0] !== after[0]) return old;
   if (shareParts(old, now)) return now.length >= old.length ? now : old;
   return Math.min(nameParts(now).length, 2) >= Math.min(nameParts(old).length, 2) ? now : old;
+}
+
+/** What people are listed as, by any of their names. A name that several go by stays as it is. */
+export function knownNames(people: Named[]): (name: string) => string {
+  const plain = (n: string) => n.toLowerCase().trim();
+  const listed = new Set(people.map((p) => plain(p.name)));
+  return (name) => {
+    if (listed.has(plain(name))) return name;
+    const owners = people.filter((p) => p.aliases?.some((a) => plain(a) === plain(name)));
+    return owners.length === 1 ? owners[0].name : name;
+  };
 }
 
 export function mergeDelta(
