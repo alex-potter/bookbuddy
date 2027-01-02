@@ -20,7 +20,7 @@ import { groundMoments, momentsPrompt, type RawMoment } from './moments';
 import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
-import { spellPlaces } from './spelling';
+import { accentsAsKnown, spellPlaces } from './spelling';
 import { apartAtTheEnd, joinLastScene, lastScenePrompt, type Seen } from './last-scene';
 import { addParents, addWhereabouts, buildingsNotOutsides, checkPlaces, clearStops, comeAlong, dropTitles, finishStops, formatPlaces, findPlace, fixCapitals, forgetShortNames, hideLeftBehind, levelNote, nameRooms, onThisLevel, placeByName, roomsIndoors, setSail, placeKey, stopsOf, renameWhereabouts } from './place-tree';
 import { countChapter, countTokens, forgetLimits, markCreditGone, markUsedUp, markWorking, modelsToTry } from './gemini-usage';
@@ -481,6 +481,8 @@ export async function analyzeChapterClient(
   recent?: string[],
 ): Promise<AnalysisResult> {
   const settings = loadAiSettings();
+  const asKnown = accentsAsKnown(chapter.text, previousResult?.characters ?? []);
+  chapter = { ...chapter, text: asKnown(chapter.text) };
   const contextWindow = settings.provider === 'ollama' ? await ollamaContextFor(settings) : undefined;
   const maxTokens = resolveMaxOutputTokens({ contextWindow, floor: settings.provider === 'gemini' ? 16_384 : 8192 });
 
@@ -498,7 +500,7 @@ export async function analyzeChapterClient(
 
   let accumulated = previousResult && forgetShortNames(clearStops(previousResult), chapter.text, recent);
   const merge = (before: AnalysisResult, delta: ChapterDelta, chunk: (typeof chunks)[number]) => {
-    const grounded = groundInText(delta, chapter.title, chunk.text, before);
+    const grounded = groundInText(JSON.parse(asKnown(JSON.stringify(delta))), chapter.title, chunk.text, before);
     const narrator = narratorOf((grounded.updatedCharacters ?? []).filter((c) => c.narrator));
     const base = nameNarrator(before, narrator);
     const others = (grounded.updatedCharacters ?? []).filter((c) => c !== narrator);
@@ -592,7 +594,7 @@ export async function analyzeChapterClient(
     }
 
     // Now and then a model lists one or two people and stops. Ask once more, just for the rest.
-    const grounded = groundInText(delta, chapter.title, chunk.text, known);
+    const grounded = groundInText(JSON.parse(asKnown(JSON.stringify(delta))), chapter.title, chunk.text, known);
     const soFar = mergeDelta(known, grounded);
     const missing = missingPeople(chunk.text, grounded.updatedCharacters ?? [], known.characters, soFar.locations);
     if (isFirstPerson(chunk.text) && !grounded.updatedCharacters?.some((c) => c.narrator)) missing.push('the narrator, who says "I"');

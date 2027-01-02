@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Character } from '@/types';
-import { spellAsIn, spellPlaces } from '../spelling';
+import { accentsAsKnown, spellAsIn, spellPlaces } from '../spelling';
 
 const text = 'The galley was dark. In the galley, the galley lights hummed. The Amyrlin spoke. The Amyrlin rose. The Amyrlin left. They moved toward it, toward it, toward the hallway.';
 
@@ -16,4 +16,11 @@ it('spells a new place as the chapter does', () => {
 it('follows the name wherever people are', () => {
   const r = spellPlaces({ updatedLocations: [{ name: 'gallery', description: '' }], updatedCharacters: [{ name: 'Alex', currentLocation: 'gallery', stops: ['cockpit', 'gallery'] } as unknown as Character] }, [], text);
   expect([r.updatedLocations?.[0].name, r.updatedCharacters?.[0].currentLocation, r.updatedCharacters?.[0].stops]).toEqual(['galley', 'galley', ['cockpit', 'galley']]);
+});
+
+it('keeps the accents the reader knows a name by', () => {
+  const known = [{ name: 'Paolo Cortazár', aliases: [] }];
+  expect(accentsAsKnown('Cortázar smiled.', known)('Dr. Cortázar and Paolo')).toBe('Dr. Cortazár and Paolo');
+  expect(accentsAsKnown('CORTAZÁR, said the sign.', known)('CORTAZÁR')).toBe('CORTAZÁR');
+  expect(accentsAsKnown('Cortázar met Cortazár.', known)('Cortázar')).toBe('Cortázar');
 });

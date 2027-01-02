@@ -5,6 +5,7 @@
 
 import type { Character, LocationInfo } from '@/types';
 import { levenshtein } from './ai-shared';
+import { plainLetters } from './names';
 
 const WORD = /[\p{L}][\p{L}'’-]{4,}/gu;
 const plain = (w: string) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/'s$/, '');
@@ -39,4 +40,22 @@ export function spellPlaces<T extends { updatedLocations?: LocationInfo[]; updat
     ...(reply.updatedLocations && { updatedLocations: reply.updatedLocations.map((p) => (p?.name ? { ...p, name: fix(p.name), ...(p.parentLocation && { parentLocation: fix(p.parentLocation) }) } : p)) }),
     ...(reply.updatedCharacters && { updatedCharacters: reply.updatedCharacters.map((c) => ({ ...c, ...(c.currentLocation && { currentLocation: fix(c.currentLocation) }), ...(c.stops && { stops: c.stops.map((s) => (typeof s === 'string' ? fix(s) : s)) }) })) }),
   };
+}
+
+/**
+ * One book of a series has "Cortazár" and the next "Cortázar". Gives a text the accents the reader knows people by,
+ * or they would be listed twice. A name the text spells both ways is left alone: those may be two people.
+ */
+export function accentsAsKnown(text: string, known: Pick<Character, 'name' | 'aliases'>[]): (s: string) => string {
+  const words = (s: string) => s.match(/\p{Lu}[\p{L}]{3,}/gu) ?? [];
+  const inText = new Set(words(text)), names = new Set(known.flatMap((c) => [c.name, ...(c.aliases ?? [])]).flatMap(words));
+  const byLetters = new Map<string, string[]>();
+  for (const n of names) byLetters.set(plainLetters(n), [...(byLetters.get(plainLetters(n)) ?? []), n]);
+  const respelled = new Map<string, string>();
+  for (const w of inText) {
+    const [as, ...more] = byLetters.get(plainLetters(w)) ?? [];
+    // "POLICE" on a sign and "Police" differ by more than accents.
+    if (as && !more.length && as !== w && !inText.has(as) && as.toLowerCase() !== w.toLowerCase()) respelled.set(w, as);
+  }
+  return respelled.size ? (s) => s.replace(/\p{Lu}[\p{L}]{3,}/gu, (w) => respelled.get(w) ?? w) : (s) => s;
 }
