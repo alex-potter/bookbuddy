@@ -254,7 +254,7 @@ export default function CharacterMap({
     return moving;
   }, [arrange, nodes, target]);
 
-  const holder = useRef<HTMLDivElement>(null);
+  const [holder, setHolder] = useState<HTMLDivElement | null>(null);
   const range = useMemo(() => ({ min: 0.15, max: 40 }), []);
 
   const tap = (px: number, py: number) => {
@@ -440,7 +440,7 @@ export default function CharacterMap({
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <div ref={holder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
+        <div ref={setHolder} className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-paper active:cursor-grabbing" role="application" aria-label="Map of places and people. Use the list of people below to find someone.">
           <svg width={size.w} height={size.h} className="absolute inset-0" aria-hidden>
             {drawn.map((n) => {
               const chosen = place === n || whereabouts?.node === n, b = at(n).box;

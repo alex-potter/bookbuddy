@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Box } from '@/lib/place-layout';
 
 /**
@@ -37,7 +37,8 @@ function flight(from: Camera, to: Camera, view: number): (t: number) => Camera {
  * animated and returns true while it still needs frames.
  */
 export function useMapCamera(
-  ref: RefObject<HTMLDivElement | null>,
+  /** The map's frame, once it is there: a book that isn't started has none yet. */
+  el: HTMLDivElement | null,
   { onTap, onFrame, range, size, setSize }: {
     onTap: (x: number, y: number) => void;
     onFrame: (dt: number, camera: Camera) => boolean;
@@ -93,17 +94,15 @@ export function useMapCamera(
   }, [flyTo]);
 
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref, setSize]);
+  }, [el, setSize]);
 
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const fingers = new Map<number, { x: number; y: number }>();
     let travelled = 0;
@@ -166,7 +165,7 @@ export function useMapCamera(
       el.removeEventListener('pointercancel', up);
       el.removeEventListener('wheel', wheel);
     };
-  }, [ref, wake]);
+  }, [el, wake]);
 
   return { camera, wake, flyTo, flyToBox };
 }
