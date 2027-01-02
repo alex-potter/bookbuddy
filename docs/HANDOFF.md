@@ -72,7 +72,7 @@ Ideas: when somebody opens a file of a book the library has, offer the library's
 3. Still wrong in The Great Hunt: an unnamed "hollow" or "hills" with no named place around it, and Fal Dara inside the Blight.
 4. Analyze the library again, starting with Dune and The Expanse. Shared books only have moments once they are read again.
 
-The Gemini key belongs to the user's Nuvio project, so its daily limit is shared. Don't suggest cycling keys.
+The Gemini key has belonged to a dedicated Google account since the evening of 1-1: the user is moving all projects there, away from personal accounts. Stay on it, and wait for midnight Pacific at the daily limit. Don't suggest cycling keys.
 
 **Tools** (`~/.cache/bookbuddy-work`, not in the repository because they hold book text): `bench.sh` replays all recorded books with today's rules in seconds, without requests. `sample.py`, `leftover.py`, `ships.py`, `dropped.mts` look for kinds of mistakes, `fixbook.py`, `fixlw.py`, `fixcal.py` hold corrections by hand, `label.py` finds which model made a chapter, `publish1.mts` exports a book. A prompt change can't be replayed. Runs differ a lot, so compare chapter 1 too, where the prompt may be the same. The labelled books are in `eval/README.md`.
 
