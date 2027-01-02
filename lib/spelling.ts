@@ -43,7 +43,7 @@ export function spellPlaces<T extends { updatedLocations?: LocationInfo[]; updat
 }
 
 /**
- * One book of a series has "Cortazár" and the next "Cortázar". Gives a text the accents the reader knows people by,
+ * One book of a series has "Cortazár" and the next "Cortázar". Gives a text the accents and apostrophes the reader knows people by,
  * or they would be listed twice. A name the text spells both ways is left alone: those may be two people.
  */
 export function accentsAsKnown(text: string, known: Pick<Character, 'name' | 'aliases'>[]): (s: string) => string {
@@ -57,5 +57,14 @@ export function accentsAsKnown(text: string, known: Pick<Character, 'name' | 'al
     // "POLICE" on a sign and "Police" differ by more than accents.
     if (as && !more.length && as !== w && !inText.has(as) && as.toLowerCase() !== w.toLowerCase()) respelled.set(w, as);
   }
-  return respelled.size ? (s) => s.replace(/\p{Lu}[\p{L}]{3,}/gu, (w) => respelled.get(w) ?? w) : (s) => s;
+  const marks = apostrophesAs([...known.flatMap((c) => [c.name, ...(c.aliases ?? [])]), text]);
+  return (s) => marks(respelled.size ? s.replace(/\p{Lu}[\p{L}]{3,}/gu, (w) => respelled.get(w) ?? w) : s);
+}
+
+/** "Bran al'Vere" is "Bran al’Vere": the book prints one apostrophe, and a model may write the other. The first source that has a word decides. */
+function apostrophesAs(sources: string[]): (s: string) => string {
+  const WITH = /\p{L}+['’‘]\p{L}{2,}/gu, straight = (w: string) => w.replace(/[’‘]/g, "'");
+  const as = new Map<string, string>();
+  for (const s of sources) for (const [w] of s.matchAll(WITH)) if (!as.has(straight(w))) as.set(straight(w), w);
+  return as.size ? (s) => s.replace(WITH, (w) => as.get(straight(w)) ?? w) : (s) => s;
 }

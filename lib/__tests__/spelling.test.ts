@@ -24,3 +24,8 @@ it('keeps the accents the reader knows a name by', () => {
   expect(accentsAsKnown('CORTAZÁR, said the sign.', known)('CORTAZÁR')).toBe('CORTAZÁR');
   expect(accentsAsKnown('Cortázar met Cortazár.', known)('Cortázar')).toBe('Cortázar');
 });
+
+it('writes an apostrophe as the reader knows it, or else as the book does', () => {
+  const fix = accentsAsKnown('Bran al’Vere met Ban al’Seen. “They’re here.”', [{ name: "Tam al'Thor", aliases: [] }]);
+  expect(["Bran al'Vere", 'Tam al’Thor', "Ban al'Seen", "Bran's inn"].map(fix)).toEqual(['Bran al’Vere', "Tam al'Thor", 'Ban al’Seen', "Bran's inn"]);
+});
