@@ -6,6 +6,7 @@
 
 import type { AnalysisResult, Character } from '@/types';
 import { findQuote } from './find-quote';
+import { actors } from './missing-people';
 import { nameParts } from './names';
 
 export type Fate = 'dead' | 'alive' | 'unclear';
@@ -52,6 +53,22 @@ export function reportedDead(after: AnalysisResult, text: string): Character[] {
     const own = [...partsOf(c)].filter((w) => owners.get(w) === 1).map((w) => w.replace(/[^\p{L}\p{N}'’-]/gu, ''));
     return own.some((w) => { const name = `${w[0]?.toUpperCase()}${w.slice(1)}`; return w.length > 1 && text.includes(name) && reports(name).some((r) => r.test(text)); });
   });
+}
+
+/** Doing and saying this much isn't a mention or a memory. */
+const LIVELY = 8;
+
+/**
+ * The chapter after a cliffhanger tells by what people do, and seldom says "she was alive". The model then copies
+ * "uncertain" from chapter to chapter, for somebody who gives orders on every page.
+ */
+export function wokenUp(before: AnalysisResult | null, after: AnalysisResult, text: string): AnalysisResult {
+  const unsure = after.characters.filter((c) => c.status === 'uncertain' && asKnown(c, before?.characters ?? [])?.status === 'uncertain');
+  if (!unsure.length) return after;
+  const acting = actors(text), owners = new Map<string, number>();
+  for (const c of after.characters) for (const w of new Set([c.name, ...(c.aliases ?? [])].flatMap(nameParts))) owners.set(w, (owners.get(w) ?? 0) + 1);
+  const awake = new Set(unsure.filter((c) => [...new Set([c.name, ...(c.aliases ?? [])].flatMap(nameParts))].reduce((n, w) => n + (owners.get(w) === 1 ? acting.get(w)?.acts ?? 0 : 0), 0) >= LIVELY).map((c) => c.name));
+  return awake.size ? { ...after, characters: after.characters.map((c) => (awake.has(c.name) ? { ...c, status: 'alive' as const } : c)) } : after;
 }
 
 /** `reported`: some are only said to have died, and in a vision of another life everybody can. */

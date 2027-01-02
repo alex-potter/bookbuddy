@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, Character } from '@/types';
 import { mergeDelta } from '../ai-shared';
-import { applyFates, newlyDead, applyReports, reportedDead } from '../confirm-deaths';
+import { applyFates, newlyDead, applyReports, reportedDead, wokenUp } from '../confirm-deaths';
 
 const person = (name: string, status: string, more: Partial<Character> = {}) => ({ name, aliases: [], importance: 'main', status, currentLocation: '', ...more }) as unknown as Character;
 const result = (...characters: Character[]): AnalysisResult => ({ characters, summary: '' });
@@ -57,4 +57,12 @@ describe('deaths the analysis missed', () => {
     expect(answer('dead', 'Rabban was killed by the crowd.')).toBe('alive');
     expect(answer('dead', 'He said')).toBe('alive');
   });
+});
+
+it('sees that somebody left for dead is up and about', () => {
+  const unsure = result(person('Tanaka', 'uncertain')), status = (from: AnalysisResult, text: string) => wokenUp(from, unsure, text).characters[0].status;
+  expect(status(unsure, 'Tanaka nodded. '.repeat(8))).toBe('alive');
+  expect(status(unsure, 'Tanaka nodded, in his memory.')).toBe('uncertain');
+  // Shot at the end of this very chapter.
+  expect(status(result(person('Tanaka', 'alive')), 'Tanaka nodded. '.repeat(8))).toBe('uncertain');
 });

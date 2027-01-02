@@ -17,7 +17,7 @@ import { askForMissing,
 } from './ai-shared';
 import { arcPrompt, openArcs, peopleWithoutArc } from './missing-arcs';
 import { groundMoments, momentsPrompt, type RawMoment } from './moments';
-import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead } from './confirm-deaths';
+import { applyFates, applyReports, deathPrompt, newlyDead, reportedDead, wokenUp } from './confirm-deaths';
 import { missingPeople } from './missing-people';
 import { keepTalkedAbout } from './talked-about';
 import { accentsAsKnown, spellPlaces } from './spelling';
@@ -615,7 +615,7 @@ export async function analyzeChapterClient(
       }
     }
     const { after: merged, event, narrator } = merge(known, delta, chunk);
-    const told = await confirmDeaths(known, merged, chunk.text);
+    const told = await confirmDeaths(known, wokenUp(known, merged, chunk.text), chunk.text);
     // In a chapter read in parts, only the last one has its end.
     const after = chunk.index === chunk.total - 1 ? await checkLastScene(told, new Set(event.characters), chunk.text) : told;
     const now = new Map(after.characters.map((c) => [c.name, c]));
