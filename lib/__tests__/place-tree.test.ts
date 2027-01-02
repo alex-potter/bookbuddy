@@ -430,3 +430,10 @@ it('needs the name of a parent in the chapter, not just its kind', () => {
   const places = [place('New Terra system', 'cosmos'), place('Connaught', 'site', 'New Terra system', { parentQuote: 'Michio Pa of the Connaught' })];
   expect(checkPlaces(places, text)[1].parentLocation).toBeUndefined();
 });
+
+it('does not put a place inside what it only lies near', () => {
+  const text = 'They came to the village of Jarra, not far north of the border with Amadicia. The inn stood in Amadicia.';
+  const parent = (name: string, parentQuote: string) => checkPlaces([{ name, description: '', size: 'settlement', parentLocation: 'Amadicia', parentQuote }], text)[0].parentLocation;
+  expect(parent('Jarra', 'the village of Jarra, not far north of the border with Amadicia')).toBeUndefined();
+  expect(parent('inn', 'The inn stood in Amadicia')).toBe('Amadicia');
+});

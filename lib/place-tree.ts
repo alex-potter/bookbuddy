@@ -192,6 +192,12 @@ function mentionsIn(text: string): (name: string) => number[] {
   };
 }
 
+/** "Jarra, not far north of the border with Amadicia" and "three miles from Utica" say that a place is not in there. */
+function isOnlyNear(parent: string, quote: string): boolean {
+  const near = quote.toLowerCase().replace(/[’‘]/g, "'").match(/\b(?:borders? (?:with|of)|(?:miles?|leagues?) (?:from|outside(?: of)?)) (?:the )?(.*)/)?.[1];
+  return near !== undefined && near.startsWith(key(parent));
+}
+
 /** Clean the model's place entries, dropping parents that the text doesn't support. */
 export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[] {
   const paragraphs = text.split(/\n\s*\n/);
@@ -216,7 +222,7 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
    * a quarter of Dune's places loose. Bigger places are where a model's own knowledge slips in.
    */
   const isProven = (parent: string, quote: string | undefined, size?: PlaceSize) => {
-    if (!quote) return false;
+    if (!quote || isOnlyNear(parent, quote)) return false;
     if (findQuote(paragraphs, quote) >= 0 || hasPassageLike(text, quote)) return true;
     return (size === 'room' || size === 'site') && (nameParts(parent).length > 0 ? mentions(parent).length > 0 : isListed(parent));
   };
