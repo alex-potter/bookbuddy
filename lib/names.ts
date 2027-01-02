@@ -11,13 +11,25 @@ const SHORT_WORDS = new Set('ah al am an as at be by da de di do du eh el go ha 
 /** Two letters are enough for a name, such as Michio Pa, Bo or Io, but not "UN", or "He" at the start of a sentence. */
 const isShortName = (word: string) => /^\p{Lu}\p{Ll}(?:['’]s)?$/u.test(word) && !SHORT_WORDS.has(plain(word));
 
+/** The same few thousand names come up in every chapter of a long series, so what was worked out for one is kept. */
+export function remembered<T>(work: (name: string) => T): (name: string) => T {
+  const known = new Map<string, T>();
+  return (name) => {
+    if (known.has(name)) return known.get(name)!;
+    if (known.size > 20_000) known.clear();
+    const made = work(name);
+    known.set(name, made);
+    return made;
+  };
+}
+
 /** The parts of a name that point to a person or place: "Rand al'Thor" gives "rand" and "al'thor". */
-export function nameParts(name: string): string[] {
+export const nameParts: (name: string) => readonly string[] = remembered((name) => {
   return (name.match(/[\p{L}\p{N}][\p{L}\p{N}'’‘-]*/gu) ?? [])
     .filter((w) => /\p{Lu}/u.test(w) && (plain(w).length >= 3 || isShortName(w)))
     .map(plain)
     .filter((w) => !TITLES.has(w));
-}
+});
 
 /** Two names with a part in common, such as "Tyrion" and "Tyrion Lannister". */
 export const shareParts = (a: string, b: string) => { const parts = nameParts(b); return nameParts(a).some((w) => parts.includes(w)); };
@@ -103,10 +115,10 @@ export function haveOtherNumbers(a: string, b: string): boolean {
 }
 
 /** "third floor", "Third Floor" and "Floor 3" come out the same. Names without a number stay as they are. */
-export function numberedKey(name: string): string | undefined {
+export const numberedKey = remembered((name: string): string | undefined => {
   const words = withDigits(name).filter((w) => w !== 'the' && w !== 'number');
   return words.some((w) => /^\d+$/.test(w)) ? words.sort().join(' ') : undefined;
-}
+});
 
 /**
  * A name with the capitals its text gives it. Models write "fal dara keep" for Fal Dara keep, which then looks

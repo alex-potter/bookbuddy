@@ -8,7 +8,7 @@
 import type { AnalysisResult, Character, LocationInfo, PlaceSize } from '@/types';
 import { findQuote, hasPassageLike } from './find-quote';
 import { narration } from './narration';
-import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, levelNumber, nameParts, namesLevel, numberedKey } from './names';
+import { capitalizedWords, capitalsFrom, countCapitalized, haveOtherNumbers, isLevel, levelNumber, nameParts, namesLevel, numberedKey, remembered } from './names';
 
 /** Biggest first. A place can only be inside one of the same size or bigger. */
 export const PLACE_SIZES: PlaceSize[] = ['cosmos', 'world', 'region', 'settlement', 'district', 'site', 'room'];
@@ -18,7 +18,7 @@ export const PLACE_LINKS = ['next to', 'route to', 'visible from', 'north of', '
 
 /** Capitals a navy puts before a ship's name: "HMS Victory" is the Victory. The word after them has small letters, so "UN HQ" stays whole. */
 const SHIP_PREFIX = /^(?:the )?(?![IVX]+ )[A-Z]{2,5} (?=\p{Lu}[\p{L}’']*\p{Ll})/u;
-const key = (name: string) => name.trim().replace(SHIP_PREFIX, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, '');
+const key = remembered((name) => name.trim().replace(SHIP_PREFIX, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/^the /, ''));
 export { key as placeKey };
 /** Whether it is one certain place, and not just "a hall". */
 const hasName = (name: string) => nameParts(name).length > 0 || isLevel(name) || startsWithLevel(name);

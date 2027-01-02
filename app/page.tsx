@@ -48,7 +48,6 @@ import ReadMoreSheet from '@/components/ReadMoreSheet';
 import LibrarySubmitModal from '@/components/LibrarySubmitModal';
 import BookmarkModal from '@/components/BookmarkModal';
 import BookStructureEditor from '@/components/BookStructureEditor';
-import { useDerivedEntities } from '@/lib/use-derived-entities';
 import { booksBegun, focusBooks, focusOf, followTo, titlesInSeries } from '@/lib/focus-books';
 import { buildContainer, computeArcGroupingHash, getExcludedOrders, findBookForChapter } from '@/lib/series';
 import { generateParentArcs, generateSeriesArcs } from '@/lib/generate-arcs';
@@ -1474,7 +1473,6 @@ export default function Home() {
   const colors = useMemo(() => faceColors(readSnapshots), [readSnapshots]);
   /** Half a chapter can't be corrected: saving it would replace the whole one. */
   const editResult = partial ? undefined : applyResultEdit;
-  const derived = useDerivedEntities(readSnapshots, result ?? null);
   /** Asked first: the question whose answer was just taken back. */
   const askFirst = useRef<string | null>(null);
   /** Not answered yet. What was read last matters most. */
@@ -2089,7 +2087,7 @@ export default function Home() {
       {searchEntity?.type === 'character' && (() => {
         let char = result?.characters.find((c) => c.name === searchEntity.name);
         if (!char) {
-          char = derived.aggregated.characters.find((e) => e.character.name === searchEntity.name)?.character;
+          for (const s of readSnapshots) char = s.result.characters.find((c) => c.name === searchEntity.name) ?? char;
         }
         if (!char) return null;
         const inCurrent = !!result?.characters.find((c) => c.name === searchEntity.name);

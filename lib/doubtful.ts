@@ -5,7 +5,7 @@
  */
 
 import type { Character, LocationInfo, Snapshot } from '@/types';
-import { nameParts } from './names';
+import { nameParts, remembered } from './names';
 import { findPlace, isRealPlace, placeKey, placesAround } from './place-tree';
 
 export type Doubtful =
@@ -18,7 +18,8 @@ export type Doubtful =
   /** Dead in an earlier chapter, and alive again. */
   | { kind: 'alive'; id: string; chapter: number; person: string };
 
-const lower = (s: string) => s.toLowerCase().trim();
+const lower = remembered((s) => s.toLowerCase().trim());
+const bare = remembered((s) => lower(s).replace(/^the /, ''));
 
 /** Every word of a text, with 's taken off, for looking up names. */
 function wordsIn(text: string): Set<string> {
@@ -37,6 +38,8 @@ export function findDoubtful(snapshots: Snapshot[], textOf: (chapter: number) =>
     const here = new Set((s.events ?? []).flatMap((e) => e.characters.map(lower)));
     const isHere = (c: Character) => [c.name, ...(c.aliases ?? [])].some((n) => here.has(lower(n)));
 
+    const byName = (r: typeof before) => { const m = new Map<string, Character>(); for (const c of r?.characters ?? []) if (!m.has(lower(c.name))) m.set(lower(c.name), c); return m; };
+    const [earlier, now] = [byName(before), byName(s.result)];
     const text = before && textOf(s.index);
     if (before && text) {
       let known: Set<string> | undefined;
@@ -44,7 +47,7 @@ export function findDoubtful(snapshots: Snapshot[], textOf: (chapter: number) =>
       const around = (l: LocationInfo, all: LocationInfo[]) => [l, ...placesAround(l, all)];
       const isNamed = (l: LocationInfo) => [l.name, ...(l.aliases ?? [])].some((n) => { const parts = nameParts(n); return parts.length ? parts.some((w) => words.has(w)) : text.toLowerCase().includes(placeKey(n)); });
       for (const c of s.result.characters) {
-        const was = before.characters.find((b) => lower(b.name) === lower(c.name));
+        const was = earlier.get(lower(c.name));
         if (!was || was === c || !isRealPlace(c.currentLocation) || !isRealPlace(was.currentLocation) || placeKey(c.currentLocation) === placeKey(was.currentLocation)) continue;
         const at = findPlace(places, c.currentLocation), from = findPlace(places, was.currentLocation);
         // A place that is new in this chapter was found in its text.
@@ -63,18 +66,18 @@ export function findDoubtful(snapshots: Snapshot[], textOf: (chapter: number) =>
 
     const owners = new Map<string, Character>();
     for (const c of s.result.characters) {
-      for (const n of new Set([c.name, ...(c.aliases ?? [])].map((x) => lower(x).replace(/^the /, '')))) {
+      for (const n of new Set([c.name, ...(c.aliases ?? [])].map(bare))) {
         const other = owners.get(n);
         if (other && other !== c) add({ kind: 'nickname', id: `nickname:${n}`, chapter: s.index, nickname: [c.name, ...(c.aliases ?? [])]
-          .find((x) => lower(x).replace(/^the /, '') === n)!, people: [other.name, c.name] });
+          .find((x) => bare(x) === n)!, people: [other.name, c.name] });
         else owners.set(n, c);
       }
       const own = nameParts(c.name);
       for (const a of c.aliases ?? []) {
-        const other = before?.characters.find((b) => lower(b.name) === lower(a));
-        const known = before?.characters.find((b) => lower(b.name) === lower(c.name));
+        const other = earlier.get(lower(a));
+        const known = earlier.get(lower(c.name));
         // Not listed before means it was renamed to this, as when "Gildor" turns into "Galdor".
-        if (other && other !== known && own.length && nameParts(a).length && !nameParts(a).some((w) => own.includes(w)) && !s.result.characters.some((x) => lower(x.name) === lower(a))) {
+        if (other && other !== known && own.length && nameParts(a).length && !nameParts(a).some((w) => own.includes(w)) && !now.has(lower(a))) {
           add({ kind: 'joined', id: `joined:${lower(c.name)}:${lower(a)}`, chapter: s.index, person: c.name, other: other.name });
         }
       }
