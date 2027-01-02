@@ -71,6 +71,7 @@ it('recognizes an arc when the model copies its status into the name', () => {
 
 it('does not take a different letter for a spelling', () => {
   expect(merge(person('Gildor'), person('Galdor'))).toHaveLength(2);
+  expect(merge(person('Josep'), person('Father Joseph'))).toHaveLength(2);
 });
 
 it('lists each person in an arc once, however their name was written', () => {

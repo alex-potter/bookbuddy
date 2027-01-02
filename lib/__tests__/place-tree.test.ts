@@ -424,3 +424,9 @@ it('puts rooms in the building, not in its outside', () => {
   // The yard is outside, and an entrance hall is a room.
   expect(tree([{ name: 'flower bed', description: '', size: 'site', parentLocation: 'Hogwarts castle exterior' }, { name: 'coat rack', description: '', size: 'room', parentLocation: 'entrance hall' }])).toEqual(['flower bed < Hogwarts castle exterior', 'coat rack < entrance hall']);
 });
+
+it('needs the name of a parent in the chapter, not just its kind', () => {
+  const text = 'This is Michio Pa of the Connaught. All through the system, sensors were watching her new course.';
+  const places = [place('New Terra system', 'cosmos'), place('Connaught', 'site', 'New Terra system', { parentQuote: 'Michio Pa of the Connaught' })];
+  expect(checkPlaces(places, text)[1].parentLocation).toBeUndefined();
+});

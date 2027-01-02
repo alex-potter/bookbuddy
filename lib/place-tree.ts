@@ -177,7 +177,8 @@ const NEARBY = 100;
 function mentionsIn(text: string): (name: string) => number[] {
   const words = (text.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []).map((w) => w.replace(/'s$/, ''));
   return (name) => {
-    const parts = nameParts(name);
+    // "A new course" isn't about New Terra.
+    const named = nameParts(name), parts = named.length > 1 ? named.filter((w) => w !== 'new') : named;
     const has = (i: number, x: string) => words[i] === x || (words[i]?.includes('-') && words[i].split('-').includes(x));
     // In "Red Line" and "Castle Black" the color says which: a chapter about the Vermillion line isn't on the Red one.
     const color = (name.match(/\b(Black|White|Red|Gr[ae]y|Green|Blue|Brown|Yellow)\b/g) ?? []).map((w) => w.toLowerCase());
@@ -198,13 +199,14 @@ export function checkPlaces(places: LocationInfo[], text: string): LocationInfo[
   // A scene can spend pages in a city's streets without naming the city again, but
   // for a whole region the quote alone proves little: it is often just about the region.
   // So it is for a town, if the quote doesn't name what it is in: Fal Dara was once in the Blight.
+  // A parent with a name needs that name in the chapter: "system" alone once put three ships in the "New Terra system".
   const isSupported = (name: string, parent: string, size?: PlaceSize, quote = '') => {
     // "You are on the ninth floor" is about "dungeon floor 9".
     if (isLevel(parent) && namesLevel(text, parent)) return true;
     const at = mentions(parent);
     if (size === 'region') return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
     if (size === 'settlement' && mentions(name).length && !mentionsIn(quote)(parent).length) return mentions(name).some((i) => at.some((j) => i !== j && Math.abs(i - j) <= NEARBY));
-    return at.length > 0 || size === 'room' || (size === 'site' && isListed(parent));
+    return at.length > 0 || size === 'room' || (size === 'site' && !nameParts(parent).length && isListed(parent));
   };
   /** "Side hallway" is what the model calls it. The text may only say "this hall" and "to the side". */
   const isListed = (parent: string) => places.some((p) => key(p.name) === key(parent)) && key(parent).split(' ').some((w) => w.length > 3 && mentions(w).length > 0);

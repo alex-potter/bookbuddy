@@ -383,8 +383,9 @@ export function isSameEntity(a: { name: string; aliases?: string[] }, b: { name:
 
   // One letter more or less is a spelling: "Trelawny". A different letter is often someone else: "Galdor" and "Gildor".
   // Titles don't count: "Mr. Dursley" and "Mrs. Dursley".
+  // Nor is it a slip if only one has a title: "Father Joseph" on Luna isn't "Josep" on a ship.
   const [na, nb] = [withoutTitles(a.name), withoutTitles(b.name)];
-  return na.length >= 5 && nb.length >= 5 && na.length !== nb.length && na[0] === nb[0] && levenshtein(na, nb) <= 1;
+  return nameWords(a.name).length === nameWords(b.name).length && na.length >= 5 && nb.length >= 5 && na.length !== nb.length && na[0] === nb[0] && levenshtein(na, nb) <= 1;
 }
 
 const IMPORTANCE_ORDER: Record<string, number> = { main: 3, secondary: 2, minor: 1 };
