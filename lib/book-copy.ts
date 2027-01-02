@@ -6,6 +6,7 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { StoredBookState } from '@/types';
+import { spreadOut, storeOnce } from './compact-book';
 
 interface BookCopyPlugin {
   write(o: { key: string; data: string }): Promise<void>;
@@ -22,7 +23,7 @@ async function through(bytes: BlobPart, stream: CompressionStream | Decompressio
 }
 
 export async function pack(state: StoredBookState): Promise<string> {
-  const bytes = await through(JSON.stringify(state), new CompressionStream('gzip'));
+  const bytes = await through(JSON.stringify(storeOnce(state)), new CompressionStream('gzip'));
   let text = '';
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
@@ -30,7 +31,7 @@ export async function pack(state: StoredBookState): Promise<string> {
 
 export async function unpack(data: string): Promise<StoredBookState> {
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('gzip')))) as StoredBookState;
+  return spreadOut(JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('gzip')))) as StoredBookState);
 }
 
 /** While chapters are read one after another, a copy every few seconds is enough. */

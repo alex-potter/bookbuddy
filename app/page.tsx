@@ -7,6 +7,7 @@ import MomentSheet from '@/components/explore/MomentSheet';
 import { momentsOf, partialChapter } from '@/lib/partway';
 import { currentPlace, NOT_STARTED, placeAt, spoilerCeiling, withoutAnalysisFrom } from '@/lib/reading-place';
 import { today } from '@/lib/made-with';
+import { forFile } from '@/lib/compact-book';
 import { withoutBookText } from '@/lib/share-book';
 import type { AnswerRecord, AnalysisResult, BookExport, BookContainer, BookMeta, ChapterEvent, Character, LibraryVersion, ParentArc, ParsedEbook, QueueJob, ReadingPosition, SavedBookEntry, Snapshot, StoredBookState } from '@/types';
 import { containerKey, syncFromResult, rebuildEntityGraph, type MentionedNames } from '@/lib/entity-graph';
@@ -443,7 +444,7 @@ export default function Home() {
       snapshots: state.snapshots,
       result: state.result,
     });
-    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(forFile(payload))], { type: 'application/json' });
     try {
       const folder = await saveFile(`${title} — ${author}.castatlas`, blob);
       if (folder) setSavedNote(`“${title}” was saved to ${folder}.`);

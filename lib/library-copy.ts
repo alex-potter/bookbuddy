@@ -1,6 +1,7 @@
 /** Books that come as a file, from the library or an export, and what happens when the reader has that book already. */
 
 import type { BookContainer, BookExport, ParentArc, SavedBookEntry, StoredBookState } from '@/types';
+import { fromFile } from './compact-book';
 import { isBetter, madeWith, modelStrength } from './made-with';
 import { isSameBook } from './next-chapter';
 import { NOT_STARTED } from './reading-place';
@@ -11,7 +12,7 @@ export interface ArrivedBook { title: string; author: string; state: StoredBookS
 /** Reads a .castatlas file. The reader hasn't said how far they are, so nothing of it may be shown yet. */
 export function readBookFile(text: string): ArrivedBook {
   let payload: { version?: number; title?: string; author?: string; state?: unknown };
-  try { payload = JSON.parse(text); } catch { throw new Error('This file is damaged, or it isn’t a Cast Atlas book file.'); }
+  try { payload = fromFile(JSON.parse(text)); } catch { throw new Error('This file is damaged, or it isn’t a Cast Atlas book file.'); }
   const { title, author } = payload ?? {};
   if (!title || !author) throw new Error('This isn’t a Cast Atlas book file.');
 

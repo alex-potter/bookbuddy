@@ -8,6 +8,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { forFile, fromFile } = require('../lib/compact-book.js');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
@@ -38,7 +39,7 @@ function readLibrary(root = ROOT) {
     const { title, author, container, madeWith } = JSON.parse(bytes.toString('utf8'));
     /** As git names this version, which is how the app knows it. */
     const sha = crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
-    return { path: `books/${f.split(path.sep).join('/')}`, title, author, madeWith, sha, load: () => JSON.parse(fs.readFileSync(path.join(books, f), 'utf8')), books: (container?.books ?? []).filter((b) => !b.excluded).map((b) => b.title) };
+    return { path: `books/${f.split(path.sep).join('/')}`, title, author, madeWith, sha, load: () => fromFile(JSON.parse(fs.readFileSync(path.join(books, f), 'utf8'))), books: (container?.books ?? []).filter((b) => !b.excluded).map((b) => b.title) };
   });
 }
 
@@ -67,7 +68,7 @@ function checkSubmission(bytes, library) {
   try { raw = bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes, { maxOutputLength: MAX_UNPACKED }) : bytes; } catch { throw new Error('it can’t be unpacked, or is too large'); }
   if (raw.length > MAX_UNPACKED) throw new Error('it is too large');
   let book;
-  try { book = JSON.parse(raw.toString('utf8')); } catch { throw new Error('it isn’t valid JSON'); }
+  try { book = fromFile(JSON.parse(raw.toString('utf8'))); } catch { throw new Error('it isn’t valid JSON'); }
 
   const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(book && book.version === 3, 'it isn’t a version 3 book file');
@@ -136,7 +137,7 @@ function openPullRequest({ book, target, before, warnings, note, draft, changes 
   const file = path.join(ROOT, target);
   if (!file.startsWith(path.join(ROOT, 'books') + path.sep)) throw new Error('its name isn’t allowed');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(book));
+  fs.writeFileSync(file, JSON.stringify(forFile(book)));
   run('git', 'add', '--', target);
   if (!run('git', 'status', '--porcelain', '--', target)) return null;
   const title = `[Library] ${before ? 'Update' : 'Add'} ${book.title} by ${book.author}`;
