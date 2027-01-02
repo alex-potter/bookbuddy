@@ -3,7 +3,10 @@
 import type { Character } from '@/types';
 import { capitalizedWords, countCapitalized, nameParts, shareParts, TITLES } from './names';
 
+const plain = (name: string) => name.toLowerCase().replace(/[’‘]/g, "'");
 const same = (a: string, b: string) => a.toLowerCase().trim() === b.toLowerCase().trim();
+
+const RANKS = new Set('captain colonel major general sergeant corporal lieutenant commander admiral doctor dr professor mr mrs ms miss'.split(' '));
 
 /**
  * When a chapter names someone only in a new way, it can't be what says who they are.
@@ -13,11 +16,11 @@ const same = (a: string, b: string) => a.toLowerCase().trim() === b.toLowerCase(
 export function separateUnproven(updated: Character[], known: Character[], text: string): Character[] {
   const inText = capitalizedWords(text);
   const lower = text.toLowerCase().replace(/[’‘]/g, "'");
-  const has = (name: string) => {
+  const has = (name: string, words = inText) => {
     const parts = nameParts(name);
     // "Betrayer of Hope" has to be there whole, or any "Hope" would do.
     const isPhrase = name.split(/\s+/).some((w) => /^\p{Ll}/u.test(w));
-    return parts.length && !isPhrase ? parts.some((w) => inText.has(w)) : lower.includes(name.toLowerCase().replace(/[’‘]/g, "'"));
+    return parts.length && !isPhrase ? parts.some((w) => words.has(w)) : lower.includes(name.toLowerCase().replace(/[’‘]/g, "'"));
   };
   // Names shared with family: "Lord Stark" can be told from the story.
   const shared = new Set(known.flatMap((k) => [k.name, ...(k.aliases ?? [])]).flatMap(nameParts));
@@ -33,15 +36,18 @@ export function separateUnproven(updated: Character[], known: Character[], text:
     const before = known.find((k) => same(k.name, c.name));
     if (!before) return c;
     const old = [before.name, ...(before.aliases ?? [])];
-    if (old.some(has)) return c;
+    // The "Carlos" of "Carlos Walker" doesn't name Carlos Baca.
+    const own = nameParts(before.name), sharing = known.filter((k) => k !== before && /\s/.test(k.name.trim()) && nameParts(k.name).some((w) => own.includes(w)) && lower.includes(plain(k.name)));
+    const words = sharing.length ? capitalizedWords(sharing.reduce((t, k) => t.split(k.name).join(' '), text)) : inText;
+    if (old.some((n) => has(n, words))) return c;
     const added = (c.aliases ?? []).filter((a) => !old.some((o) => same(o, a)));
     // Someone this name already belongs to.
     const other = known.find((k) => k !== before && added.some((a) => same(k.name, a)) && has(k.name));
     if (other) return { ...c, name: other.name, aliases: other.aliases ?? [] };
-    // A title or description, such as "the king" or "the Wisdom", points to someone without naming them.
+    // A title or description, such as "the king" or "the Wisdom", points to someone without naming them. "Captain Chou" does name him.
     const names = added.filter((a) => {
       const parts = nameParts(a);
-      return parts.length > 0 && !lower.includes(`the ${a.toLowerCase().replace(/[’‘]/g, "'")}`) && parts.every((w) => inText.has(w) && !shared.has(w)) && !a.split(/\s+/).some((w) => TITLES.has(w.toLowerCase()) || /^\p{Ll}/u.test(w));
+      return parts.length > 0 && !lower.includes(`the ${a.toLowerCase().replace(/[’‘]/g, "'")}`) && parts.every((w) => inText.has(w) && !shared.has(w)) && !a.split(/\s+/).some((w) => (TITLES.has(w.toLowerCase()) && !RANKS.has(w.toLowerCase())) || /^\p{Ll}/u.test(w));
     });
     if (!names.length) return c;
     const [name, ...aliases] = [...names].sort((a, b) => b.length - a.length);

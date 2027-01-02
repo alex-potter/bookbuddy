@@ -429,6 +429,9 @@ export function mergeDelta(
     return listed.has(known.name.toLowerCase().trim()) && previous.characters.some((c) => c.name === known.name) && !now.aliases?.some((a) => a.toLowerCase().trim() === known.name.toLowerCase().trim())
       && front.length > 0 && long.slice(front.length).join(' ') === short.join(' ') && !front.every((w) => TITLES.has(w));
   };
+  // "Kelly", who serves the tea, isn't "Lieutenant Kelly", who died four books ago. Gandalf may come back.
+  const isLaterNamesake = (known: AnalysisResult['characters'][number], now: AnalysisResult['characters'][number]) => known.status === 'dead' && now.status === 'alive' && known.importance !== 'main'
+    && nameWords(known.name).length !== nameWords(now.name).length && withoutTitles(known.name) === withoutTitles(now.name);
   for (const updated of cleanedDeltaChars) {
     if (!updated.name) continue;
     // Primary name match first (strongest signal)
@@ -438,7 +441,7 @@ export function mergeDelta(
       // skip the merge to avoid combining distinct characters
       const candidates: number[] = [];
       for (let i = 0; i < merged.length; i++) {
-        if (isSameEntity(merged[i], updated) && !areNamesakes(merged[i], updated, everyone) && !isAnother(merged[i], updated)) {
+        if (isSameEntity(merged[i], updated) && !areNamesakes(merged[i], updated, everyone) && !isAnother(merged[i], updated) && !isLaterNamesake(merged[i], updated)) {
           candidates.push(i);
         }
       }

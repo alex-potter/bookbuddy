@@ -62,3 +62,13 @@ it('does not list a remark as a nickname', () => {
   expect(aliases(['the stranger'], 'The stranger was Bob.', [person('The Stranger')])).toEqual(['the stranger']);
   expect(aliases(['鲍勃'], '他来了。')).toEqual(['鲍勃']);
 });
+
+it('tells a newcomer from somebody of an earlier book', () => {
+  const someone = (name: string, aliases: string[] = []) => ({ name, aliases }) as unknown as Parameters<typeof separateUnproven>[0][number];
+  const known = [someone('Carlos Baca', ['Bull']), someone('Carlos Walker'), someone('Chan Bao-Zhi', ['Chan'])];
+  const text = '“Firing now,” Josie said. Captain Chou thought of Carlos Walker.';
+  const names = (c: ReturnType<typeof someone>, t = text) => separateUnproven([c], known, t).map((p) => p.name);
+  expect(names(someone('Carlos Baca', ['Bull', 'Josie']))).toEqual(['Josie']);
+  expect(names(someone('Chan Bao-Zhi', ['Captain Chou']))).toEqual(['Captain Chou']);
+  expect(names(someone('Carlos Baca', ['Josie']), 'Carlos, whom they called Josie, met Carlos Walker.')).toEqual(['Carlos Baca']);
+});

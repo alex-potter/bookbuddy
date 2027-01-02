@@ -99,3 +99,10 @@ it('finds what someone is listed as, unless two share the name', () => {
   const called = knownNames([{ name: 'Jim Holden', aliases: ['James Holden', 'Captain'] }, { name: 'Michio Pa', aliases: ['Captain'] }]);
   expect(['James Holden', 'Captain', 'Michio Pa', 'Nobody'].map(called)).toEqual(['Jim Holden', 'Captain', 'Michio Pa', 'Nobody']);
 });
+
+it('takes a namesake of someone dead for another person', () => {
+  const before = { characters: [{ name: 'Lieutenant Kelly', aliases: [], status: 'dead', importance: 'secondary' }], locations: [], arcs: [], summary: '' } as unknown as Parameters<typeof mergeDelta>[0];
+  const people = (status: string) => mergeDelta(before, { updatedCharacters: [{ name: 'Kelly', aliases: [], status }] as unknown as typeof before.characters }).characters;
+  expect(people('alive')).toHaveLength(2);
+  expect(people('dead')).toHaveLength(1);
+});
